@@ -4,7 +4,7 @@ A fan remake of **Mordor: The Depths of Dejenol** (1995), made in Godot 4.8.
 
 The game follows the original rules closely: races, guilds, spells, quests, the Seer,
 companions and the 15 dungeon levels. On top of that it adds a modern look with new art,
-animated monster figures in the 3D view, movable windows, controller support, an in-game
+animated monster figures in the 3D view, movable windows, controller support (beta), an in-game
 manual and a Danish translation. The classic look is always one key away (**F8**).
 
 No content from the original game is included. The game reads the data from your own copy
@@ -50,7 +50,8 @@ uses its own pictures.
 - Dungeon: arrows or W/A/S/D to move, Q/E to step sideways, F to fight, Space for stairs,
   O to open a chest.
 - Character tabs: F2, F3, F4, F6, F7 and F9.
-- A gamepad works too (A fight/open, B back, X cast/use, Y defend, Start options).
+- **Gamepad support is in beta** and does not work properly yet. Keyboard and mouse are
+  recommended for now.
 
 ### Differences from the original
 
