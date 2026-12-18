@@ -1,14 +1,26 @@
 # Dejenol Redrawn
 
-A fan remake of **Mordor: The Depths of Dejenol** (1995) made in Godot 4.8.
+A fan remake of **Mordor: The Depths of Dejenol** (1995), made in Godot 4.8.
 
-The game follows the original rules closely (races, guilds, spells, quests, the Seer,
-the dungeon levels) and adds a modern look with new art, animated 3D monster figures,
-movable windows, controller support and a Danish translation. The classic look can be
-switched on at any time with **F8**.
+The game follows the original rules closely: races, guilds, spells, quests, the Seer,
+companions and the 15 dungeon levels. On top of that it adds a modern look with new art,
+animated monster figures in the 3D view, movable windows, controller support, an in-game
+manual and a Danish translation. The classic look is always one key away (**F8**).
 
-No content from the original game is included in this repository. The game reads the
-data from your own copy of Mordor 1.1 instead.
+No content from the original game is included. The game reads the data from your own copy
+of Mordor 1.1 (or from its installer).
+
+## Download and install (Windows)
+
+1. Go to [Releases](https://github.com/Anexseus/Dejenol-Redrawn/releases) and download the
+   newest zip.
+2. Unzip it anywhere, for example `C:\Games\Dejenol Redrawn`, and run `Mordor.exe`.
+   Windows may warn that the program is unknown. Choose *More info* and *Run anyway*.
+3. The first time, open **Options** on the title screen and point the game to your Mordor
+   data (see below).
+
+There is no installer and nothing is written outside the game folder, except settings and
+saved characters in `%APPDATA%\Mordor`.
 
 ## Getting the original data
 
@@ -16,24 +28,81 @@ Open **Options** on the title screen and use the **Mordor Data** section:
 
 - **Browse…**: point to an installed Mordor 1.1 folder (for example `C:\MORDOR`), or
 - **From Installer…**: pick the installer itself (`MordorSetup2026.exe` or
-  `MordorDemoSetup.exe`). The files are unpacked directly from it, nothing is installed.
+  `MordorDemoSetup.exe`). The files are unpacked directly from it, and nothing is installed.
 
-The item icons and portraits from **Mordor II** are optional and only used in the classic
-look. Get them the same way under **Mordor II Pictures** (folder or `MordorIISetup.exe`).
-Without them the game uses its own pictures.
+The game uses `MDATA1`, `MDATA2`, `MDATA3`, `MDATA5` and `MDATA11.MDR`, plus `MORDOR.EXE`
+and `MG11.DLL`. The data is copied into the settings folder, so
+the original folder is not needed afterwards.
 
-## Running from source
+### Mordor II pictures (optional)
 
-1. Download Godot 4.8 (standard version) from godotengine.org.
-2. Import `project.godot` and press **F5**.
+The item icons and character portraits from **Mordor II** can be used in the classic look.
+Get them under **Mordor II Pictures**, from an installed Mordor II folder or from
+`MordorIISetup.exe`. Without them the game uses its own pictures. The modern look always
+uses its own pictures.
+
+## Playing
+
+- **F8** switches between the modern and the classic look, also in the main menu and with a
+  building open in town. Each look remembers its own window positions.
+- **F1** in town opens help. The **Manual** button (in town and in the dungeon) has a full
+  manual with the rules, all keys and the differences from the original.
+- Dungeon: arrows or W/A/S/D to move, Q/E to step sideways, F to fight, Space for stairs,
+  O to open a chest.
+- Character tabs: F2, F3, F4, F6, F7 and F9.
+- A gamepad works too (A fight/open, B back, X cast/use, Y defend, Start options).
+
+### Differences from the original
+
+The rules are kept as close to the original as possible, with a few deliberate changes:
+
+- A pause button in combat, and sidestep keys.
+- The tavern with bounties from Mordor II (can be turned off).
+- An optional final boss, the Lord of the Deep, on level 15 (can be turned off).
+- *Fix: Monster Defense*: the original ignores a monster's defense. Off by default.
+- Chests disappear after a while.
+- No F10 control panel. Windows can be moved and resized directly, and *Reset Windows*
+  puts them back.
 
 ## Music
 
-The original soundtrack is not included. Music files placed in `music/` are played the
-way the original did.
+The music is the original MIDI soundtrack, read from your own Mordor installation and
+played with a small built-in synthesizer. When you run from source, recorded versions placed
+in `music/` (for example `midi_town.ogg`) are played instead. These are not included.
+
+## Running from source
+
+1. Download Godot 4.8 (standard version) from [godotengine.org](https://godotengine.org).
+2. Clone this repository, import `project.godot` and press **F5**.
+3. Export for Windows with the *Windows Desktop* preset.
+
+`scripts/` holds the game code (comments are in Danish), `scenes/` the scenes and `own_art/`
+all the new pictures.
 
 ## Tests
 
 The scripts in `tests/` are headless checks, run with for example
 `godot --path . -s res://tests/townf8.gd`. Some of them expect the original data in fixed
 paths and are mainly kept as documentation.
+
+## Made with AI
+
+This remake was made by one person with a lot of help from AI, and it should be said
+plainly:
+
+- **Code:** written with Claude (Anthropic), working from the original game's data files,
+  behaviour and manual, and checked by playing.
+- **Art:** the pictures in `own_art/` (buildings, dungeon textures, monsters, portraits,
+  item icons, effects) were generated with ChatGPT's image generation and then cleaned up,
+  cut and adjusted.
+- The design, the rules and the world all belong to the original game. This project only
+  redraws it.
+
+## Credits and legal
+
+Mordor: The Depths of Dejenol belongs to its original creators. This is an unofficial,
+non-commercial fan project and is not affiliated with them. No original data, pictures or
+music are distributed here. You need your own copy of the game.
+
+Thanks to [OpenDejenol](https://github.com/uncanardnoir/open-dejenol), which was used as a
+reference for how the original plays its music.
