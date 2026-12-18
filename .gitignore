@@ -1,0 +1,30 @@
+# Godot
+.godot/
+/export/
+/build/
+
+# Originalens data og billeder må ikke med i et offentligt repo.
+# Spilleren peger selv på sin egen kopi af Mordor 1.1 (og evt. Mordor II) i spillet.
+/mordor/
+/DATA/
+*.MDR
+*.mdr
+MG*.DLL
+/item_icons/
+/portraits/
+/hd/
+music/midi_*.ogg
+
+# Lokale filer
+dev/sandbox_tests.zip
+*.zip
+*.exe
+
+# Nøgler til Android-signering
+android_signing/
+*.keystore
+
+# Optagelser af originalens musik (ikke vores) og interne noter
+/music/
+/dev/
+OVERLEVERING.md

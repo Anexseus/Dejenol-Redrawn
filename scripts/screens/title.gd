@@ -1,0 +1,1210 @@
+extends Control
+## Hovedmenuen som i originalen: billedet med de fire portrætter og knapperne
+## Create/Load (eller Run/Unload/Exchange/Change Password/Delete, når en karakter
+## er indlæst), Character List, Hall of Records, HelpLesson, Options, Exit, About.
+
+const S := 1.25  # menubilledet er 600x400; det vises forstørret
+
+var start_msg := ""
+var menu: PanelContainer
+var overlay: CenterContainer
+var dialog: PanelContainer
+var dbox: VBoxContainer
+var dlg_msg: Label
+var char_list: ItemList
+var names_shown: Array = []
+var pw_edit: LineEdit
+var confirm_delete := false
+var pic_thread: Thread
+# options
+var mordor_status: Label
+const BUILD := "dev"
+var path_edit: LineEdit
+var remove_btn: Button
+# opret
+var name_edit: LineEdit
+var race_opt: OptionButton
+var align_opt: OptionButton
+var gender_opt: OptionButton
+var portrait_idx := 9
+var portrait_rect: TextureRect
+var stats_box: VBoxContainer
+var guild_box: VBoxContainer
+var points_lbl: Label
+var pw1: LineEdit
+var pw2: LineEdit
+var base_stats: Dictionary = {}
+var points_left := 0
+var ex_a := ""
+var ex_b := ""
+
+
+var reopen_options := false
+var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
+
+
+func setup(args: Dictionary) -> void:
+	start_msg = String(args.get("msg", ""))
+	reopen_options = bool(args.get("options", false))
+
+
+func _ready() -> void:
+	Game.load_roster()
+	Game.party = []
+	Game.restore_loaded()
+	if not Game.roster.has(Game.loaded):
+		Game.loaded = ""
+	elif Game.loaded_verified:
+		Game.remember_loaded(Game.loaded)
+	add_child(UI.desktop())
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(cc)
+	# Byggets dato nederst i hjørnet, så man kan se, hvilken version der kører.
+	var bl := UI.label("Build " + BUILD, 11, Color(0.2, 0.2, 0.2))
+	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	bl.offset_left = -220
+	bl.offset_top = -22
+	bl.offset_right = -8
+	bl.offset_bottom = -4
+	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(bl)
+	menu = PanelContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = UI.FACE
+	frame.border_color = Color(0.9, 0.9, 0.9)
+	frame.set_border_width_all(2)
+	menu.add_theme_stylebox_override("panel", UI.skin_box("window", [24, 24, 24, 24], [8, 8, 8, 8]) if UI.skinned else frame)
+	cc.add_child(menu)
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(600, 400) * S
+	menu.add_child(stage)
+	var art := MordorPics.ui_texture("menu")
+	if art != null:
+		var tr := TextureRect.new()
+		tr.texture = art
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(tr)
+	# Logoet midt for oven
+	var logo := PanelContainer.new()
+	var lb := StyleBoxFlat.new()
+	lb.bg_color = Color(0.93, 0.93, 0.93)
+	logo.add_theme_stylebox_override("panel", UI.skin_box("titlebar", [12, 4, 12, 4], [0, 0, 0, 0]) if UI.skinned else lb)
+	logo.position = Vector2(182, 24) * S
+	logo.size = Vector2(233, 52) * S
+	stage.add_child(logo)
+	var lv := UI.vbox(0)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	logo.add_child(lv)
+	var l1 := UI.label("DEJENOL REDRAWN", 20, UI.SKIN_TITLE if UI.skinned else UI.GOLD)
+	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lv.add_child(l1)
+	var l2 := UI.label("after Mordor: The Depths of Dejenol", 11, Color(0.95, 0.6, 0.35) if UI.skinned else UI.BAD)
+	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lv.add_child(l2)
+
+	# Knapperne står præcis hvor de står i originalen.
+	if Game.loaded == "":
+		_mb(stage, "Create a Character", 177, 127, 247, _show_create)
+		var lb2 := _mb(stage, "Load Character", 177, 157, 247, _show_load)
+		lb2.disabled = Game.roster.is_empty()
+	else:
+		_mb(stage, "Run \"%s\"" % Game.loaded, 177, 127, 247, _need_pw.bind(_run))
+		_mb(stage, "Unload Character", 177, 157, 247, _unload)
+		var eb := _mb(stage, "Exchange Items", 177, 188, 247, _need_pw.bind(_show_exchange))
+		eb.disabled = Game.roster.size() < 2
+		_mb(stage, "Change Password", 177, 218, 247, _need_pw.bind(_show_pw))
+		_mb(stage, "Delete Character", 177, 249, 247, _need_pw.bind(_show_delete))
+	_mb(stage, "Character List", 28, 187, 118, _show_list)
+	_mb(stage, "Hall of Records", 453, 187, 118, _show_records)
+	_mb(stage, "Manual", 177, 290, 247, func(): ManualDialog.open(self))
+	_mb(stage, "HelpLesson", 177, 327, 119, _show_help)
+	_mb(stage, "Options...", 304, 327, 120, _show_options)
+	_mb(stage, "Exit", 177, 359, 119, func(): get_tree().quit(), UI.BAD)
+	_mb(stage, "About...", 304, 359, 120, _show_about, UI.BAD)
+
+	# Dialoger vises midt på skærmen i stedet for menuen.
+	overlay = CenterContainer.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	add_child(overlay)
+	dialog = UI.window("")
+	overlay.add_child(dialog)
+	dbox = UI.vbox(6)
+	UI.window_body(dialog).add_child(dbox)
+
+	if reopen_options:
+		_show_options()
+	elif not DB.mordor_loaded or start_msg != "":
+		_show_options()
+		if start_msg != "":
+			mordor_status.text = start_msg
+			mordor_status.add_theme_color_override("font_color", UI.GOOD)
+
+
+func _mb(stage: Control, text: String, x: float, y: float, w: float, cb: Callable,
+		col: Color = UI.GOLD) -> Button:
+	var b := UI.button(text, cb)
+	b.position = Vector2(x, y) * S
+	b.size = Vector2(w, 25) * S
+	b.clip_text = true
+	b.add_theme_font_size_override("font_size", 15)
+	if UI.skinned:
+		# Fantasy-brugerflade: mørkebrun tekst på træknapperne, dæmpet mørkerød for Exit/About.
+		col = UI.SKIN_RED if col == UI.BAD else UI.SKIN_TEXT
+	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(cn, col)
+	stage.add_child(b)
+	return b
+
+
+# --- Dialoger -------------------------------------------------------------
+
+func _open_dialog(title: String, width: int = 460) -> void:
+	dlg_name = title
+	UI.set_window_title(dialog, title)
+	UI.clear(dbox)
+	dbox.custom_minimum_size.x = width
+	menu.visible = false
+	overlay.visible = true
+	confirm_delete = false
+	dlg_msg = UI.wrap_label("", 14, UI.BAD)
+	dialog.reset_size()
+
+
+func _close() -> void:
+	overlay.visible = false
+	menu.visible = true
+	dlg_name = ""
+
+
+## F8 (main.gd): skift mellem Modern UI og originalens udseende; hovedmenuen bygges om.
+## Står Options åben, åbnes den igen. Andre dialoger (fx Create a Character) lades i fred,
+## så intet af det indtastede går tabt.
+func toggle_modern() -> void:
+	var in_options := overlay.visible and dlg_name == "Options"
+	if overlay.visible and not in_options:
+		return
+	UI.crossfade(get_tree())
+	Display.set_modern(not Display.modern)
+	Game.goto.call_deferred("title", {"options": in_options})
+
+
+func _buttons(list: Array) -> void:
+	var row := UI.hbox(8)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	dbox.add_child(row)
+	for b in list:
+		row.add_child(UI.button(b[0], b[1], 110))
+
+
+func _char_picker(with_pw: bool) -> void:
+	char_list = ItemList.new()
+	char_list.custom_minimum_size = Vector2(440, 190)
+	names_shown = []
+	var names := Game.roster.keys()
+	names.sort()
+	for nm in names:
+		var c: Dictionary = Game.roster[nm]
+		char_list.add_item("%s (Level %d %s) – %s" % [nm, int(c["level"]), DB.GUILDS[c["guild"]]["name"],
+			Game.where_text(c)])
+		names_shown.append(nm)
+	if not names_shown.is_empty():
+		char_list.select(0)
+	dbox.add_child(char_list)
+	if with_pw:
+		pw_edit = _pw(Lang.t("Password (tom hvis ingen)"))
+		dbox.add_child(pw_edit)
+
+
+func _pw(hint: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.secret = true
+	e.placeholder_text = hint
+	return e
+
+
+func _picked() -> String:
+	var sel := char_list.get_selected_items()
+	if sel.is_empty():
+		return ""
+	return String(names_shown[sel[0]])
+
+
+func _show_list() -> void:
+	_open_dialog("Character List")
+	dbox.add_child(UI.label("Characters: %d" % Game.roster.size(), 14))
+	_char_picker(false)
+	_buttons([["Exit", _close]])
+
+
+func _show_load() -> void:
+	_open_dialog("Load Character")
+	dbox.add_child(UI.label("Load which character?", 14))
+	_char_picker(true)
+	dbox.add_child(dlg_msg)
+	_buttons([["OK", _load_picked], ["Cancel", _close]])
+
+
+func _load_picked() -> void:
+	var nm := _picked()
+	if nm == "":
+		return
+	if not Game.check_pw(Game.roster[nm], pw_edit.text):
+		dlg_msg.text = "Incorrect Password!"
+		return
+	Game.loaded = nm
+	Game.loaded_verified = true
+	Game.remember_loaded(nm)
+	Game.goto("title", {})
+
+
+func _unload() -> void:
+	Game.loaded = ""
+	Game.loaded_verified = false
+	Game.remember_loaded("")
+	Game.goto("title", {})
+
+
+## Den huskede karakter fra sidst: har den en kode, skal den skrives, før man går videre.
+func _need_pw(then: Callable) -> void:
+	var c: Dictionary = Game.roster.get(Game.loaded, {})
+	if Game.loaded_verified or String(c.get("pw", "")) == "":
+		Game.loaded_verified = true
+		then.call()
+		return
+	_open_dialog("Password")
+	dbox.add_child(UI.label("Password for \"%s\":" % Game.loaded, 14))
+	var e := _pw("")
+	dbox.add_child(e)
+	dbox.add_child(dlg_msg)
+	var ok := func():
+		if not Game.check_pw(Game.roster[Game.loaded], e.text):
+			dlg_msg.text = "Incorrect Password!"
+			e.select_all()
+			return
+		Game.loaded_verified = true
+		_close()
+		then.call()
+	e.text_submitted.connect(func(_t): ok.call())
+	_buttons([["OK", ok], ["Cancel", _close]])
+	e.grab_focus.call_deferred()
+
+
+func _run() -> void:
+	var nm := Game.loaded
+	# Husk karakteren til næste gang spillet startes (også hvis den blev indlæst før denne funktion fandtes).
+	Game.remember_loaded(nm)
+	var c: Dictionary = Game.roster[nm]
+	if c["alive"]:
+		Game.start_session(nm)
+		if Game.depth > 0:
+			Game.goto("dungeon", {"msg": Lang.t("%s fortsætter i dybet.") % nm})
+		else:
+			Game.goto("town", {})
+		return
+	# En anden har betalt for en genoplivning: den døde skal selv sige ja (sub0930, fn16B5).
+	if not Game.pending_raise(c).is_empty():
+		_open_dialog("RAISE")
+		dbox.add_child(UI.wrap_label(Game.raise_offer_text(c), 15))
+		var res := UI.wrap_label("", 14, UI.GOOD)
+		dbox.add_child(res)
+		_buttons([["Yes", func():
+			var txt := Game.answer_raise(c, true)
+			if c["alive"]:
+				Sound.play("RAISE")
+			_open_dialog("RAISE")
+			dbox.add_child(UI.wrap_label(txt, 14, UI.GOOD if c["alive"] else UI.BAD))
+			_buttons([["OK", func():
+				_close()
+				_run()]])], ["No", func():
+			Game.answer_raise(c, false)
+			_close()
+			_run()]])
+		return
+	# Død: vent på redning, eller besøg morguen hvis liget er der.
+	_open_dialog("You are Dead")
+	dbox.add_child(UI.label(Game.death_text(c), 15, UI.BAD))
+	# Trukket ind i klippe: intet at vente på og ingen morgue (MAINMOD2.BAS:3050-3055).
+	if Game.death_cause(c) == "rock":
+		dbox.add_child(UI.wrap_label("You are Dead.  You must be summoned out of the Rock before you can be resurrected.", 14))
+		_buttons([["Cancel", _close]])
+		return
+	dbox.add_child(UI.wrap_label("You are Dead. You may be resurrected by the morgue or a character, "
+		+ "wait for rescue, or run another character.", 14))
+	var info := UI.wrap_label("", 14, UI.GOOD)
+	dbox.add_child(info)
+	if int(c["loc"][0]) > 0:
+		dbox.add_child(UI.label(Lang.t("Liget ligger på niveau %d.") % int(c["loc"][0]), 13, UI.DIM))
+		_buttons([["Wait for Rescue", func():
+			if int(c["loc"][0]) == 0:
+				return
+			var days := Game.wait_for_rescue(nm)
+			info.text = Lang.t("You have been found after %d day(s)! %s Tryk Run igen for at besøge morguen.") % [
+				days, c.get("last_age_msg", "")]], ["Cancel", _close]])
+	else:
+		_buttons([["Visit the Morgue", func():
+			Game.start_session(nm)
+			Game.goto("temple", {})], ["Cancel", _close]])
+
+
+func _show_delete() -> void:
+	_open_dialog("Delete Character")
+	dbox.add_child(UI.wrap_label(Lang.t("Slet \"%s\" for altid? Tryk Delete to gange.") % Game.loaded, 14))
+	dbox.add_child(dlg_msg)
+	_buttons([["Delete", func():
+		if not confirm_delete:
+			confirm_delete = true
+			dlg_msg.text = Lang.t("Er du sikker? Tryk Delete igen.")
+			return
+		Game.delete_character(Game.loaded)
+		Game.loaded = ""
+		Game.loaded_verified = false
+		Game.remember_loaded("")
+		Game.goto("title", {})], ["Cancel", _close]])
+
+
+func _show_pw() -> void:
+	_open_dialog("Change Password")
+	dbox.add_child(UI.label(Lang.t("Ny kode for \"%s\" (tom = ingen kode):") % Game.loaded, 14))
+	var n1 := _pw("Please enter Password")
+	var n2 := _pw("Please re-enter Password")
+	dbox.add_child(n1)
+	dbox.add_child(n2)
+	dbox.add_child(dlg_msg)
+	_buttons([["OK", func():
+		if n1.text != n2.text:
+			dlg_msg.text = "Passwords don't match!"
+			return
+		Game.roster[Game.loaded]["pw"] = Game.pw_hash(n1.text)
+		Game.save_roster()
+		_close()], ["Cancel", _close]])
+
+
+func _show_help() -> void:
+	_open_dialog("HelpLesson", 620)
+	dbox.add_child(UI.label("Dejenol Redrawn – HelpLesson", 20, Color(0.0, 0.2, 1.0)))
+	var txt := (Lang.t("Opret en karakter med Create a Character, indlæs den med Load Character og tryk Run.\n\n")
+		+ Lang.t("Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ")
+		+ Lang.t("Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n")
+		+ Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
+		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 = vælg monstergruppe, Shift+0-9 = buffers, ")
+		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n")
+		+ Lang.t("Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ")
+		+ Lang.t("morguen, eller hent liget med en anden karakter."))
+	dbox.add_child(UI.wrap_label(txt, 14))
+	_buttons([["Exit", _close]])
+
+
+func _show_about() -> void:
+	_open_dialog("About")
+	dbox.add_child(UI.wrap_label(Lang.t("Dejenol Redrawn er en hjemmelavet genskabelse i Godot af ")
+		+ Lang.t("Mordor: The Depths of Dejenol (David Allen, 1995). Monstre, genstande, kort, grafik og ")
+		+ Lang.t("lyd læses fra din egen kopi af originalen."), 14))
+	_buttons([["OK", _close]])
+
+
+# --- Options ---------------------------------------------------------------
+
+func _show_options() -> void:
+	_open_dialog("Options", 780)
+	var cols := UI.hbox(12)
+	dbox.add_child(cols)
+	# Venstre kolonne: musik og (under den) Mordor II-billederne, så vinduet ikke bliver for højt.
+	var leftc := UI.vbox(8)
+	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(leftc)
+	var g1 := UI.group("Music Settings")
+	g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leftc.add_child(g1)
+	var b1 := UI.group_body(g1)
+	b1.add_child(_slider("Music Vol.", Sound.music_volume, Sound.set_music_volume))
+	b1.add_child(_check("No Music", not Sound.music_on, func(on: bool):
+		Sound.set_music(not on)
+		if not on:
+			Sound.music("THEME")))
+	b1.add_child(_slider("FX Vol.", Sound.sfx_volume, func(v: float):
+		Sound.set_sfx_volume(v)
+		Sound.play("HIT")))
+	b1.add_child(_check("No Sound FX", not Sound.sfx_on, func(on: bool): Sound.set_sfx(not on)))
+	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
+	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
+	var side := UI.vbox(8)
+	cols.add_child(side)
+	var gd := UI.group("Display")
+	side.add_child(gd)
+	var bd := UI.group_body(gd)
+	var res_pick := OptionButton.new()
+	var scr := Display.screen_size()
+	for i in Display.SIZES.size():
+		var sz: Vector2i = Display.SIZES[i]
+		var label := "%d × %d" % [sz.x, sz.y]
+		if sz.x == 3840:
+			label += " (4K)"
+		res_pick.add_item(label)
+		# Vinduer større end skærmen kan kun bruges i fuldskærm.
+		if sz.x > scr.x or sz.y > scr.y:
+			res_pick.set_item_disabled(i, true)
+	res_pick.select(Display.size_index())
+	res_pick.custom_minimum_size.x = 170
+	res_pick.item_selected.connect(func(i: int): Display.set_size_index(i))
+	bd.add_child(res_pick)
+	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
+	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
+	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
+	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
+	bd.add_child(fx)
+	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
+	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
+	bd.add_child(bo)
+	var bs := _check("Busier Store", Display.busy_store, func(on: bool): Display.set_busy_store(on))
+	bs.tooltip_text = "Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."
+	bd.add_child(bs)
+	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
+	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
+	bd.add_child(op)
+	# Hele hovedmenuen bygges om med det samme, så skiftet ses fuldt ud (Options åbnes igen).
+	var mo := _check("Modern UI", Display.modern, func(on: bool):
+		Display.set_modern(on)
+		Game.goto.call_deferred("title", {"options": true}))
+	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen."
+	bd.add_child(mo)
+	var ic := _check("Item Icons in Classic", Display.classic_icons, func(on: bool): Display.set_classic_icons(on))
+	ic.tooltip_text = "Show item pictures in the item lists and the store also in the classic look.\nThe original has none. The modern look always shows them. Open lists update when they are redrawn."
+	bd.add_child(ic)
+	var c3 := _check("Chests in 3D View", Display.chests3d, func(on: bool): Display.set_chests3d(on))
+	c3.tooltip_text = "Show chests as boxes on the floor in the dungeon.\nThe chest is always shown in the monster/chest window. Takes effect when you next enter the dungeon."
+	bd.add_child(c3)
+	var sx := _check("Hit Slash Effect", Display.slash_fx, func(on: bool): Display.set_slash_fx(on))
+	sx.tooltip_text = "A glowing slash over the monster figure in the 3D view each time it is hit.\nNot in the original."
+	bd.add_child(sx)
+	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
+	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
+	bd.add_child(tp)
+	var g0 := UI.group("Language / Sprog")
+	side.add_child(g0)
+	var b0 := UI.group_body(g0)
+	var lang_pick := OptionButton.new()
+	lang_pick.add_item("English")
+	lang_pick.add_item("Dansk")
+	lang_pick.select(1 if Lang.lang() == "da" else 0)
+	lang_pick.custom_minimum_size.x = 150
+	lang_pick.item_selected.connect(_set_language)
+	b0.add_child(lang_pick)
+	var g2 := UI.group("Mordor Data")
+	g2.custom_minimum_size.x = 640
+	dbox.add_child(g2)
+	var b2 := UI.group_body(g2)
+	mordor_status = UI.wrap_label("", 13, UI.DIM)
+	b2.add_child(mordor_status)
+	var prow := UI.hbox(6)
+	b2.add_child(prow)
+	path_edit = LineEdit.new()
+	path_edit.text = DB.mordor_source if DB.mordor_source != "" else "C:/MORDOR"
+	path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prow.add_child(path_edit)
+	prow.add_child(UI.button(Lang.t("Gennemse…"), _browse))
+	var sb1 := UI.button("From Installer…", _browse_setup.bind("data"))
+	sb1.tooltip_text = "Pick a Mordor installer (e.g. MordorSetup2026.exe or MordorDemoSetup.exe).\nThe game files are unpacked from it without installing anything."
+	prow.add_child(sb1)
+	var brow := UI.hbox(6)
+	b2.add_child(brow)
+	brow.add_child(UI.button(Lang.t("Indlæs Mordor-data"), _import))
+	remove_btn = UI.button(Lang.t("Brug spillets egne data"), _remove)
+	brow.add_child(remove_btn)
+	_update_status()
+	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
+	var g3 := UI.group("Mordor II Pictures (optional)")
+	leftc.add_child(g3)
+	var b3 := UI.group_body(g3)
+	m2_status = UI.wrap_label("", 13, UI.DIM)
+	b3.add_child(m2_status)
+	var mrow := UI.hbox(6)
+	b3.add_child(mrow)
+	m2_edit = LineEdit.new()
+	var found := MordorPics.find_m2()
+	m2_edit.text = found if found != "" else String(MordorPics.M2_PATHS[0])
+	m2_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrow.add_child(m2_edit)
+	mrow.add_child(UI.button(Lang.t("Gennemse…"), _browse_m2))
+	var sb2 := UI.button("From Installer…", _browse_setup.bind("m2"))
+	sb2.tooltip_text = "Pick the Mordor II installer (MordorIISetup.exe).\nThe pictures are unpacked from it without installing anything."
+	mrow.add_child(sb2)
+	var mrow2 := UI.hbox(6)
+	b3.add_child(mrow2)
+	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
+	mrow2.add_child(m2_btn)
+	_update_m2()
+	_buttons([["OK", _close]])
+
+
+func _check(text: String, on: bool, cb: Callable) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = text
+	c.button_pressed = on
+	c.focus_mode = Control.FOCUS_NONE
+	c.toggled.connect(cb)
+	return c
+
+
+# --- Hall of Records -------------------------------------------------------
+
+func _show_records() -> void:
+	_open_dialog("Hall of Records", 860)
+	var head := UI.label("Records & Masters of Abilities", 20, UI.GOLD)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dbox.add_child(head)
+	var cols := UI.hbox(16)
+	dbox.add_child(cols)
+	var left := [
+		["Strongest", "Crashland", 14, "With a %s Strength", func(c): return int(c["str"])],
+		["Smartest", "Mager", 15, "With a %s Intelligence", func(c): return int(c["int"])],
+		["Wisest", "Theshal", 18, "With a %s Wisdom", func(c): return int(c["wis"])],
+		["Healthiest", "Orgal", 14, "With a %s Constitution", func(c): return int(c["con"])],
+		["Most Attractive", "Alaya", 15, "With a %s Charisma", func(c): return int(c["cha"])],
+		["Quickest", "Nimblefingers", 17, "With a %s Dexterity", func(c): return int(c["dex"])],
+	]
+	var right := [
+		["Most Experienced Explorer", "Crashland", 1322451, "Having %s total experience",
+			func(c): return int(c.get("total_xp", c["xp"]))],
+		["Wealthiest Explorer", "Nimblefingers", 5466453, "Having a total of %s gold in the Bank",
+			func(c): return int(c["bank_gold"])],
+		["Master of Fighting", "Morgul", 17, "Having a combined fighting skill of %s",
+			func(c): return int(Game.ability(c, Game.FIGHTING)[0])],
+		["Master of Magic", "Ge'nal", 6, "Having a spell knowledge & power of %s",
+			func(c): return Game.magic_skill(c)],
+		["Master of Thieving", "Nimblefingers", 15, "Having a total thieving skill of %s",
+			func(c): return int(Game.ability(c, Game.THIEVING)[0])],
+	]
+	var lp := UI.yellow_panel()
+	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(lp)
+	var lbox := UI.vbox(0)
+	lp.add_child(lbox)
+	for r in left:
+		_record(lbox, r)
+	var rp := UI.yellow_panel()
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(rp)
+	var rbox := UI.vbox(0)
+	rp.add_child(rbox)
+	# Deadliest Creature Defeated
+	var best := ""
+	var bx := 0
+	for nm in Game.roster:
+		if int(Game.roster[nm].get("deadliest_xp", 0)) > bx:
+			bx = int(Game.roster[nm]["deadliest_xp"])
+			best = String(nm)
+	_rec_lines(rbox, "Deadliest Creature Defeated",
+		"Set by \"%s\"" % best if best != "" else "No record set yet",
+		"Defeated a \"%s\"" % Game.roster[best].get("deadliest", "?") if best != "" else "-")
+	for r in right:
+		_record(rbox, r)
+	_buttons([["Exit", _close]])
+
+
+func _record(box: VBoxContainer, r: Array) -> void:
+	var holder := "Original RecordHolder \"%s\"" % r[1]
+	var val := int(r[2])
+	for nm in Game.roster:
+		var v := int(r[4].call(Game.roster[nm]))
+		if v > val:
+			val = v
+			holder = "\"%s\"" % nm
+	_rec_lines(box, String(r[0]), "Set by " + holder, String(r[3]) % _fmt(val))
+
+
+func _rec_lines(box: VBoxContainer, title: String, a: String, b: String) -> void:
+	box.add_child(UI.label(title, 16))
+	for t in [a, b]:
+		var l := UI.label(t, 14, UI.GOLD)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.clip_text = true
+		box.add_child(l)
+
+
+# --- Exchange Items --------------------------------------------------------
+## Byt guld og ting mellem den indlæste karakter og en anden, der står samme sted.
+## Det er også den eneste måde at få ting fra en død karakter.
+
+func _show_exchange() -> void:
+	_open_dialog("Exchange Items")
+	dbox.add_child(UI.label("Exchange Items with who?", 14))
+	var names := []
+	for nm in Game.roster:
+		if String(nm) != Game.loaded:
+			names.append(String(nm))
+	names.sort()
+	var opt := OptionButton.new()
+	opt.focus_mode = Control.FOCUS_NONE
+	for nm in names:
+		opt.add_item(nm)
+	dbox.add_child(opt)
+	var pw := _pw(Lang.t("Den anden karakters password"))
+	dbox.add_child(pw)
+	dbox.add_child(dlg_msg)
+	_buttons([["OK", func():
+		if names.is_empty():
+			return
+		var other := String(names[opt.selected])
+		if not Game.check_pw(Game.roster[other], pw.text):
+			dlg_msg.text = "Incorrect Password!"
+			return
+		if not _same_place(Game.roster[Game.loaded], Game.roster[other]):
+			dlg_msg.text = Lang.t("De to karakterer skal være samme sted.")
+			return
+		ex_a = Game.loaded
+		ex_b = other
+		_exchange_view()], ["Cancel", _close]])
+
+
+var ex_note := ""
+
+
+func _exchange_view() -> void:
+	_open_dialog("Exchange Items", 620)
+	if ex_note != "":
+		dbox.add_child(UI.label(ex_note, 15, Color(0.85, 0.2, 0.2)))
+		ex_note = ""
+	var row := UI.hbox(12)
+	dbox.add_child(row)
+	for pair in [[ex_a, ex_b], [ex_b, ex_a]]:
+		var from: Dictionary = Game.roster[pair[0]]
+		var col := UI.vbox(2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(UI.label("\"%s\"" % pair[0], 15, UI.GOLD))
+		col.add_child(UI.label("Gold: %s" % _fmt(int(from["gold"])), 14))
+		var gold_row := UI.hbox(4)
+		col.add_child(gold_row)
+		var amt := SpinBox.new()
+		amt.max_value = maxi(0, int(from["gold"]))
+		gold_row.add_child(UI.expand(amt))
+		gold_row.add_child(UI.button("Give →", _ex_gold.bind(String(pair[0]), String(pair[1]), amt)))
+		var pack: Array = from["bag"]
+		for k in pack.size():
+			var ib := UI.button("%d. %s →" % [k + 1, Game.item_label_at(from, k).get_slice(" (", 0)],
+				_ex_item.bind(String(pair[0]), String(pair[1]), k))
+			ib.clip_text = true
+			ib.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			col.add_child(ib)
+		if pack.is_empty():
+			col.add_child(UI.label(Lang.t("(ingen ting)"), 13, UI.DIM))
+	_buttons([["Save Exchange", func():
+		Game.save_roster()
+		_close()]])
+
+
+# --- Create Character ------------------------------------------------------
+
+func _show_create() -> void:
+	_open_dialog("Create Character", 700)
+	var cols := UI.hbox(14)
+	dbox.add_child(cols)
+	var left := UI.vbox(4)
+	left.custom_minimum_size.x = 210
+	cols.add_child(left)
+	left.add_child(UI.label("Character Name", 14))
+	name_edit = LineEdit.new()
+	name_edit.max_length = 16
+	left.add_child(name_edit)
+	left.add_child(UI.label("Race", 14))
+	race_opt = _opt([])
+	for r in DB.RACE_ORDER:
+		race_opt.add_item(String(DB.RACES[r]["name"]))
+	left.add_child(race_opt)
+	left.add_child(UI.label("Sex", 14))
+	gender_opt = _opt(["Male", "Female"])
+	left.add_child(gender_opt)
+	gender_opt.item_selected.connect(func(i: int):
+		portrait_idx = MordorPics.default_portrait("f" if i == 1 else "m")
+		_show_portrait())
+	left.add_child(UI.label("Alignment", 14))
+	align_opt = _opt(["Good", "Neutral", "Evil"])
+	align_opt.select(1)
+	left.add_child(align_opt)
+	race_opt.item_selected.connect(func(_i): _reset_stats())
+	# Portræt: bladr med pilene, eller klik for oversigten.
+	left.add_child(UI.label("Portrait", 14))
+	portrait_idx = MordorPics.default_portrait("m")
+	portrait_rect = TextureRect.new()
+	portrait_rect.custom_minimum_size = Vector2(130, 130)
+	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left.add_child(portrait_rect)
+	# Klik på billedet (eller "All") for at se alle portrætter på én gang.
+	portrait_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	portrait_rect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	portrait_rect.tooltip_text = "Click to see all portraits"
+	portrait_rect.gui_input.connect(func(ev: InputEvent):
+		var mb := ev as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_portrait_grid())
+	var prow2 := UI.hbox(4)
+	prow2.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(prow2)
+	prow2.add_child(UI.button(" ◀ ", func():
+		portrait_idx = posmod(portrait_idx - 2, MordorPics.PORTRAITS) + 1
+		_show_portrait()))
+	prow2.add_child(UI.button(" All ", _portrait_grid))
+	prow2.add_child(UI.button(" ▶ ", func():
+		portrait_idx = posmod(portrait_idx, MordorPics.PORTRAITS) + 1
+		_show_portrait()))
+	_show_portrait()
+	align_opt.item_selected.connect(func(_i): _update_create())
+	var mid := UI.vbox(4)
+	mid.custom_minimum_size.x = 250
+	cols.add_child(mid)
+	mid.add_child(UI.label("Stats", 14))
+	stats_box = UI.vbox(2)
+	mid.add_child(stats_box)
+	points_lbl = UI.label("", 14)
+	mid.add_child(points_lbl)
+	var right := UI.vbox(4)
+	right.custom_minimum_size.x = 190
+	cols.add_child(right)
+	right.add_child(UI.label("Guilds Allowed", 14))
+	guild_box = UI.vbox(0)
+	right.add_child(guild_box)
+	var info_row := UI.hbox(4)
+	right.add_child(info_row)
+	info_row.add_child(UI.expand(UI.button("Guild Info", func(): _guild_info(""))))
+	info_row.add_child(UI.expand(UI.button("Race Info", func():
+		GuildInfoWindow.open(self, _c_race(), _c_align(), base_stats, "", true))))
+	right.add_child(UI.button("Manual", func(): ManualDialog.open(self, "Karakterer" if Lang.lang() == "da" else "Characters")))
+	var prow := UI.hbox(6)
+	dbox.add_child(prow)
+	pw1 = _pw(Lang.t("Password (valgfri)"))
+	pw1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prow.add_child(pw1)
+	pw2 = _pw("Re-enter Password")
+	pw2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prow.add_child(pw2)
+	dbox.add_child(dlg_msg)
+	_buttons([["Save Character", _save_character], ["Exit", _close]])
+	_reset_stats()
+
+
+func _portrait_grid() -> void:
+	PortraitPicker.open(self, portrait_idx, func(n: int):
+		portrait_idx = n
+		_show_portrait())
+
+
+func _show_portrait() -> void:
+	if portrait_rect != null:
+		portrait_rect.texture = MordorPics.portrait(portrait_idx)
+
+
+func _opt(items: Array) -> OptionButton:
+	var o := OptionButton.new()
+	o.focus_mode = Control.FOCUS_NONE
+	for it in items:
+		o.add_item(String(it))
+	return o
+
+
+func _update_create() -> void:
+	UI.clear(stats_box)
+	var lim := Game.race_limits(_c_race())
+	var en := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution",
+		"cha": "Charisma", "dex": "Dexterity"}
+	for k in DB.STATS:
+		var row := UI.hbox(4)
+		stats_box.add_child(row)
+		var l := UI.label(String(en.get(k, k)), 14)
+		l.custom_minimum_size.x = 96
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(l)
+		var v := UI.field(str(base_stats[k]), 30)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(v)
+		for d in [[" - ", -1], [" + ", 1]]:
+			var ab := UI.button(d[0], _adjust.bind(k, d[1]))
+			ab.add_theme_font_size_override("font_size", 12)
+			row.add_child(ab)
+		row.add_child(UI.label("(%d-%d)" % [int(lim["min"][k]), int(lim["max"][k])], 13, UI.DIM))
+	points_lbl.text = "%d  Stat Points Left" % points_left
+	# Guilds Allowed: sort = kan optages nu, grå = evnerne er for lave endnu.
+	UI.clear(guild_box)
+	for g in DB.GUILD_ORDER:
+		if not Game.guild_allows_race(g, _c_race()):
+			continue
+		# Forkert alignment: gildet står der stadig, med den alignment det kræver.
+		var need_align := ""
+		if not Game.guild_allows_align(g, _c_align()):
+			var al := []
+			for a in ["good", "neutral", "evil"]:
+				if Game.guild_allows_align(g, a):
+					al.append(a.capitalize())
+			need_align = "/".join(al)
+		var ok := need_align == "" and Game.meets_guild(base_stats, g)
+		var row := UI.hbox(2)
+		guild_box.add_child(row)
+		# Klik på et gilde for at se dets krav og besværgelser.
+		var gb := Button.new()
+		gb.text = String(DB.GUILDS[g]["name"]) + (" (%s)" % need_align if need_align != "" else "")
+		gb.flat = true
+		gb.focus_mode = Control.FOCUS_NONE
+		gb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gb.add_theme_font_size_override("font_size", 14)
+		gb.tooltip_text = Lang.t("Vis krav og besværgelser")
+		for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
+			gb.add_theme_color_override(cn, UI.TEXT if ok else Color(0.5, 0.5, 0.5))
+		gb.pressed.connect(_guild_info.bind(String(g)))
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(gb)
+		# Kan gildet nås med de point, racen har? Så kan stats fordeles automatisk.
+		if need_align != "":
+			gb.tooltip_text = Lang.t("Kræver alignment: %s") % need_align
+		elif not ok and not _auto_plan(String(g)).is_empty():
+			var ab := UI.button("Auto", _auto_stats.bind(String(g)))
+			ab.add_theme_font_size_override("font_size", 11)
+			ab.tooltip_text = Lang.t("Fordel stat points automatisk, så kravene til %s er opfyldt") % DB.GUILDS[g]["name"]
+			row.add_child(ab)
+	dlg_msg.text = ""
+	dlg_msg.add_theme_color_override("font_color", UI.BAD)
+	if not Game.race_allows_align(_c_race(), _c_align()):
+		dlg_msg.text = Lang.t("%s kan ikke have den alignment.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
+
+
+## Guild Information: krav og besværgelser for alle gilder, med de valgte stats.
+func _guild_info(g: String) -> void:
+	GuildInfoWindow.open(self, _c_race(), _c_align(), base_stats, g)
+
+
+func _save_character() -> void:
+	if not Game.race_allows_align(_c_race(), _c_align()):
+		dlg_msg.text = Lang.t("Racen kan ikke have den alignment.")
+		return
+	if pw1.text != pw2.text:
+		dlg_msg.text = "Passwords don't match!"
+		return
+	var c := Game.create_character(name_edit.text.strip_edges(), _c_race(), Game.start_guild(),
+		base_stats.duplicate(), _c_align(), "f" if gender_opt.selected == 1 else "m")
+	c["portrait"] = portrait_idx
+	var err := Game.add_character(c, pw1.text)
+	if err != "":
+		dlg_msg.text = err
+		return
+	# Som i originalen: den nye karakter er indlæst, og man trykker Run.
+	Game.loaded = String(c["name"])
+	Game.loaded_verified = true
+	Game.remember_loaded(Game.loaded)
+	Game.goto("title", {})
+
+
+func _slider(title: String, value: float, cb: Callable) -> Control:
+	var row := UI.hbox(8)
+	var l := UI.label(title, 14)
+	l.custom_minimum_size.x = 170
+	row.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = value
+	sl.custom_minimum_size.x = 220
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pct := UI.label("%d%%" % roundi(value * 100), 14)
+	pct.custom_minimum_size.x = 44
+	sl.value_changed.connect(func(v: float):
+		pct.text = "%d%%" % roundi(v * 100)
+		cb.call(v))
+	row.add_child(sl)
+	row.add_child(pct)
+	return row
+
+
+func _reset_stats() -> void:
+	var lim := Game.race_limits(_c_race())
+	base_stats = {}
+	for k in DB.STATS:
+		base_stats[k] = mini(int(lim["min"][k]) + 5, int(lim["max"][k]))
+	points_left = Game.creation_pool(lim, base_stats)
+	_update_create()
+
+
+## Fordeling af point, så gildets krav er opfyldt: start fra racens udgangspunkt, hæv de
+## stats, gildet kræver, og tag om nødvendigt point fra stats, gildet ikke kræver
+## (Charisma først). Resten af pointene er dine at fordele. Tom ordbog = umuligt.
+func _auto_plan(g: String) -> Dictionary:
+	var lim := Game.race_limits(_c_race())
+	var req: Dictionary = DB.GUILDS[g].get("min", {})
+	var st := {}
+	for k in DB.STATS:
+		st[k] = mini(int(lim["min"][k]) + 5, int(lim["max"][k]))
+	var pts := Game.creation_pool(lim, st)
+	for k in DB.STATS:
+		var need := int(req.get(k, 0))
+		if need > int(lim["max"][k]):
+			return {}
+		if need > int(st[k]):
+			pts -= need - int(st[k])
+			st[k] = need
+	for k in ["cha", "wis", "int", "dex", "con", "str"]:
+		if pts >= 0:
+			break
+		if not DB.STATS.has(k):
+			continue
+		var floor_v := maxi(int(lim["min"][k]), int(req.get(k, 0)))
+		var take := mini(int(st[k]) - floor_v, -pts)
+		if take > 0:
+			st[k] = int(st[k]) - take
+			pts += take
+	if pts < 0:
+		return {}
+	return {"stats": st, "points": pts}
+
+
+func _auto_stats(g: String) -> void:
+	var plan := _auto_plan(g)
+	if plan.is_empty():
+		return
+	base_stats = plan["stats"]
+	points_left = int(plan["points"])
+	_update_create()
+	dlg_msg.add_theme_color_override("font_color", UI.GOOD)
+	dlg_msg.text = Lang.t("Stats er fordelt til %s. %d point er tilbage at fordele.") % [DB.GUILDS[g]["name"], points_left]
+
+
+func _adjust(k: String, d: int) -> void:
+	var lim := Game.race_limits(_c_race())
+	var v := int(base_stats[k]) + d
+	if v < int(lim["min"][k]) or v > int(lim["max"][k]):
+		return
+	if d > 0 and points_left <= 0:
+		return
+	base_stats[k] = v
+	points_left -= d
+	_update_create()
+
+
+func _c_race() -> String:
+	return DB.RACE_ORDER[race_opt.selected]
+
+
+func _c_align() -> String:
+	return ["good", "neutral", "evil"][align_opt.selected]
+
+
+func _update_status() -> void:
+	if not is_instance_valid(mordor_status):
+		return
+	if DB.mordor_loaded:
+		mordor_status.text = Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+		mordor_status.add_theme_color_override("font_color", UI.GOOD)
+	else:
+		mordor_status.text = (Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ")
+			+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."))
+		mordor_status.add_theme_color_override("font_color", UI.DIM)
+	remove_btn.disabled = not DB.mordor_loaded
+
+
+var m2_status: Label
+var m2_edit: LineEdit
+var m2_btn: Button
+
+
+func _update_m2(msg: String = "") -> void:
+	if not is_instance_valid(m2_status):
+		return
+	var st := MordorPics.m2_state()
+	if msg != "":
+		m2_status.text = msg
+	elif st == "builtin":
+		m2_status.text = "Item icons and portraits from Mordor II are built into this version."
+	elif st == "imported":
+		m2_status.text = "Using item icons and portraits imported from your Mordor II."
+	else:
+		m2_status.text = "Point to your Mordor II folder to get its item icons and character portraits. Without them the game still works, just without those pictures."
+	m2_status.add_theme_color_override("font_color", UI.GOOD if st != "" else UI.DIM)
+	m2_btn.disabled = st == "builtin"
+	m2_edit.editable = st != "builtin"
+
+
+func _browse_m2() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.title = "Choose your Mordor II folder"
+	fd.use_native_dialog = true
+	fd.dir_selected.connect(func(dir: String):
+		m2_edit.text = dir
+		_import_m2())
+	add_child(fd)
+	fd.popup_centered(Vector2i(900, 600))
+
+
+func _import_m2() -> void:
+	if m2_edit.text.strip_edges().to_lower().ends_with(".exe"):
+		_from_setup("m2", m2_edit.text.strip_edges())
+		return
+	var r := MordorPics.import_m2(m2_edit.text.strip_edges())
+	_update_m2(String(r["msg"]))
+	if not r["ok"]:
+		m2_status.add_theme_color_override("font_color", UI.BAD)
+
+
+func _browse() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.title = Lang.t("Vælg din Mordor-mappe")
+	fd.use_native_dialog = true
+	fd.dir_selected.connect(func(dir: String):
+		path_edit.text = dir
+		_import())
+	add_child(fd)
+	fd.popup_centered(Vector2i(900, 600))
+
+
+func _import() -> void:
+	if path_edit.text.strip_edges().to_lower().ends_with(".exe"):
+		_from_setup("data", path_edit.text.strip_edges())
+		return
+	var result := MordorImport.import_folder(path_edit.text.strip_edges())
+	if not result["ok"]:
+		mordor_status.text = String(result["msg"])
+		mordor_status.add_theme_color_override("font_color", UI.BAD)
+		return
+	MordorImport.save_cache(result["data"])
+	DB.apply_mordor(MordorImport.load_cache())
+	_update_status()
+	mordor_status.add_theme_color_override("font_color", UI.GOOD)
+	mordor_status.text = String(result["msg"]) + Lang.t(" Henter monsterbilleder…")
+	if pic_thread == null or not pic_thread.is_started():
+		pic_thread = Thread.new()
+		pic_thread.start(_import_pics.bind(path_edit.text.strip_edges(), String(result["msg"])))
+	Sound.music("THEME")
+
+
+func _import_pics(folder: String, msg: String) -> void:
+	var n := MordorPics.import_all(folder, 100)
+	MordorPics.import_ui(folder)
+	call_deferred("_pics_done", n, msg)
+
+
+func _pics_done(n: int, msg: String) -> void:
+	if pic_thread != null:
+		pic_thread.wait_to_finish()
+		pic_thread = null
+	MordorPics.clear()
+	if is_inside_tree():
+		# Tegn titelskærmen igen, så originalens grafik kommer med med det samme.
+		Game.goto("title", {"msg": msg + Lang.t(" %d monsterbilleder. ") % n})
+
+
+func _exit_tree() -> void:
+	if pic_thread != null and pic_thread.is_started():
+		pic_thread.wait_to_finish()
+	if setup_thread != null and setup_thread.is_started():
+		setup_thread.wait_to_finish()
+
+
+# --- Direkte fra en installer (SetupExtract) -----------------------------------------
+var setup_thread: Thread
+
+
+## Vælg en installer (exe) til Mordor-data ("data") eller Mordor II-billeder ("m2").
+func _browse_setup(kind: String) -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.exe ; Installer"])
+	fd.title = "Choose the Mordor II installer" if kind == "m2" else "Choose a Mordor installer"
+	fd.use_native_dialog = true
+	fd.file_selected.connect(func(path: String): _from_setup(kind, path))
+	add_child(fd)
+	fd.popup_centered(Vector2i(900, 600))
+
+
+## Pak installeren ud i en tråd (det tager op til et halvt minut) og indlæs så som en mappe.
+func _from_setup(kind: String, path: String) -> void:
+	var lbl: Label = m2_status if kind == "m2" else mordor_status
+	if setup_thread != null and setup_thread.is_started():
+		return
+	if not SetupExtract.is_setup(path):
+		lbl.text = "This file is not a Mordor installer the game can read."
+		lbl.add_theme_color_override("font_color", UI.BAD)
+		return
+	lbl.text = "Unpacking the installer… This can take up to a minute."
+	lbl.add_theme_color_override("font_color", UI.DIM)
+	var dest := "user://mordor_setup" if kind == "data" else "user://m2_setup"
+	var names: Array = SetupExtract.WANT if kind == "data" else ["MGRAPH32.DLL"]
+	setup_thread = Thread.new()
+	setup_thread.start(func():
+		var r := SetupExtract.extract(path, ProjectSettings.globalize_path(dest), Callable(), names)
+		call_deferred("_setup_done", kind, r, ProjectSettings.globalize_path(dest)))
+
+
+func _setup_done(kind: String, r: Dictionary, dest: String) -> void:
+	if setup_thread != null:
+		setup_thread.wait_to_finish()
+		setup_thread = null
+	if not is_inside_tree():
+		return
+	var lbl: Label = m2_status if kind == "m2" else mordor_status
+	if not r["ok"]:
+		if is_instance_valid(lbl):
+			lbl.text = String(r["msg"])
+			lbl.add_theme_color_override("font_color", UI.BAD)
+		return
+	if kind == "m2":
+		m2_edit.text = dest
+		_import_m2()
+	else:
+		path_edit.text = dest
+		_import()
+
+
+func _remove() -> void:
+	MordorImport.clear_cache()
+	DB.use_base()
+	_update_status()
+
+
+func _fmt(n: int) -> String:
+	var t := str(n)
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.right(3) + out
+		t = t.left(t.length() - 3)
+	return t + out
+
+
+func _same_place(a: Dictionary, b: Dictionary) -> bool:
+	var la: Array = a["loc"]
+	var lb: Array = b["loc"]
+	if int(la[0]) == 0 and int(lb[0]) == 0:
+		return true
+	return int(la[0]) == int(lb[0]) and int(la[1]) == int(lb[1]) and int(la[2]) == int(lb[2])
+
+
+func _ex_gold(from: String, to: String, amt: SpinBox) -> void:
+	var v := mini(int(amt.value), int(Game.roster[from]["gold"]))
+	Game.roster[from]["gold"] = int(Game.roster[from]["gold"]) - v
+	Game.roster[to]["gold"] = int(Game.roster[to]["gold"]) + v
+	_exchange_view()
+
+
+func _ex_item(from: String, to: String, k: int) -> void:
+	var bag: Array = Game.roster[from]["bag"]
+	if k < 0 or k >= bag.size():
+		return
+	if Game.pack_full(Game.roster[to]):
+		ex_note = "\"%s\" has no free slots!" % to
+	else:
+		ex_note = ""
+		Game.move_item(Game.roster[from], "bag", k, Game.roster[to], "bag")
+	_exchange_view()
+
+
+func _set_language(idx: int) -> void:
+	Lang.set_language("da" if idx == 1 else "en")
+	DB.reload()
+	Game.goto("title")

@@ -1,0 +1,3328 @@
+extends Control
+## Selve dybet: 3D-labyrint i førsteperson med grid-bevægelse, HUD, kort og kamp.
+
+const Combat := preload("res://scripts/combat.gd")
+const Automap := preload("res://scripts/automap.gd")
+const MonsterSprites3D := preload("res://scripts/monster_sprites_3d.gd")
+const DungeonTheme := preload("res://scripts/dungeon_theme.gd")
+
+const CELL := 2.0
+const WALL_H := 2.2
+const EYE := 1.0
+const MOVE_TIME := 0.16
+## Hvor langt bag feltets midte kameraet står.
+const CAM_BACK := 0.7
+
+var arrive := false
+var from_town := false
+var start_msg := ""
+## Beskederne overlever et niveauskift (skærmen bygges forfra); ny tur fra byen starter forfra.
+static var _log_hist: Array = []
+const LOG_KEEP := 300
+var keep_log := false
+
+var level: Dictionary = {}
+var grid: Array = []  # bruges af kortet: grid[y][x] = 1 for klippe
+
+var sub: SubViewport
+var world: Node3D
+var camera: Camera3D
+var rig: Node3D
+var chest_nodes := {}
+var boss_node: Node3D
+var yaw := 0.0
+var moving := false
+var in_combat := false
+var steps_since_fight := 0
+var current_area := -1
+var room_key := ""
+
+var combat: PanelContainer
+var chest_panel: VBoxContainer
+var chest_who: OptionButton
+var hot_btns: Array = []
+var sheets: Sheets
+var automap: Control
+var log_label: RichTextLabel
+var party_box: VBoxContainer
+var depth_label: Label
+var facing_label: Label
+var hint_label: Label
+
+
+func setup(args: Dictionary) -> void:
+	arrive = bool(args.get("arrive", false))
+	from_town = bool(args.get("from_town", false))
+	start_msg = String(args.get("msg", ""))
+	keep_log = bool(args.get("keep_log", false))
+	if not keep_log:
+		_log_hist.clear()
+
+
+func _ready() -> void:
+	level = Levels.get_level(Game.depth, DB.MAPS, Game.level_seed(Game.depth), DB.MAX_DEPTH)
+	# Originalens timAilment: hvert 4. sekund, også mens man står stille og under kamp.
+	var at := Timer.new()
+	at.wait_time = 4.0
+	at.autostart = true
+	at.timeout.connect(_ailment_tick)
+	add_child(at)
+	grid = []
+	for y in int(level["h"]):
+		var row := []
+		for x in int(level["w"]):
+			row.append(0 if Levels.is_floor(level, Vector2i(x, y)) else 1)
+		grid.append(row)
+	if from_town or not Levels.is_floor(level, Game.pos):
+		Game.pos = level["up"][0] if not level["up"].is_empty() else Levels.random_floor(level, Game.rng)
+	if from_town and level["mordor"]:
+		# Som i originalen: man står på trappen og kigger mod nord.
+		Game.facing = 0
+	elif arrive or not Levels.can_move(level, Game.pos, Game.facing):
+		for i in 4:
+			if Levels.can_move(level, Game.pos, Game.facing):
+				break
+			Game.facing = (Game.facing + 1) % 4
+	for c in Game.party:
+		c["deepest"] = maxi(int(c.get("deepest", 0)), Game.depth)
+	_build_hud()
+	_build_world()
+	# Monstrene som figurer i selve gangen (own_art/monsters), når der findes billeder.
+	var m3d := MonsterSprites3D.new()
+	m3d.combat = combat
+	rig.add_child(m3d)
+	yaw = -Game.facing * PI / 2.0
+	rig.position = _cell_center(Game.pos)
+	rig.rotation.y = yaw
+	# Står man i tåge, vand eller kviksand, når skærmen åbnes, vises det med det samme.
+	var here := Levels.flags(level, Game.pos)
+	_set_fog(here & Levels.FOG != 0)
+	_set_floor_overlay(here)
+	_reveal()
+	_refresh_party()
+	_update_labels()
+	_show_chest()
+	_update_hotkeys()
+	# Var det store kort åbent (fx før en trappe), åbnes det igen.
+	if Game.big_map_on:
+		_open_big_map.call_deferred()
+	# Niveauskift: de tidligere beskeder vises igen.
+	if keep_log and not _log_hist.is_empty():
+		for t in _log_hist:
+			log_label.append_text(String(t) + "\n")
+	if start_msg != "":
+		msg(start_msg)
+	if not keep_log or _log_hist.size() <= 1:
+		msg(Lang.t("[color=#606060]Styring: W/S eller pile = frem/tilbage, A/D = drej, Q/E = sidelæns, ")
+		+ Lang.t("Mellemrum = trapper, F = angrib, O = åbn kiste.[/color]"))
+	Game.save_game()
+	if not _carry_combat.is_empty():
+		var cc := _carry_combat
+		_carry_combat = {}
+		room_key = String(cc["room_key"])
+		in_combat = true
+		chest_panel.visible = false
+		hint_label.text = ""
+		combat.get_parent().get_node("Idle").visible = false
+		combat.call("resume", cc["snap"])
+		if compact:
+			_sync_compact()
+		_refresh_party()
+
+
+# --- Opbygning af 3D-verdenen -------------------------------------------
+
+func _build_world() -> void:
+	world = Node3D.new()
+	sub.add_child(world)
+
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.4, 0.35, 0.35)
+	env.ambient_light_energy = 0.35
+	env.fog_enabled = true
+	env.fog_light_color = Color.BLACK
+	env.fog_density = 0.07
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world.add_child(we)
+
+	var st_floor := SurfaceTool.new()
+	var st_ceil := SurfaceTool.new()
+	var st_wall := SurfaceTool.new()
+	for st in [st_floor, st_ceil, st_wall]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Egne teksturer: flere væg- og gulvvarianter, hver i sin egen flade (variant 0 er st_wall/st_floor).
+	var tset := DungeonTheme.load_set(Game.depth)
+	var wsts: Array = [st_wall]
+	var fsts: Array = [st_floor]
+	if not tset.is_empty():
+		for i in range(1, tset["walls"].size()):
+			var t := SurfaceTool.new()
+			t.begin(Mesh.PRIMITIVE_TRIANGLES)
+			wsts.append(t)
+		for i in range(1, tset["floors"].size()):
+			var t := SurfaceTool.new()
+			t.begin(Mesh.PRIMITIVE_TRIANGLES)
+			fsts.append(t)
+	var wn := wsts.size()
+
+	# Døre: en buet åbning i en stenvæg, med en indfældet trædør (som originalens arching doors).
+	var st_front := SurfaceTool.new()
+	var st_leaf := SurfaceTool.new()
+	var st_reveal := SurfaceTool.new()
+	for st in [st_front, st_leaf, st_reveal]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var doors := 0
+	var w := int(level["w"])
+	var h := int(level["h"])
+	# Trapper: en rigtig trappe op mod et hul i loftet, eller ned i et hul i gulvet.
+	_stair_info = {}
+	for sp in level["up"]:
+		_stair_info["%d,%d" % [sp.x, sp.y]] = [false, _stair_dir(sp)]
+	for sp in level["down"]:
+		_stair_info["%d,%d" % [sp.x, sp.y]] = [true, _stair_dir(sp)]
+	var st_stairs := SurfaceTool.new()
+	st_stairs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_treads = SurfaceTool.new()
+	_st_treads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_glow = SurfaceTool.new()
+	_st_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Moderne udseende: stiger gennem en lem i stedet for trapper (klassisk beholder trapperne).
+	_ladders = Display.modern
+	_st_ladder = SurfaceTool.new()
+	_st_ladder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any_up := false
+	for sk in _stair_info:
+		if not bool(_stair_info[sk][0]):
+			any_up = true
+	# Trappefelternes gulv, loft og vægge får deres eget lag (2), så trappens lys kun rammer dem
+	# og ikke siver ud til felterne ved siden af.
+	var st_floor2 := SurfaceTool.new()
+	var st_ceil2 := SurfaceTool.new()
+	var st_wall2 := SurfaceTool.new()
+	for st in [st_floor2, st_ceil2, st_wall2]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var walls2 := 0
+	for y in h:
+		for x in w:
+			var p := Vector2i(x, y)
+			if not Levels.is_floor(level, p):
+				continue
+			var x0 := x * CELL
+			var x1 := (x + 1) * CELL
+			var z0 := y * CELL
+			var z1 := (y + 1) * CELL
+			var sinfo = _stair_info.get("%d,%d" % [x, y])
+			var lit := sinfo != null
+			var stf: SurfaceTool = st_floor2 if lit else fsts[DungeonTheme.floor_pick(fsts.size(), Game.depth, p)]
+			var stc: SurfaceTool = st_ceil2 if lit else st_ceil
+			var stw_n: SurfaceTool = st_wall2 if lit else wsts[DungeonTheme.wall_pick(wn, Game.depth, p, 0)]
+			var stw: SurfaceTool = st_wall2 if lit else wsts[DungeonTheme.wall_pick(wn, Game.depth, p, 3)]
+			var stw_e: SurfaceTool = st_wall2 if lit or _stair_info.has("%d,%d" % [x + 1, y]) \
+				else wsts[DungeonTheme.wall_pick(wn, Game.depth, p, 1)]
+			var stw_s: SurfaceTool = st_wall2 if lit or _stair_info.has("%d,%d" % [x, y + 1]) \
+				else wsts[DungeonTheme.wall_pick(wn, Game.depth, p, 2)]
+			if sinfo != null and bool(sinfo[0]):
+				if _ladders:
+					_holed(stf, p, int(sinfo[1]), 0.0, Vector3.UP, LAD_S0, LAD_RW)
+				else:
+					_holed(stf, p, int(sinfo[1]), 0.0, Vector3.UP, STAIR_S0)
+			else:
+				_quad(stf, Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1),
+					Vector3(x0, 0, z1), Vector3.UP)
+			if sinfo != null and not bool(sinfo[0]):
+				if _ladders:
+					_holed(stc, p, int(sinfo[1]), WALL_H, Vector3.DOWN, LAD_S0, LAD_RW)
+				else:
+					_holed(stc, p, int(sinfo[1]), WALL_H, Vector3.DOWN, STAIR_HOLE_UP)
+			else:
+				_quad(stc, Vector3(x0, WALL_H, z1), Vector3(x1, WALL_H, z1),
+					Vector3(x1, WALL_H, z0), Vector3(x0, WALL_H, z0), Vector3.DOWN)
+			if sinfo != null:
+				_stair_geo(st_stairs, p, int(sinfo[1]), bool(sinfo[0]))
+			# Nord og vest: kun ydervægge mod klippe/kant (indervægge tegnes fra naboen).
+			if not Levels.is_floor(level, p + Vector2i(0, -1)):
+				walls2 += 1 if lit else 0
+				var nw := _seal_end(p, p + Vector2i(0, -1), 3)
+				var ne := _seal_end(p, p + Vector2i(0, -1), 1)
+				_quad(stw_n, Vector3(x0 - nw, WALL_H + SEAL, z0), Vector3(x1 + ne, WALL_H + SEAL, z0),
+					Vector3(x1 + ne, -SEAL, z0), Vector3(x0 - nw, -SEAL, z0), Vector3.BACK)
+			if not Levels.is_floor(level, p + Vector2i(-1, 0)):
+				walls2 += 1 if lit else 0
+				var wn0 := _seal_end(p, p + Vector2i(-1, 0), 0)
+				var ws0 := _seal_end(p, p + Vector2i(-1, 0), 2)
+				_quad(stw, Vector3(x0, WALL_H + SEAL, z1 + ws0), Vector3(x0, WALL_H + SEAL, z0 - wn0),
+					Vector3(x0, -SEAL, z0 - wn0), Vector3(x0, -SEAL, z1 + ws0), Vector3.RIGHT)
+			# Øst og syd: både ydervægge og tynde vægge/døre mellem to celler.
+			var e := Levels.edge(level, p, 1)
+			# Fundne hemmelige døre ses som døre næste gang niveauet bygges.
+			if e == Levels.Edge.SECRET and Game.knows_secret(Game.depth, p, 1):
+				e = Levels.Edge.DOOR
+			if e == Levels.Edge.WALL or e == Levels.Edge.SECRET:
+				walls2 += 1 if stw_e == st_wall2 else 0
+				var en0 := _seal_end(p, p + Vector2i(1, 0), 0)
+				var es0 := _seal_end(p, p + Vector2i(1, 0), 2)
+				_quad(stw_e, Vector3(x1, WALL_H + SEAL, z0 - en0), Vector3(x1, WALL_H + SEAL, z1 + es0),
+					Vector3(x1, -SEAL, z1 + es0), Vector3(x1, -SEAL, z0 - en0), Vector3.LEFT)
+			elif e == Levels.Edge.DOOR:
+				doors += 1
+				_door_geo(Vector3(x1, 0, (z0 + z1) / 2.0), Vector3(0, 0, 1), Vector3(1, 0, 0),
+					st_front, st_leaf, st_reveal)
+			var s := Levels.edge(level, p, 2)
+			if s == Levels.Edge.SECRET and Game.knows_secret(Game.depth, p, 2):
+				s = Levels.Edge.DOOR
+			if s == Levels.Edge.WALL or s == Levels.Edge.SECRET:
+				walls2 += 1 if stw_s == st_wall2 else 0
+				var sw0 := _seal_end(p, p + Vector2i(0, 1), 3)
+				var se0 := _seal_end(p, p + Vector2i(0, 1), 1)
+				_quad(stw_s, Vector3(x1 + se0, WALL_H + SEAL, z1), Vector3(x0 - sw0, WALL_H + SEAL, z1),
+					Vector3(x0 - sw0, -SEAL, z1), Vector3(x1 + se0, -SEAL, z1), Vector3.FORWARD)
+			elif s == Levels.Edge.DOOR:
+				doors += 1
+				_door_geo(Vector3((x0 + x1) / 2.0, 0, z1), Vector3(-1, 0, 0), Vector3(0, 0, 1),
+					st_front, st_leaf, st_reveal)
+
+	var mesh := ArrayMesh.new()
+	st_floor.commit(mesh)
+	st_ceil.commit(mesh)
+	st_wall.commit(mesh)
+	# Originalens væg, gulv og loft, hvis de er indlæst – ellers spillets egne.
+	var wall_t: Texture2D = MordorPics.ui_texture("wall")
+	var floor_t: Texture2D = MordorPics.ui_texture("floor")
+	var ceil_t: Texture2D = MordorPics.ui_texture("ceiling")
+	if not tset.is_empty():
+		wall_t = tset["walls"][0]
+		if not tset["floors"].is_empty():
+			floor_t = tset["floors"][0]
+		if tset["ceil"] != null:
+			ceil_t = tset["ceil"]
+	mesh.surface_set_material(0, _mat(floor_t if floor_t != null else Tex.floor_tex(Game.depth)))
+	mesh.surface_set_material(1, _mat(ceil_t if ceil_t != null else Tex.ceiling_tex(Game.depth)))
+	mesh.surface_set_material(2, _mat(wall_t if wall_t != null else Tex.wall(Game.depth)))
+	# Ekstra varianter som flader 3+ (en tom SurfaceTool giver ingen flade).
+	for i in range(1, wsts.size()):
+		var wst: SurfaceTool = wsts[i]
+		var before := mesh.get_surface_count()
+		wst.commit(mesh)
+		if mesh.get_surface_count() > before:
+			mesh.surface_set_material(before, _mat(tset["walls"][i]))
+	for i in range(1, fsts.size()):
+		var fst: SurfaceTool = fsts[i]
+		var before2 := mesh.get_surface_count()
+		fst.commit(mesh)
+		if mesh.get_surface_count() > before2:
+			mesh.surface_set_material(before2, _mat(tset["floors"][i]))
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	# Væggene er tynde flader: de skal kaste skygge fra begge sider, ellers siver trappernes
+	# lys igennem i hjørner og kanter til rummene ved siden af.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	world.add_child(mi)
+	if not _stair_info.is_empty():
+		var m2 := ArrayMesh.new()
+		st_floor2.commit(m2)
+		st_ceil2.commit(m2)
+		m2.surface_set_material(0, mesh.surface_get_material(0))
+		m2.surface_set_material(1, mesh.surface_get_material(1))
+		if walls2 > 0:
+			st_wall2.commit(m2)
+			m2.surface_set_material(2, mesh.surface_get_material(2))
+		var mi2 := MeshInstance3D.new()
+		mi2.mesh = m2
+		mi2.layers = 1 | 2
+		world.add_child(mi2)
+		var sm := st_stairs.commit()
+		var n_tread := sm.get_surface_count()
+		_st_treads.commit(sm)
+		var has_tread := sm.get_surface_count() > n_tread
+		var n_glow := sm.get_surface_count()
+		if any_up:
+			_st_glow.commit(sm)
+		var n_lad := sm.get_surface_count()
+		_st_ladder.commit(sm)
+		if sm.get_surface_count() > n_lad:
+			var lm := _mat(Tex.wood())
+			lm.albedo_color = Color(0.55, 0.42, 0.3)
+			sm.surface_set_material(n_lad, lm)
+		_stairs_mi = MeshInstance3D.new()
+		_stairs_mi.mesh = sm
+		_stairs_mi.layers = 1 | 2
+		# Trinenes forkant og sider i sten, selve trinene i gulvets materiale.
+		# Forkanterne lidt mørkere, så de enkelte trin tydeligt kan ses.
+		var riser := _mat(wall_t if wall_t != null else Tex.wall(Game.depth))
+		riser.albedo_color = Color(0.62, 0.62, 0.62)
+		sm.surface_set_material(0, riser)
+		if has_tread:
+			sm.surface_set_material(n_tread, _mat(floor_t if floor_t != null else Tex.floor_tex(Game.depth)))
+		if any_up and n_glow < n_lad:
+			# Hullet i loftet over trappen op: et grønt lys, man ikke kan se igennem.
+			var gm := StandardMaterial3D.new()
+			gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			gm.albedo_color = Color(0.55, 1.0, 0.6)
+			sm.surface_set_material(n_glow, gm)
+		world.add_child(_stairs_mi)
+	if doors > 0:
+		var dm := ArrayMesh.new()
+		st_front.commit(dm)
+		st_leaf.commit(dm)
+		st_reveal.commit(dm)
+		var wall_img: Image = null
+		if not tset.is_empty():
+			wall_img = (tset["walls"][0] as Texture2D).get_image()
+			if wall_img != null and wall_img.is_compressed():
+				wall_img.decompress()
+		elif wall_t != null:
+			wall_img = MordorPics.ui_image("wall")
+		if wall_img == null:
+			wall_img = Tex.wall(Game.depth).get_image()
+		var frame_t: Texture2D = tset.get("frame") if not tset.is_empty() else null
+		var door_t: Texture2D = tset.get("door") if not tset.is_empty() else null
+		dm.surface_set_material(0, _cutout(frame_t if frame_t != null
+			else Tex.door_frame(wall_img, DOOR_HW, DOOR_SPRING, CELL, WALL_H)))
+		dm.surface_set_material(1, _cutout(door_t if door_t != null
+			else Tex.door_leaf(DOOR_HW, DOOR_SPRING, LEAF_PAD)))
+		dm.surface_set_material(2, _mat(Tex.reveal(wall_img)))
+		var dmi := MeshInstance3D.new()
+		dmi.mesh = dm
+		dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		world.add_child(dmi)
+
+	for p in level["up"]:
+		_add_stairs(p, false)
+	for p in level["down"]:
+		_add_stairs(p, true)
+	var prefix := "%d:" % Game.depth
+	for k in Game.chests.keys():
+		if String(k).begins_with(prefix):
+			var xy := String(k).substr(prefix.length()).split(",")
+			var cp := Vector2i(int(xy[0]), int(xy[1]))
+			if not Game.chest_at(Game.depth, cp).is_empty():
+				_add_chest(cp)
+	if level["boss"].x >= 0 and not Game.boss_dead and Display.boss:
+		_add_boss_marker(level["boss"])
+
+	# Kameraet står bagest i feltet (som originalens billede), så væggen eller døren
+	# lige foran ses hel med lidt af sidevæggene. `rig` er feltets midte og drejer.
+	rig = Node3D.new()
+	world.add_child(rig)
+	camera = Camera3D.new()
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = 78
+	if UI.skinned and Display.monsters3d:
+		# Det brede billede (3:2): samme lodrette udsyn som det kvadratiske, mere i siderne.
+		camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		camera.fov = 70     # mellemvej: monstrene fylder godt, men hovedet går fri af listen
+	camera.near = 0.05
+	camera.position = Vector3(0, 0, CAM_BACK)
+	rig.add_child(camera)
+	camera.current = true
+	var torch := OmniLight3D.new()
+	torch_light = torch
+	torch.light_color = Color(1.0, 0.8, 0.55)
+	torch.light_energy = 1.8
+	torch.omni_range = 11.0
+	torch.omni_attenuation = 1.3
+	torch.position = Vector3(0, 0.1, 0.2)
+	camera.add_child(torch)
+
+
+var torch_light: OmniLight3D
+var _flick := 0.0
+
+
+## Faklen blafrer en smule.
+var compact := false
+var right_col: Control
+var chest_btns: HFlowContainer
+var idle_warn: Label
+var join_note: Label
+var _warn_t := 0.0
+
+
+## Fjendtlige monstre angriber, men ingen i gruppen er sat til Fight: vis en blinkende besked.
+func _update_idle_warn(delta: float) -> void:
+	if idle_warn == null or combat == null:
+		return
+	var show := false
+	if combat.visible and bool(combat.get("hostile")) and not bool(combat.get("paused")):
+		show = true
+		for i in Game.party.size():
+			if Game.party[i]["alive"] and String(combat.call("mode_of", i)) == "fight":
+				show = false
+				break
+	if show != idle_warn.visible:
+		idle_warn.visible = show
+		_warn_t = 0.0
+	if show:
+		_warn_t += delta
+		idle_warn.modulate.a = 0.65 + 0.35 * cos(_warn_t * 4.0)
+	# Monstre tilbyder at slutte sig til gruppen: grøn besked med sort kant i 3D-billedet.
+	if join_note == null:
+		return
+	var offer: Array = combat.get("join_offer")
+	var jshow := combat.visible and not offer.is_empty() and not idle_warn.visible
+	if jshow:
+		var txt := Lang.t("%s tilbyder at slutte sig til jer!\nTryk J for at tage imod.") % String(combat.get("join_name"))
+		if join_note.text != txt:
+			join_note.text = txt
+	join_note.visible = jshow
+
+
+## Viser 3D-billedet, når SubViewport har tegnet nogle billeder i sin endelige størrelse.
+func _reveal_view(svc: SubViewportContainer) -> void:
+	var last := Vector2i(-1, -1)
+	var stable := 0
+	for i in 30:
+		await RenderingServer.frame_post_draw
+		if not is_instance_valid(svc) or sub == null:
+			return
+		if sub.size == last and sub.size.x > 1:
+			stable += 1
+			if stable >= 2:
+				break
+		else:
+			stable = 0
+			last = sub.size
+	if is_instance_valid(svc):
+		svc.modulate.a = 1.0
+
+
+## Lys tekst med mørk kant, så den kan læses oven på 3D-billedet.
+static func _ol(l: Label, col: Color = UI.SKIN_TITLE) -> Label:
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 5)
+	return l
+
+
+## Kampens dele over/under 3D-vinduet følger kampen; sidepanelet kun for kisten.
+func _sync_compact() -> void:
+	if not compact or combat == null:
+		return
+	var on: bool = combat.visible
+	var h: Control = combat.get("header")
+	if h.visible != on:
+		h.visible = on
+		(combat.get("footer") as Control).visible = on
+	var sl: Label = combat.get("status_lbl")
+	sl.visible = sl.text != ""
+	if right_col.visible:
+		right_col.visible = false
+	if chest_btns.visible != chest_panel.visible:
+		chest_btns.visible = chest_panel.visible
+
+
+func _process(delta: float) -> void:
+	_sync_compact()
+	_update_idle_warn(delta)
+	_pad_move(delta)
+	_hide_stairs_if_inside()
+	if torch_light == null:
+		return
+	_flick += delta
+	torch_light.light_energy = 1.8 + sin(_flick * 9.0) * 0.06 + sin(_flick * 23.0) * 0.04 + randf_range(-0.03, 0.03)
+
+
+## Står kameraet inde i en trappe op (når man vender ryggen til den), skjules trinene,
+## så man ikke ser dem indefra.
+func _hide_stairs_if_inside() -> void:
+	if _stairs_mi == null or camera == null:
+		return
+	# Feltet kameraet står i lige nu (også midt i et skridt), ikke det feltet man er på vej til.
+	var cp := camera.global_position
+	var cell := Vector2i(floori(cp.x / CELL), floori(cp.z / CELL))
+	var key := "%d,%d" % [cell.x, cell.y]
+	var info = _stair_info.get(key)
+	if info == null or bool(info[0]) or _ladders:
+		_stairs_mi.visible = true
+		return
+	var d := int(info[1])
+	var dv := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	var f := Vector3(dv[d].x, 0, dv[d].y)
+	var rr := Vector3(-f.z, 0, f.x)
+	var rel := cp - Vector3((cell.x + 0.5) * CELL, 0, (cell.y + 0.5) * CELL)
+	var s := rel.dot(f) / (CELL * 0.5)
+	var r := rel.dot(rr) / (CELL * 0.5)
+	var h := (s - STAIR_S0) / (1.0 - STAIR_S0) * (WALL_H + 0.6)
+	_stairs_mi.visible = not (s > STAIR_S0 - 0.15 and absf(r) < STAIR_RW + 0.1 and camera.global_position.y < h + 0.25)
+
+
+## Døråbningen: halv bredde, højden hvor buen begynder, og hvor dybt døren sidder.
+## Væggene går en anelse ud over gulv og loft, så lys med skygger ikke siver igennem samlingerne.
+const SEAL := 0.06
+const DOOR_HW := 0.56
+const DOOR_SPRING := 1.18
+## Kun lidt ud fra væggen: før stak døren 14 cm (siden 3,5 cm) ud, hvilket gav en synlig kant, hvor dørvæggen møder nabovæggen.
+const DOOR_DEPTH := 0.012
+const LEAF_PAD := 0.05
+
+
+## Én dør på kanten: stenvæg med buet hul på begge sider (DOOR_DEPTH ud), trædøren i midten,
+## og lysningen (de indvendige stensider) imellem.
+func _door_geo(c: Vector3, along: Vector3, nrm: Vector3, st_front: SurfaceTool, st_leaf: SurfaceTool,
+		st_reveal: SurfaceTool) -> void:
+	var half := CELL / 2.0
+	var up := Vector3.UP
+	var quv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for side in [-1.0, 1.0]:
+		var o: Vector3 = c + nrm * DOOR_DEPTH * side
+		_oquad(st_front, [o - along * half + up * WALL_H, o + along * half + up * WALL_H,
+			o + along * half, o - along * half], quv, nrm * side)
+	# Trædøren dækker åbningen med lidt overlap; resten skæres væk i teksturen. Én side hver vej,
+	# så den belyses som væggene.
+	var lw := DOOR_HW + LEAF_PAD
+	var lh := DOOR_SPRING + DOOR_HW + LEAF_PAD
+	for side2 in [-1.0, 1.0]:
+		var o2: Vector3 = c + nrm * 0.004 * side2
+		_oquad(st_leaf, [o2 - along * lw + up * lh, o2 + along * lw + up * lh, o2 + along * lw, o2 - along * lw],
+			quv, nrm * side2)
+	# Lysningen: åbningens omrids, fra venstre fod op over buen og ned til højre fod.
+	var pts := [Vector2(-DOOR_HW, 0), Vector2(-DOOR_HW, DOOR_SPRING)]
+	var segs := 14
+	for i in range(1, segs):
+		var a := PI - PI * i / segs
+		pts.append(Vector2(cos(a) * DOOR_HW, DOOR_SPRING + sin(a) * DOOR_HW))
+	pts.append(Vector2(DOOR_HW, DOOR_SPRING))
+	pts.append(Vector2(DOOR_HW, 0))
+	var run := 0.0
+	for i in pts.size() - 1:
+		var p0: Vector2 = pts[i]
+		var p1: Vector2 = pts[i + 1]
+		var a0 := c + along * p0.x + up * p0.y
+		var a1 := c + along * p1.x + up * p1.y
+		var seg := p0.distance_to(p1)
+		var mid := (p0 + p1) / 2.0
+		var inward := Vector3.ZERO - (along * mid.x + up * (mid.y - DOOR_SPRING if mid.y > DOOR_SPRING else 0.0))
+		var u0 := run / 1.0
+		var u1 := (run + seg) / 1.0
+		run += seg
+		var verts := [a0 + nrm * DOOR_DEPTH, a1 + nrm * DOOR_DEPTH, a1 - nrm * DOOR_DEPTH, a0 - nrm * DOOR_DEPTH]
+		var uvs := [Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 0.25), Vector2(u0, 0.25)]
+		_oquad(st_reveal, verts, uvs, inward.normalized() if inward.length() > 0.001 else nrm)
+
+
+## En firkant med den rigtige forside: Godot vender normalen om på bagsider, så viklingen skal
+## passe til normalen, ellers bliver fladen mørk (forsiden er med uret: kryds · normal < 0).
+func _oquad(st: SurfaceTool, pts: Array, uvs: Array, nrm: Vector3) -> void:
+	var p0: Vector3 = pts[0]
+	var p1: Vector3 = pts[1]
+	var p2: Vector3 = pts[2]
+	var order := [0, 1, 2, 0, 2, 3]
+	if (p1 - p0).cross(p2 - p0).dot(nrm) > 0.0:
+		order = [0, 2, 1, 0, 3, 2]
+	for i in order:
+		st.set_normal(nrm)
+		st.set_uv(uvs[i])
+		st.add_vertex(pts[i])
+
+
+func _cutout(tex: Texture2D) -> StandardMaterial3D:
+	var m := _mat(tex)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	return m
+
+
+
+## En væg mellem cellerne a og b går kun SEAL ud over hjørnet til siden dir, hvis begge celler
+## på den side (a+dir og b+dir) er klippe. Ellers ville stykket ses: ved et udvendigt hjørne
+## stikker det frem som en lodret kant (vægge er tynde og ses fra begge sider), og langs en
+## lige væg overlapper det nabovæggen og flimrer.
+func _seal_end(a: Vector2i, b: Vector2i, dir: int) -> float:
+	var d: Vector2i = Game.DIRS[dir]
+	if Levels.is_floor(level, a + d) or Levels.is_floor(level, b + d):
+		return 0.0
+	return SEAL
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nrm: Vector3) -> void:
+	var pts := [a, b, c, d]
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(nrm)
+		st.set_uv(uvs[i])
+		st.add_vertex(pts[i])
+
+
+func _mat(tex: Texture2D, unshaded: bool = false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if Display.hd else BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+func _add_stairs(p: Vector2i, down: bool) -> void:
+	# Selve trappen bygges med væggene (_stair_geo); her kun det farvede lys: grønt op, rødt ned.
+	var info = _stair_info.get("%d,%d" % [p.x, p.y], [down, 0])
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1, 0.35, 0.25) if down else Color(0.4, 1, 0.5)
+	glow.light_energy = 1.0 if down else 1.8
+	glow.omni_range = 2.8 if down else 3.4
+	# Lyset rammer kun lag 2 (trappefeltet selv), så det ikke siver ud gennem væggene.
+	glow.light_cull_mask = 2
+	glow.shadow_enabled = true
+	# Op: lyset sidder lige under hullet i loftet, så det falder ned over trinene og feltet.
+	glow.position = _sl(p, int(info[1]), 0.45, 0.0, -0.9) if down else _sl(p, int(info[1]), 0.1, 0.0, WALL_H - 0.35)
+	world.add_child(glow)
+
+
+# --- Trapper ---------------------------------------------------------------------
+
+## Hvor trappen starter (s fra -1 ved den åbne side til +1 ved væggen), og hvor bred den er.
+const STAIR_S0 := -0.2
+const STAIR_HOLE_UP := 0.25
+const STAIR_RW := 0.72
+const STAIR_STEPS := 8
+const STAIR_DEEP := 2.7
+var _stair_info := {}
+var _stairs_mi: MeshInstance3D
+var _st_treads: SurfaceTool
+var _st_glow: SurfaceTool
+var _st_ladder: SurfaceTool
+var _ladders := false
+## Stigens lem: fra s = LAD_S0 ind til væggen, |r| < LAD_RW.
+const LAD_S0 := 0.3
+const LAD_RW := 0.42
+
+
+## Trappen løber mod en væg (så man kan gå ind på feltet fra de åbne sider).
+func _stair_dir(p: Vector2i) -> int:
+	# Helst mod en væg med en åben side lige overfor, så man ser trappen forfra, når man kommer.
+	for d in [0, 1, 2, 3]:
+		if Levels.edge(level, p, d) == Levels.Edge.WALL and Levels.edge(level, p, (d + 2) % 4) == Levels.Edge.OPEN:
+			return d
+	for d in [0, 1, 2, 3]:
+		if Levels.edge(level, p, d) == Levels.Edge.WALL:
+			return d
+	for d in [0, 1, 2, 3]:
+		if Levels.edge(level, p, d) != Levels.Edge.OPEN:
+			return d
+	return 0
+
+
+## Punkt i feltet p: s langs trappen (mod væggen), r på tværs, y i højden (s og r fra -1 til 1).
+func _sl(p: Vector2i, d: int, s: float, r: float, y: float) -> Vector3:
+	var dv := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	var f := Vector3(dv[d].x, 0, dv[d].y)
+	var rr := Vector3(-f.z, 0, f.x)
+	var c := Vector3((p.x + 0.5) * CELL, 0, (p.y + 0.5) * CELL)
+	return c + f * (s * CELL * 0.5) + rr * (r * CELL * 0.5) + Vector3(0, y, 0)
+
+
+## En vandret flade i feltet (s0..s1, r0..r1) i højden y.
+func _flat(st: SurfaceTool, p: Vector2i, d: int, s0: float, s1: float, r0: float, r1: float, y: float, nrm: Vector3) -> void:
+	var pts := [_sl(p, d, s0, r0, y), _sl(p, d, s1, r0, y), _sl(p, d, s1, r1, y), _sl(p, d, s0, r1, y)]
+	var uvs := []
+	for q in pts:
+		uvs.append(Vector2((q as Vector3).x, (q as Vector3).z) / CELL)
+	_oquad(st, pts, uvs, nrm)
+
+
+## Gulv eller loft med et hul til trappen (s fra `from` til væggen, |r| < STAIR_RW).
+func _holed(st: SurfaceTool, p: Vector2i, d: int, y: float, nrm: Vector3, from: float, rw: float = STAIR_RW) -> void:
+	_flat(st, p, d, -1.0, from, -1.0, 1.0, y, nrm)
+	_flat(st, p, d, from, 1.0, -1.0, -rw, y, nrm)
+	_flat(st, p, d, from, 1.0, rw, 1.0, y, nrm)
+
+
+## En kasse i feltets egne akser: s0..s1, r0..r1, y0..y1. `faces` kan udelade sider (bitmaske:
+## 1 -s, 2 +s, 4 -r, 8 +r, 16 bund, 32 top); `inward` vender fladerne indad (til en skakt).
+func _box(st: SurfaceTool, p: Vector2i, d: int, s0: float, s1: float, r0: float, r1: float,
+		y0: float, y1: float, faces: int = 63, inward: bool = false) -> void:
+	var dv := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	var f := Vector3(dv[d].x, 0, dv[d].y)
+	var rr := Vector3(-f.z, 0, f.x)
+	var k := -1.0 if inward else 1.0
+	var sides := [
+		[1, [_sl(p, d, s0, r0, y0), _sl(p, d, s0, r1, y0), _sl(p, d, s0, r1, y1), _sl(p, d, s0, r0, y1)], -f],
+		[2, [_sl(p, d, s1, r0, y0), _sl(p, d, s1, r1, y0), _sl(p, d, s1, r1, y1), _sl(p, d, s1, r0, y1)], f],
+		[4, [_sl(p, d, s0, r0, y0), _sl(p, d, s1, r0, y0), _sl(p, d, s1, r0, y1), _sl(p, d, s0, r0, y1)], -rr],
+		[8, [_sl(p, d, s0, r1, y0), _sl(p, d, s1, r1, y0), _sl(p, d, s1, r1, y1), _sl(p, d, s0, r1, y1)], rr],
+		[16, [_sl(p, d, s0, r0, y0), _sl(p, d, s1, r0, y0), _sl(p, d, s1, r1, y0), _sl(p, d, s0, r1, y0)], Vector3.DOWN],
+		[32, [_sl(p, d, s0, r0, y1), _sl(p, d, s1, r0, y1), _sl(p, d, s1, r1, y1), _sl(p, d, s0, r1, y1)], Vector3.UP],
+	]
+	for sd in sides:
+		if not (faces & int(sd[0])):
+			continue
+		var pts: Array = sd[1]
+		var n: Vector3 = sd[2] * k
+		# Stenene følger verden, så trinene får samme mønster som væggene.
+		var uvs := []
+		for q in pts:
+			var v: Vector3 = q
+			if absf(n.y) > 0.5:
+				uvs.append(Vector2(v.x, v.z) / CELL)
+			elif absf(n.x) > 0.5:
+				uvs.append(Vector2(v.z, -v.y) / CELL)
+			else:
+				uvs.append(Vector2(v.x, -v.y) / CELL)
+		_oquad(st, pts, uvs, n)
+
+
+## Selve trappen: trin op mod et hul i loftet med en mørk skakt over, eller trin ned i en
+## brønd i gulvet.
+func _stair_geo(st: SurfaceTool, p: Vector2i, d: int, down: bool) -> void:
+	if _ladders:
+		_ladder_geo(st, p, d, down)
+		return
+	var n := STAIR_STEPS
+	var run := (1.0 - STAIR_S0) / n
+	if down:
+		var rise := STAIR_DEEP / (n + 1)
+		for i in n:
+			var s0 := STAIR_S0 + run * i
+			var top := -rise * (i + 1)
+			_box(st, p, d, s0 + 0.001, s0 + run, -STAIR_RW, STAIR_RW, -STAIR_DEEP - 0.1, top, 1)
+			_flat(_st_treads, p, d, s0, s0 + run, -STAIR_RW, STAIR_RW, top, Vector3.UP)
+		# Brøndens sider, ende og forkant (vender indad).
+		_box(st, p, d, STAIR_S0, 1.0, -STAIR_RW, STAIR_RW, -STAIR_DEEP - 0.1, 0.0, 1 | 2 | 4 | 8, true)
+	else:
+		var rise2 := (WALL_H + 0.6) / n
+		for i in n:
+			var s0b := STAIR_S0 + run * i
+			_box(st, p, d, s0b, s0b + run, -STAIR_RW, STAIR_RW, 0.0, rise2 * (i + 1), 1 | 4 | 8)
+			_flat(_st_treads, p, d, s0b, s0b + run, -STAIR_RW, STAIR_RW, rise2 * (i + 1), Vector3.UP)
+		# En kort skakt over hullet i loftet, og øverst et grønt lys i stedet for et låg.
+		_box(st, p, d, STAIR_HOLE_UP, 1.0, -STAIR_RW, STAIR_RW, WALL_H, WALL_H + 0.7, 1 | 2 | 4 | 8, true)
+		_flat(_st_glow, p, d, STAIR_HOLE_UP, 1.0, -STAIR_RW, STAIR_RW, WALL_H + 0.7, Vector3.DOWN)
+
+
+## Moderne udseende: en lem i gulvet (ned) eller loftet (op) med en træstige op ad væggen.
+func _ladder_geo(st: SurfaceTool, p: Vector2i, d: int, down: bool) -> void:
+	var y0 := -STAIR_DEEP if down else 0.0
+	var y1 := 0.95 if down else WALL_H + 0.7
+	if down:
+		# Skaktens sider i sten og en mørk bund.
+		_box(st, p, d, LAD_S0, 1.0, -LAD_RW, LAD_RW, -STAIR_DEEP - 0.1, 0.0, 1 | 2 | 4 | 8, true)
+		_flat(_st_treads, p, d, LAD_S0, 1.0, -LAD_RW, LAD_RW, -STAIR_DEEP, Vector3.UP)
+	else:
+		_box(st, p, d, LAD_S0, 1.0, -LAD_RW, LAD_RW, WALL_H, WALL_H + 0.7, 1 | 2 | 4 | 8, true)
+		_flat(_st_glow, p, d, LAD_S0, 1.0, -LAD_RW, LAD_RW, WALL_H + 0.7, Vector3.DOWN)
+	# Lemmens trækarm rundt om hullet.
+	var fy := 0.0 if down else WALL_H
+	var fh := 0.04 if down else -0.04
+	var fw := 0.07
+	var ya := minf(fy, fy + fh)
+	var yb := maxf(fy, fy + fh)
+	_box(_st_ladder, p, d, LAD_S0 - fw, LAD_S0, -LAD_RW - fw, LAD_RW + fw, ya, yb)
+	_box(_st_ladder, p, d, LAD_S0, 1.0, -LAD_RW - fw, -LAD_RW, ya, yb)
+	_box(_st_ladder, p, d, LAD_S0, 1.0, LAD_RW, LAD_RW + fw, ya, yb)
+	# Stigen: to vanger og trin op ad væggen.
+	var s0 := 0.84
+	var s1 := 0.92
+	for rs in [-0.27, 0.27]:
+		_box(_st_ladder, p, d, s0, s1, rs - 0.035, rs + 0.035, y0, y1)
+	var y := y0 + 0.2
+	while y < y1 - 0.05:
+		_box(_st_ladder, p, d, s0 + 0.015, s1 - 0.015, -0.235, 0.235, y, y + 0.04)
+		y += 0.3
+
+
+func _add_chest(p: Vector2i) -> void:
+	var node := Node3D.new()
+	node.position = Vector3((p.x + 0.5) * CELL, 0, (p.y + 0.5) * CELL)
+	var box := BoxMesh.new()
+	box.size = Vector3(0.8, 0.45, 0.5)
+	var body := MeshInstance3D.new()
+	body.mesh = box
+	body.material_override = _mat(Tex.wood())
+	body.position.y = 0.225
+	node.add_child(body)
+	var lid := MeshInstance3D.new()
+	var lid_mesh := BoxMesh.new()
+	lid_mesh.size = Vector3(0.84, 0.12, 0.54)
+	lid.mesh = lid_mesh
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.85, 0.65, 0.2)
+	gm.metallic = 0.6
+	gm.roughness = 0.4
+	lid.material_override = gm
+	lid.position.y = 0.5
+	node.add_child(lid)
+	# Som standard ses kisten kun i kistevinduet; 3D-kassen kan slås til under Options.
+	node.visible = Display.chests3d
+	world.add_child(node)
+	chest_nodes["%d,%d" % [p.x, p.y]] = node
+
+
+func _add_boss_marker(p: Vector2i) -> void:
+	boss_node = Node3D.new()
+	boss_node.position = Vector3((p.x + 0.5) * CELL, 0, (p.y + 0.5) * CELL)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.8, 0.1, 0.9)
+	light.light_energy = 2.0
+	light.omni_range = 5.0
+	light.shadow_enabled = true
+	light.position.y = 1.0
+	boss_node.add_child(light)
+	var orb := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.25
+	sphere.height = 0.5
+	orb.mesh = sphere
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9, 0.2, 1.0)
+	m.emission_enabled = true
+	m.emission = Color(0.7, 0.1, 0.9)
+	m.emission_energy_multiplier = 2.0
+	orb.material_override = m
+	orb.position.y = 1.1
+	boss_node.add_child(orb)
+	world.add_child(boss_node)
+
+
+# --- HUD -------------------------------------------------------------------
+
+func _build_hud() -> void:
+	add_child(UI.desktop())
+	# Klassisk: værktøjslinje øverst som i originalen (og i byen), vinduerne under den.
+	desk = self
+	if not UI.skinned:
+		_build_toolbar()
+		desk = Control.new()
+		desk.set_anchors_preset(Control.PRESET_FULL_RECT)
+		desk.offset_top = 38
+		desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(desk)
+
+	# --- Dungeon-vinduet: 3D-udsyn, pile, beskedlinje og knapper ---
+	# Karaktervinduet og Objects & Spells – de samme som i byen.
+	sheets = Sheets.new()
+	sheets.say_fn = msg
+	sheets.give_check = func() -> String:
+		return "You cannot trade items during combat!" if in_combat else ""
+	sheets.changed_fn = _sheet_changed
+	sheets.use_fn = _use_entry
+	add_child(sheets)
+	sheets.build()
+	UI.place(sheets.char_win, 0.0, 0.0, 0.25, 0.62)
+	WinLayout.manage(sheets.char_win, "dungeon", "char")
+	desk.add_child(sheets.char_win)
+	UI.place(sheets.obj_win, 0.75, 0.42, 1.0, 0.70 if Display.touch_pad else 1.0)
+	WinLayout.manage(sheets.obj_win, "dungeon", "objects")
+	desk.add_child(sheets.obj_win)
+	if Display.touch_pad:
+		_build_touch_pad()
+
+	var dw := UI.window("Dungeon")
+	view_win = dw
+	UI.place(dw, 0.25, 0.0, 0.75, 0.62)
+	WinLayout.manage(dw, "dungeon", "view")
+	desk.add_child(dw)
+	var dbody := UI.vbox(4)
+	UI.window_body(dw).add_child(dbody)
+	var top := UI.hbox(6)
+	dbody.add_child(UI.expand(top))
+
+	var left := UI.vbox(4)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Fantasy-brugerflade med monstre i 3D: 3D-vinduet får mere plads (monsterbilledet i kamppanelet vises ikke).
+	# Klassisk: et lille billede til venstre og et stort monsterfelt til højre, som i originalen.
+	left.size_flags_stretch_ratio = 1.6 if UI.skinned and Display.monsters3d else (1.0 if UI.skinned else 0.42)
+	top.add_child(left)
+	facing_label = UI.label("", 16)
+	facing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fl_bg := PanelContainer.new()
+	fl_bg.add_child(facing_label)
+	left.add_child(fl_bg)
+	# Fantasy-brugerflade med monstre i 3D: kampens liste oven på og knapper under 3D-vinduet,
+	# og intet sidepanel (det vises kun, når der står en kiste).
+	compact = UI.skinned and Display.monsters3d
+	var holder := AspectRatioContainer.new()
+	# Uden sidepanel er der plads i bredden: et bredere billede (kameraet holder højden).
+	holder.ratio = 1.5 if compact else 1.0
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if UI.skinned:
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	else:
+		# Klassisk: billedet er kvadratisk med pilene lige under, som i originalen.
+		holder.resized.connect(func():
+			if absf(holder.custom_minimum_size.y - holder.size.x) > 1.0:
+				holder.custom_minimum_size.y = holder.size.x)
+	left.add_child(holder)
+	var view_frame := Control.new()
+	holder.add_child(view_frame)
+	# Sort bund under 3D-billedet, så der aldrig ses andet end sort, mens det bygges.
+	var view_bg := ColorRect.new()
+	view_bg.color = Color.BLACK
+	view_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_frame.add_child(view_bg)
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_frame.add_child(svc)
+	sub = SubViewport.new()
+	sub.own_world_3d = true
+	svc.add_child(sub)
+	# Et nyt SubViewport (ved skift af level bygges skærmen forfra) viser i de første billeder
+	# en tekstur, der ikke er tegnet endnu, og den skifter størrelse, når layoutet falder på
+	# plads: det gav støj og sorte felter i ét billede. Vis det først, når det er tegnet.
+	svc.modulate.a = 0.0
+	_reveal_view.call_deferred(svc)
+	# Originalens billede er 100x100: i tåge fire FOG-fliser (2x2) over det hele, og i vand
+	# eller kviksand en stribe nederst (MODULE3.BAS:1355-1358 og 1449-1460).
+	fog_rect = _overlay_rect()
+	fog_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_frame.add_child(fog_rect)
+	floor_rect = _overlay_rect()
+	floor_rect.anchor_left = 0.0
+	floor_rect.anchor_right = 1.0
+	floor_rect.anchor_top = 0.8
+	floor_rect.anchor_bottom = 1.0
+	view_frame.add_child(floor_rect)
+	# HD: tågeslør i vores egen 3D-stil (driver langsomt hen over billedet).
+	fog_wisps = ColorRect.new()
+	fog_wisps.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fog_wisps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wm := ShaderMaterial.new()
+	wm.shader = load("res://shaders/fog_wisps.gdshader")
+	fog_wisps.material = wm
+	fog_wisps.visible = false
+	view_frame.add_child(fog_wisps)
+	# Tydelig besked midt i billedet, når man bliver angrebet uden at slå igen.
+	idle_warn = _ol(UI.label("You are not attacking!\nPress F to fight.", 22), Color(1.0, 0.82, 0.4))
+	idle_warn.add_theme_constant_override("outline_size", 7)
+	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	idle_warn.visible = false
+	view_frame.add_child(idle_warn)
+	join_note = _ol(UI.label("", 22), Color(0.3, 1.0, 0.3))
+	join_note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	join_note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	join_note.add_theme_constant_override("outline_size", 8)
+	join_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	join_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	join_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	join_note.set_anchors_preset(Control.PRESET_FULL_RECT)
+	join_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	join_note.visible = false
+	view_frame.add_child(join_note)
+	var arrows := UI.hbox(2)
+	var arrow_row := UI.hbox(12)
+	arrow_row.alignment = BoxContainer.ALIGNMENT_CENTER if UI.skinned else BoxContainer.ALIGNMENT_BEGIN
+	left.add_child(arrow_row)
+	arrow_row.add_child(arrows)
+	arrows.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arrows.alignment = BoxContainer.ALIGNMENT_CENTER
+	if UI.skinned:
+		arrows.add_child(_arrow_button(3, _turn.bind(-1), Lang.t("Drej V")))
+		arrows.add_child(_arrow_button(0, _step.bind(0), Lang.t("Frem")))
+		arrows.add_child(_arrow_button(2, _step.bind(2), Lang.t("Tilbage")))
+		arrows.add_child(_arrow_button(1, _turn.bind(1), Lang.t("Drej H")))
+	else:
+		# Originalen: venstre, frem, højre – et mellemrum – tilbage.
+		arrows.add_child(_arrow_button(3, _turn.bind(-1), Lang.t("Drej V")))
+		arrows.add_child(_arrow_button(0, _step.bind(0), Lang.t("Frem")))
+		arrows.add_child(_arrow_button(1, _turn.bind(1), Lang.t("Drej H")))
+		var gap := Control.new()
+		gap.custom_minimum_size.x = 16
+		arrows.add_child(gap)
+		arrows.add_child(_arrow_button(2, _step.bind(2), Lang.t("Tilbage")))
+	# Fantasy-brugerflade: ingen musepile (tastatur/klik på kortet bruges i stedet).
+	arrow_row.visible = not compact
+	var cslot_bot := UI.vbox(0)
+	cslot_bot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Fast plads til knapperækken, så 3D-billedet ikke skifter størrelse, når knapperne
+	# kommer og går (kamp, kiste). Kun rækkens egen ombrydning kan gøre den højere.
+	if compact:
+		cslot_bot.custom_minimum_size.y = 34
+	# Kampknapperne står på deres egen række under pilene.
+	left.add_child(cslot_bot)
+	if not UI.skinned:
+		var fill := Control.new()
+		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left.add_child(fill)
+
+	# Højre del af vinduet: monstrene (kampen)
+	var right := UI.vbox(4)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.3
+	top.add_child(right)
+	var mon_frame := PanelContainer.new()
+	var mf := StyleBoxFlat.new()
+	mf.bg_color = Color(0.68, 0.68, 0.68)
+	mf.border_color = UI.SHADOW
+	mf.set_border_width_all(2)
+	mon_frame.add_theme_stylebox_override("panel", UI.skinned_or("field", mf))
+	right.add_child(UI.expand(mon_frame))
+	var idle := UI.wrap_label(Lang.t("Ingen monstre i nærheden."), 15, UI.DIM)
+	idle.name = "Idle"
+	idle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	idle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mon_frame.add_child(idle)
+	chest_panel = UI.vbox(6)
+	chest_panel.visible = false
+	mon_frame.add_child(chest_panel)
+	combat = Combat.new()
+	combat.set("log_fn", msg_quiet)
+	combat.set("refresh_fn", _refresh_party)
+	combat.set("open_fn", _open_from_combat)
+	combat.set("teleport_fn", _ask_teleport)
+	combat.connect("finished", _on_combat_finished)
+	mon_frame.add_child(combat)
+	right_col = right
+	if compact:
+		combat.call("make_compact")
+		# Monsterlisten og status ligger oven på 3D-billedet (øverst), knapperne ved pilene.
+		var hd: VBoxContainer = combat.get("header")
+		hd.reparent(view_frame)
+		hd.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 6)
+		hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pr: Label = combat.get("prompt")
+		pr.reparent(hd)
+		pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pr.add_theme_color_override("font_color", UI.SKIN_TITLE)
+		pr.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		pr.add_theme_constant_override("outline_size", 5)
+		var tb: PanelContainer = combat.get("trap_box")
+		tb.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var tl: Label = combat.get("trap_lbl")
+		tl.add_theme_color_override("font_color", UI.SKIN_TITLE)
+		tl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		tl.add_theme_constant_override("outline_size", 5)
+		var sl: Label = combat.get("status_lbl")
+		sl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		sl.add_theme_constant_override("outline_size", 5)
+		sl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		(combat.get("footer") as Control).reparent(cslot_bot)
+		# Kisten på samme måde: oplysninger oven på 3D-billedet, knapperne under det.
+		chest_panel.reparent(view_frame)
+		chest_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 6)
+		chest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chest_btns = HFlowContainer.new()
+		chest_btns.alignment = FlowContainer.ALIGNMENT_CENTER
+		chest_btns.add_theme_constant_override("h_separation", 5)
+		chest_btns.visible = false
+		cslot_bot.add_child(chest_btns)
+		(combat.get("buttons") as HFlowContainer).alignment = FlowContainer.ALIGNMENT_CENTER
+		_sync_compact()
+
+	hint_label = UI.label("", 16)
+	hint_label.clip_text = true
+	dbody.add_child(hint_label)
+	var bar := HFlowContainer.new()
+	bar.add_theme_constant_override("h_separation", 3)
+	bar.add_theme_constant_override("v_separation", 3)
+	dbody.add_child(bar)
+	# Originalens knaprække: genveje 1-10, Map, Fight, Spell, Open, Exit.
+	for i in 10:
+		var hb := UI.button(str((i + 1) % 10 if i < 9 else 10), _hotkey.bind(i))
+		hb.custom_minimum_size.x = 22
+		hb.add_theme_font_size_override("font_size", 12)
+		hot_btns.append(hb)
+		bar.add_child(hb)
+	if not UI.skinned:
+		# Originalens række: 1-10, Map, Pickup, Drop, Fight, Spell, Take, Open, Exit.
+		# Take tager trapper og faldskakter; Join, Game Options og Manual står i værktøjslinjen.
+		var sp := Control.new()
+		sp.custom_minimum_size.x = 4
+		bar.add_child(sp)
+		bar.add_child(UI.button("Map", _toggle_big_map))
+		bar.add_child(UI.button("Pickup", _pickup))
+		bar.add_child(UI.button("Drop", func(): sheets.call("_item_drop")))
+		bar.add_child(UI.button("Fight", _fight_button))
+		bar.add_child(UI.button("Spell", _spell_button))
+		stairs_btn = UI.button("Take", _interact)
+		bar.add_child(stairs_btn)
+		bar.add_child(UI.button("Open", _open_key))
+		bar.add_child(UI.button("Exit", _ask_exit))
+		# Hele rækken på én linje som i originalen.
+		for b in bar.get_children():
+			if b is Button:
+				b.add_theme_font_size_override("font_size", 13)
+				b.custom_minimum_size.x = 0
+				# Smallere kanter, så alle knapperne står på én linje.
+				for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+					var sb: StyleBox = b.get_theme_stylebox(st)
+					if sb != null:
+						var sb2 := sb.duplicate() as StyleBox
+						sb2.content_margin_left = 5
+						sb2.content_margin_right = 5
+						b.add_theme_stylebox_override(st, sb2)
+		bar.add_theme_constant_override("h_separation", 2)
+	else:
+		bar.add_child(UI.button("Map", _toggle_big_map))
+		bar.add_child(UI.button("Pickup", _pickup))
+		bar.add_child(UI.button("Fight", _fight_button))
+		bar.add_child(UI.button("Spell", _spell_button))
+		bar.add_child(UI.button("Open", _open_key))
+		# Trapperne med musen eller fingeren (ellers mellemrum eller A på controlleren).
+		stairs_btn = UI.button("Stairs", _interact)
+		bar.add_child(stairs_btn)
+		bar.add_child(UI.button("Join", _ask_join))
+		bar.add_child(UI.button("Exit", _ask_exit))
+		bar.add_child(UI.button("Game Options", func(): _open_options()))
+		bar.add_child(UI.button("Manual", func(): ManualDialog.open(self)))
+		depth_label = UI.label("", 13, UI.DIM)
+		bar.add_child(depth_label)
+
+	# --- Automap ---
+	map_win = UI.window("Automap (Level %d)" % Game.depth)
+	UI.place(map_win, 0.75, 0.0, 1.0, 0.42)
+	WinLayout.manage(map_win, "dungeon", "automap")
+	desk.add_child(map_win)
+	automap = Automap.new()
+	automap.set("dungeon", self)
+	automap.set("on_double", _open_big_map)
+	UI.window_body(map_win).add_child(UI.expand(automap))
+
+	# --- Party Information ---
+	var pw := UI.window("Party Information", UI.INFO_BG)
+	UI.place(pw, 0.0, 0.62, 0.32, 1.0)
+	WinLayout.manage(pw, "dungeon", "party")
+	desk.add_child(pw)
+	party_box = UI.vbox(2)
+	UI.window_body(pw).add_child(party_box)
+
+	# --- Messages ---
+	var mw := UI.window("Messages")
+	UI.place(mw, 0.32, 0.62, 0.75, 1.0)
+	WinLayout.manage(mw, "dungeon", "messages")
+	desk.add_child(mw)
+	log_label = RichTextLabel.new()
+	log_label.bbcode_enabled = true
+	log_label.scroll_following = true
+	log_label.add_theme_font_size_override("normal_font_size", 14)
+	var lbg := StyleBoxFlat.new()
+	lbg.bg_color = Color.WHITE
+	lbg.set_content_margin_all(4)
+	log_label.add_theme_stylebox_override("normal", UI.skinned_or("field", lbg))
+	UI.window_body(mw).add_child(log_label)
+
+
+var map_win: PanelContainer
+var map_big := false
+var desk: Control
+var view_win: PanelContainer
+var tool_label: Label
+
+
+## Klassisk: originalens værktøjslinje øverst – knapper til venstre, guld og erfaring til højre.
+func _build_toolbar() -> void:
+	var tbar := UI.yellow_panel()
+	tbar.anchor_right = 1.0
+	tbar.offset_bottom = 36
+	add_child(tbar)
+	var bh := UI.hbox(4)
+	tbar.add_child(bh)
+	for t in [["Manual", func(): ManualDialog.open(self)], ["Join", _ask_join],
+			["Game Options", func(): _open_options()]]:
+		var tb := UI.button(t[0], t[1])
+		tb.add_theme_font_size_override("font_size", 12)
+		bh.add_child(tb)
+	depth_label = UI.label("", 12, UI.DIM)
+	depth_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bh.add_child(depth_label)
+	tool_label = UI.label("", 12)
+	tool_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tool_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bh.add_child(tool_label)
+
+
+## Klassisk: værktøjslinjens tekst og vinduestitlen "Dungeon (navn)" som i originalen.
+func _update_classic() -> void:
+	if UI.skinned or Game.party.is_empty():
+		return
+	var c: Dictionary = Game.active_char()
+	if not c.has("name"):
+		return
+	if view_win != null:
+		var tl := view_win.find_child("Title", true, false) as Label
+		if tl != null:
+			tl.text = "Dungeon (%s)" % c["name"]
+	if tool_label != null:
+		var need := Game.xp_needed(c) - int(c["xp"])
+		var line2 := "You need %d more experience for level %d." % [need, int(c["level"]) + 1]
+		if need <= 0:
+			line2 = "You are Pinned." if Game.is_pinned(c) else "You have enough experience to make a level."
+		tool_label.text = "You have a total of %s Gold.\n%s" % [Game.fmt(int(c["gold"]) + int(c["bank_gold"])), line2]
+
+
+func _toggle_map() -> void:
+	map_big = not map_big
+	if map_big:
+		UI.place(map_win, 0.2, 0.05, 0.8, 0.95)
+	else:
+		UI.place(map_win, 0.75, 0.0, 1.0, 0.42)
+		WinLayout.restore(map_win)
+	_redraw_maps()
+
+
+## Ny linje i beskedvinduet – med MESSAGE.WAV, som originalens sub085B. Kampens linjer
+## kommer ikke den vej i originalen, så de bliver tavse (msg_quiet).
+func msg(text: String) -> void:
+	_log_add(Lang.msg(text))
+	Sound.ding()
+
+
+func msg_quiet(text: String) -> void:
+	_log_add(Lang.msg(text))
+
+
+func _log_add(t: String) -> void:
+	log_label.append_text(t + "\n")
+	_log_hist.append(t)
+	if _log_hist.size() > LOG_KEEP:
+		_log_hist = _log_hist.slice(_log_hist.size() - LOG_KEEP)
+
+
+func _refresh_party() -> void:
+	_update_classic()
+	if sheets != null:
+		if in_combat:
+			sheets.refresh_char()
+		else:
+			sheets.refresh()
+	UI.clear(party_box)
+	var head := UI.hbox(4)
+	party_box.add_child(head)
+	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Spells", 46], ["Status", 62], ["Option", 52]]:
+		var l := UI.label(h[0], 13)
+		if int(h[1]) == 0:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			l.custom_minimum_size.x = h[1]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.add_child(l)
+	for i in Game.party.size():
+		var c: Dictionary = Game.party[i]
+		var row := UI.hbox(4)
+		party_box.add_child(row)
+		var nb := Button.new()
+		nb.text = String(c["name"])
+		nb.flat = true
+		nb.clip_text = true
+		nb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nb.focus_mode = Control.FOCUS_NONE
+		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nb.add_theme_font_size_override("font_size", 14)
+		var ncol := UI.GOOD if i == Game.active else UI.TEXT
+		for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
+			nb.add_theme_color_override(cn, ncol)
+		nb.pressed.connect(_pick_char.bind(i))
+		ItemDrag.make_give_target(nb, c, msg, _refresh_party, func() -> String:
+			return "You cannot trade items during combat!" if in_combat else "")
+		row.add_child(nb)
+		var tag: Array = Game.level_tag(c)
+		var tl := UI.label(String(tag[0]), 13, tag[1])
+		tl.custom_minimum_size.x = 42
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.clip_text = true
+		tl.tooltip_text = String(tag[2])
+		tl.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(tl)
+		var st := Game.status_text(c)
+		var cells := [["%d/%d" % [c["hp"], c["max_hp"]], 62, UI.hp_color(c)], [str(c["mp"]), 46, UI.MANA],
+			[st, 62, UI.MANA if st == "OK" else UI.BAD], [_mode_text(c), 52, UI.GOLD]]
+		for cell in cells:
+			var l := UI.label(cell[0], 14, cell[2])
+			l.custom_minimum_size.x = cell[1]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.clip_text = true
+			row.add_child(l)
+	for m in Game.party.reduce(func(acc, pc): return acc + pc.get("companions", []), []):
+		party_box.add_child(UI.row("   " + String(m["name"]), "%d/%d" % [m["hp"], m["max_hp"]], 13, UI.DIM))
+
+
+## Game Options i dybet: skift af Modern UI tegner dybet om med det samme (efter kampen,
+## hvis man er i kamp), samme sted og med beskederne bevaret.
+var _ui_pending := false
+## En kamp, der skal fortsætte efter et skift af udseende (sættes lige før skærmen bygges om).
+static var _carry_combat := {}
+
+
+func _open_options() -> void:
+	var d := OptionsDialog.open(self, false)
+	d.on_ui = _ui_set
+
+
+## F8 (main.gd): skift udseende. I kamp huskes skiftet til bagefter (et nyt tryk fortryder).
+func toggle_modern() -> void:
+	var now := Display.modern != _ui_pending
+	_ui_set(not now)
+
+
+## Skift til `on`. Udseendet ændres først, når skærmen tegnes om, så man aldrig ser en
+## blanding af gammelt og nyt; i kamp sker det, når kampen er slut.
+func _ui_set(on: bool) -> void:
+	_ui_pending = false
+	if on == Display.modern:
+		return
+	if in_combat and combat.visible:
+		# Kampen fortsætter på den nye skærm: samme monstre, samme tilstand.
+		_carry_combat = {"snap": combat.call("snapshot"), "room_key": room_key}
+		(combat.get("timer") as Timer).stop()
+		combat.visible = false
+	UI.crossfade(get_tree())
+	Display.set_modern(on)
+	Game.save_game()
+	Game.goto.call_deferred("dungeon", {"keep_log": true})
+
+
+func _pick_char(i: int) -> void:
+	Game.active = i
+	sheets.refresh()
+	_refresh_party()
+	_show_chest()
+	if in_combat:
+		combat.call("_show_actions")
+
+
+func _sheet_changed() -> void:
+	_refresh_party()
+	_update_hotkeys()
+
+
+## Brug en eliksir eller kast en besværgelse: i kamp går det i kø til næste runde.
+func _use_entry(e: Dictionary) -> void:
+	if in_combat:
+		combat.call("queue_entry", e)
+	else:
+		if String(e["kind"]) == "item":
+			_use_item(e)
+			return
+		if String(e["kind"]) == "spell" and String(DB.SPELLS[String(e["id"])].get("type", "")) in ["teleport", "displace"]:
+			_ask_teleport(e)
+			return
+		if String(e["kind"]) == "spell" and String(DB.SPELLS[String(e["id"])].get("type", "")) in ["soul_search", "retrieve_soul"]:
+			_ask_soul(e)
+			return
+		var t := Game.cast_outside(e)
+		_after_cast(t)
+		return
+	sheets.refresh()
+	_refresh_party()
+	_update_hotkeys()
+
+
+func _after_cast(t: String) -> void:
+	if Game.party_dead():
+		msg(t)
+		_wiped()
+		return
+	if Game.pending_warp:
+		Game.finish_warp(t)
+		return
+	if t != "":
+		msg(t)
+	Game.save_game()
+	sheets.refresh()
+	_refresh_party()
+	_update_hotkeys()
+
+
+## Brug en ting med en besværgelse uden for kamp: ingen spell points, tingens niveau, én ladning.
+func _use_item(e: Dictionary) -> void:
+	var c: Dictionary = Game.party[int(e["m"])]
+	var id := String(e["id"])
+	var slot := String(e.get("slot", ""))
+	var prob := Game.item_use_problem(c, id, slot)
+	if prob != "":
+		msg(prob)
+		return
+	var sid := Game.item_spell(id)
+	var e2 := {"m": int(e["m"]), "kind": "spell", "id": sid, "item": id, "slot": slot,
+		"lvl": Game.item_cast_level(c, id)}
+	var t := String(DB.SPELLS[sid].get("type", ""))
+	if t in ["teleport", "displace"]:
+		_ask_teleport(e2)
+	elif t in ["soul_search", "retrieve_soul"]:
+		_ask_soul(e2)
+	elif t in ["dmg_one", "dmg_all", "banish", "charm"]:
+		msg("There is nothing here to use it on.")
+	else:
+		_after_cast(Game.item_cast(e2, func(): return Game.cast_outside(e2)))
+
+
+## Kast via en ting (gratis, én ladning) eller som almindelig besværgelse.
+func _cast_via(e: Dictionary, f: Callable) -> String:
+	if e.has("item"):
+		return Game.item_cast(e, f)
+	return String(f.call())
+
+
+## Ask to Join: en karakter i samme område kommer med i gruppen (også en død, der venter
+## på at sige ja til en genoplivning).
+func _ask_join() -> void:
+	if in_combat:
+		msg("[color=#c00000]Cannot do that while monsters are in the area![/color]")
+		return
+	if Game.party.size() >= Game.MAX_PARTY:
+		msg("Your party is too full!")
+		return
+	var names := Game.joinable_here(level)
+	if names.is_empty():
+		msg("There is nobody here to join.")
+		return
+	var dlg := AcceptDialog.new()
+	dlg.title = "Ask to Join"
+	var vb := VBoxContainer.new()
+	vb.add_child(UI.label("Character's Name?", 15))
+	var opt := OptionButton.new()
+	for nm in names:
+		opt.add_item(String(nm))
+	vb.add_child(opt)
+	var pw := LineEdit.new()
+	pw.secret = true
+	pw.placeholder_text = "Enter Password"
+	vb.add_child(pw)
+	dlg.add_child(vb)
+	dlg.add_cancel_button("Cancel")
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		var nm := String(names[opt.selected])
+		var code := pw.text
+		dlg.queue_free()
+		_join_named(nm, code))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.popup_centered()
+	Pad.focus_dialog(dlg)
+
+
+func _join_named(nm: String, code: String) -> void:
+	var c: Dictionary = Game.roster[nm]
+	if not Game.check_pw(c, code):
+		msg("Incorrect Password!")
+		return
+	if not c["alive"] and not Game.pending_raise(c).is_empty():
+		var d := ConfirmationDialog.new()
+		d.title = "RAISE"
+		var r := Game.pending_raise(c)
+		d.dialog_text = "\"%s\" has initiated a raise on \"%s\".\nChance of success is %d%%.\nDoes \"%s\" accept?" % [
+			r.get("by", "?"), nm, 0 if Game.death_cause(c) == "rock" else int(r.get("chance", 0)), nm]
+		d.ok_button_text = "Yes"
+		d.cancel_button_text = "No"
+		d.confirmed.connect(func():
+			d.queue_free()
+			var txt := Game.answer_raise(c, true)
+			msg(txt)
+			if c["alive"]:
+				Sound.play("RAISE")
+				_finish_join(nm, code))
+		d.canceled.connect(d.queue_free)
+		add_child(d)
+		d.popup_centered()
+		Pad.focus_dialog(d)
+		return
+	_finish_join(nm, code)
+
+
+func _finish_join(nm: String, code: String) -> void:
+	var why := Game.join_here(nm, code)
+	if why != "":
+		msg(why)
+	_refresh_party()
+	_update_labels()
+
+
+## Soul Search ("Locate Who?") og Retrieve Soul ("Fetch Who?").
+func _ask_soul(e: Dictionary) -> void:
+	var sp: Dictionary = DB.SPELLS[String(e["id"])]
+	var fetch := String(sp["type"]) == "retrieve_soul"
+	var names := Game.soul_names(Game.party[int(e["m"])], fetch)
+	if names.is_empty():
+		msg("There is nobody to %s." % ("fetch" if fetch else "locate"))
+		return
+	var dlg := AcceptDialog.new()
+	dlg.title = "Cast \"%s\"" % sp["name"]
+	var vb := VBoxContainer.new()
+	vb.add_child(UI.label("Fetch Who?" if fetch else "Locate Who?", 15))
+	var opt := OptionButton.new()
+	for nm in names:
+		opt.add_item(String(nm))
+	vb.add_child(opt)
+	dlg.add_child(vb)
+	dlg.add_cancel_button("Cancel")
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		var nm := String(names[opt.selected])
+		dlg.queue_free()
+		_after_cast(_cast_via(e, func(): return Game.soul_search(e, nm))))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.popup_centered()
+	Pad.focus_dialog(dlg)
+
+
+## Teleport: "Right,Fwds,Down(max 3)" – Displacement: "Right, Forwards" (MAINMOD2.BAS:1120, 1138).
+func _ask_teleport(e: Dictionary) -> void:
+	var sp: Dictionary = DB.SPELLS[String(e["id"])]
+	var deep := String(sp["type"]) == "teleport"
+	var dlg := AcceptDialog.new()
+	dlg.title = "Cast \"%s\"" % sp["name"]
+	dlg.ok_button_text = "OK"
+	var vb := VBoxContainer.new()
+	vb.add_child(UI.label("Enter coords as follows (using +/-):\n" + (
+		"Right,Fwds,Down(max 3)(ie -3,+2,-1)" if deep else "Right, Forwards (ie +3,-2)"), 15))
+	var ed := LineEdit.new()
+	ed.custom_minimum_size.x = 260
+	vb.add_child(ed)
+	dlg.add_child(vb)
+	dlg.add_cancel_button("Cancel")
+	add_child(dlg)
+	var go := func():
+		var n := []
+		for part in ed.text.split(","):
+			n.append(int(part.strip_edges().trim_prefix("+")))
+		dlg.queue_free()
+		if n.size() < 2:
+			return
+		_after_cast(_cast_via(e, func(): return Game.cast_teleport(e, int(n[0]), int(n[1]), int(n[2]) if n.size() > 2 else 0)))
+	dlg.confirmed.connect(go)
+	ed.text_submitted.connect(func(_t): dlg.hide(); go.call())
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.popup_centered()
+	Pad.focus_dialog(dlg)
+	ed.grab_focus()
+
+
+func _update_labels() -> void:
+	if stairs_btn != null:
+		stairs_btn.disabled = not (level["up"].has(Game.pos) or level["down"].has(Game.pos)
+			or (Levels.flags(level, Game.pos) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH))
+	# Faret vild: det, man ikke ved, vises ikke.
+	var lost := Game.lost_of(Game.lost_leader()) if not Game.party.is_empty() else {"l": false, "p": false, "f": false}
+	var lv_txt := "?" if bool(lost["l"]) else str(Game.depth)
+	depth_label.text = Lang.t("Niveau %s af %d") % [lv_txt, DB.MAX_DEPTH]
+	if level["mordor"]:
+		# Samme koordinater som originalen viser: x,y,niveau (y tælles nordpå fra 1).
+		var xy := "?,?" if bool(lost["p"]) else "%d,%d" % [Game.pos.x + 1, int(level["h"]) - Game.pos.y]
+		var fc := "?" if bool(lost["f"]) else Lang.t(Game.DIR_NAMES[Game.facing])
+		facing_label.text = "%s,%s %s [ %d ]" % [xy, lv_txt, fc, Game.party.size()]
+	else:
+		facing_label.text = Lang.t("Retning: %s    Position: %d, %d") % [
+			Lang.t(Game.DIR_NAMES[Game.facing]), Game.pos.x, Game.pos.y]
+	var p := Game.pos
+	var hint := ""
+	if level["up"].has(p) and not UI.skinned:
+		hint = Lang.t("Der er trapper op her.")   # originalens ordlyd
+	elif level["down"].has(p) and not UI.skinned:
+		hint = Lang.t("Der er trapper ned her.")
+	elif level["up"].has(p):
+		hint = Lang.t("Trapper op. Tryk Mellemrum for at gå op%s.") % (
+			Lang.t(" til byen") if Game.depth == 1 else "")
+	elif level["down"].has(p):
+		hint = Lang.t("Trapper ned. Tryk Mellemrum for at gå dybere.")
+	elif Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
+		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den (TAKE).")
+	elif _chest_here():
+		hint = Lang.t("En kiste! Tryk O for at åbne den.")
+	var bodies := Game.bodies_at(Game.depth, p)
+	if not bodies.is_empty():
+		hint = (Lang.t("Der ligger et lig her: %s. Tryk P for at samle op.") if bodies.size() == 1
+			else Lang.t("Der ligger lig her: %s. Tryk P for at samle op.")) % ", ".join(bodies)
+	hint_label.text = hint
+	_redraw_maps()
+
+
+# --- Bevægelse ---------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_pad_event(event)
+		return
+	var k := event as InputEventKey
+	if k == null or not k.pressed:
+		return
+	if k.keycode == KEY_ESCAPE and big_map != null and is_instance_valid(big_map):
+		_close_big_map()
+		get_viewport().set_input_as_handled()
+		return
+	# F-tasterne og Ctrl+bogstav skifter faneblad, som i originalen.
+	if sheets != null and not k.echo and sheets.handle_key(k):
+		get_viewport().set_input_as_handled()
+		return
+	if k.ctrl_pressed or k.alt_pressed:
+		return
+	# Under kamp virker piletasterne stadig: at gå er at forsøge at flygte.
+	if moving:
+		return
+	var action := Callable()
+	match k.keycode:
+		KEY_W, KEY_UP:
+			action = _step.bind(0)
+		KEY_S, KEY_DOWN:
+			action = _step.bind(2)
+		KEY_A, KEY_LEFT:
+			action = _turn.bind(-1)
+		KEY_D, KEY_RIGHT:
+			action = _turn.bind(1)
+		KEY_Q:
+			action = _step.bind(3)
+		KEY_E:
+			action = _step.bind(1)
+		KEY_SPACE:
+			# Mellemrum: stop med at kæmpe (i kamp), ellers handling (trapper).
+			action = (func(): combat.call("set_mode", Game.active, "none")) if in_combat else _interact
+		KEY_ENTER, KEY_T:
+			if not in_combat:
+				action = _interact
+		KEY_P:
+			action = _pickup
+		KEY_L:
+			action = _drop_body
+		KEY_N:
+			action = _next_char
+		KEY_J:
+			if in_combat:
+				action = func(): combat.call("accept_join")
+		KEY_F:
+			if in_combat:
+				action = _fight_button
+		KEY_O:
+			if _chest_here():
+				action = _open_key
+	# Kun D i kamp = Defend (ellers drejer D, som før).
+	if in_combat and k.keycode == KEY_D and not k.shift_pressed:
+		action = func(): combat.call("set_mode", Game.active, "defend")
+	# Tal: Shift+0-9 = genveje (Buffers). I kamp vælger 1-4 monstergruppe.
+	if k.keycode >= KEY_0 and k.keycode <= KEY_9:
+		var n := int(k.keycode - KEY_0)
+		var slot := 9 if n == 0 else n - 1
+		if k.shift_pressed or not in_combat:
+			action = _hotkey.bind(slot)
+		elif n >= 1 and n <= 4:
+			action = func(): combat.call("select_group", n - 1)
+	if action.is_valid():
+		# Markér først – handlingen kan skifte skærm og fjerne os fra træet.
+		get_viewport().set_input_as_handled()
+		action.call()
+
+
+## Det store kort (dobbeltklik på det lille): kan scrolles, zoomes og vise alle de niveauer,
+## gruppen har været på. Spillet kører videre bagved; Esc eller Close lukker det.
+var big_map: Control
+var big_am: Control
+
+
+## Exit (som originalens q): tilbage til hovedmenuen, hvis der ikke er monstre i området.
+## Karakteren bliver stående, hvor den er, og fortsætter herfra næste gang.
+func _ask_exit() -> void:
+	if in_combat:
+		msg("[color=#c00000]Cannot exit while monsters are in the area![/color]")
+		return
+	var d := ConfirmationDialog.new()
+	d.title = "EXIT"
+	d.dialog_text = "Exit to Main Menu?"
+	d.ok_button_text = Lang.t("Ja")
+	d.cancel_button_text = Lang.t("Nej")
+	d.confirmed.connect(func():
+		Game.end_session()
+		Game.goto("title", {}))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+	Pad.focus_dialog(d)
+
+
+func _redraw_maps() -> void:
+	automap.queue_redraw()
+	if big_am != null and is_instance_valid(big_am):
+		big_am.queue_redraw()
+		# Viser det store kort det niveau, man er på, følger det med, hvor man går.
+		if int(big_am.get("show_depth")) == Game.depth:
+			_center_big_map()
+
+
+var big_scroll: ScrollContainer
+var stairs_btn: Button
+
+
+func _center_big_map() -> void:
+	if big_scroll == null or not is_instance_valid(big_scroll) or big_am == null:
+		return
+	var c := float(big_am.get("cell"))
+	big_scroll.scroll_horizontal = int(26.0 + Game.pos.x * c - big_scroll.size.x / 2.0)
+	big_scroll.scroll_vertical = int(26.0 + Game.pos.y * c - big_scroll.size.y / 2.0)
+
+
+func _toggle_big_map() -> void:
+	if big_map != null and is_instance_valid(big_map):
+		_close_big_map()
+	else:
+		_open_big_map()
+
+
+## Det store kort lukkes: det almindelige minimap kommer tilbage.
+func _close_big_map() -> void:
+	Game.big_map_on = false
+	if big_map != null and is_instance_valid(big_map):
+		big_map.queue_free()
+
+
+func _big_map_gone(w: Control) -> void:
+	if big_map != w:
+		return
+	big_map = null
+	big_am = null
+	big_scroll = null
+	if map_win != null and is_instance_valid(map_win):
+		map_win.visible = true
+		automap.queue_redraw()
+
+
+func _open_big_map() -> void:
+	if big_map != null and is_instance_valid(big_map):
+		big_map.queue_free()
+	# Et flytbart vindue lidt større end minimappet, som erstatter det, mens det er åbent.
+	var win := UI.window("Automap")
+	UI.place(win, 0.50, 0.0, 1.0, 0.72)
+	add_child(win)
+	WinLayout.manage(win, "dungeon", "bigmap")
+	big_map = win
+	Game.big_map_on = true
+	map_win.visible = false
+	win.tree_exiting.connect(_big_map_gone.bind(win))
+	var body := UI.vbox(6)
+	UI.window_body(win).add_child(body)
+	var bar := UI.hbox(6)
+	body.add_child(bar)
+	var levels := []
+	for d in range(1, DB.MAX_DEPTH + 1):
+		if d == Game.depth or not Game.explored_for(d).is_empty():
+			levels.append(d)
+	var am: Control = Automap.new()
+	am.set("dungeon", self)
+	am.set("show_depth", Game.depth)
+	am.set("cell", 22.0)
+	big_am = am
+	am.mouse_filter = Control.MOUSE_FILTER_PASS
+	var lvl_label := UI.label("", 16)
+	lvl_label.custom_minimum_size.x = 110
+	lvl_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var show := func(d: int) -> void:
+		am.set("show_depth", d)
+		am.set("plotted_level", -1)
+		am.queue_redraw()
+		lvl_label.text = "Level %d" % d
+		UI.set_window_title(win, "Automap (Level %d)" % d)
+	var step := func(delta: int) -> void:
+		var i := levels.find(int(am.get("show_depth")))
+		i = clampi(i + delta, 0, levels.size() - 1)
+		show.call(int(levels[i]))
+	bar.add_child(UI.button(" ▲ ", func(): step.call(-1)))
+	bar.add_child(lvl_label)
+	bar.add_child(UI.button(" ▼ ", func(): step.call(1)))
+	bar.add_child(UI.button("Current", func(): show.call(Game.depth)))
+	bar.add_child(UI.label("   Zoom", 14))
+	for z in [[" − ", 0.8], [" + ", 1.25]]:
+		var f: float = z[1]
+		bar.add_child(UI.button(z[0], func():
+			am.set("cell", clampf(float(am.get("cell")) * f, 8.0, 48.0))
+			am.custom_minimum_size = Vector2.ZERO
+			am.queue_redraw()))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(sp)
+	# Tegn kortet om (som højreklik) – også til touch-skærme uden højreklik.
+	bar.add_child(UI.button("Redraw", func():
+		am.call("replot")
+		if automap != null:
+			automap.call("replot")))
+	bar.add_child(UI.access(UI.button("Close", _close_big_map, 100), "c"))
+	var scroll := ScrollContainer.new()
+	big_scroll = scroll
+	body.add_child(UI.expand(scroll))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.5, 0.5, 0.5)
+	scroll.add_theme_stylebox_override("panel", bg)
+	scroll.add_child(am)
+	show.call(Game.depth)
+	# Rul hen til der, hvor man står.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(scroll):
+		_center_big_map()
+
+
+func _is_floor(p: Vector2i) -> bool:
+	return Levels.is_floor(level, p)
+
+
+func _cell_center(p: Vector2i) -> Vector3:
+	return Vector3((p.x + 0.5) * CELL, EYE, (p.y + 0.5) * CELL)
+
+
+## Telefon/tablet: et flytbart vindue med store pile og de vigtigste kampknapper, så de
+## kan nås med tommelfingeren i højre side.
+##   Side ◀   Frem   Side ▶
+##   Drej V   Fight  Drej H
+##   Spell   Tilbage  Open
+func _build_touch_pad() -> void:
+	var w := UI.window("Controls")
+	UI.place(w, 0.75, 0.70, 1.0, 1.0)
+	WinLayout.manage(w, "dungeon", "touch")
+	desk.add_child(w)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 4)
+	UI.window_body(w).add_child(g)
+	var cells: Array[Control] = [
+		_touch_text("Side", _step.bind(3), 3),
+		_arrow_button(0, _step.bind(0), Lang.t("Frem")),
+		_touch_text("Side", _step.bind(1), 1),
+		_arrow_button(3, _turn.bind(-1), Lang.t("Drej V")),
+		_touch_text("Fight", _fight_button),
+		_arrow_button(1, _turn.bind(1), Lang.t("Drej H")),
+		_touch_text("Spell", _spell_button),
+		_arrow_button(2, _step.bind(2), Lang.t("Tilbage")),
+		_touch_text("Open", _open_key),
+	]
+	for c in cells:
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.custom_minimum_size = Vector2(56, 44)
+		g.add_child(c)
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
+## Tekstknap til touch-vinduet; med `side` (1 højre, 3 venstre) får den en lille pil under teksten.
+func _touch_text(text: String, cb: Callable, side: int = -1) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(cb)
+	if side >= 0:
+		b.text = "Step"
+		b.draw.connect(func():
+			var c := Vector2(b.size.x / 2.0, b.size.y * 0.84)
+			var r := minf(b.size.x, b.size.y) * 0.13
+			var f := Vector2(1, 0) if side == 1 else Vector2(-1, 0)
+			var col := Color(0.08, 0.08, 0.3)
+			b.draw_colored_polygon(PackedVector2Array([c + f * r * 1.5, c + Vector2(0, r), c - Vector2(0, r)]), col)
+			b.draw_rect(Rect2(Vector2(minf(c.x, c.x - f.x * r * 1.3), c.y - r * 0.35), Vector2(r * 1.3, r * 0.7)), col))
+	return b
+
+
+## Knap med en tegnet pil (0 op, 1 højre, 2 ned, 3 venstre) – som originalens pileknapper.
+func _arrow_button(dir: int, cb: Callable, tip: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(44, 30)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tip
+	b.pressed.connect(cb)
+	var ip := "res://own_art/ui/icons/%s.png" % ["arrow_up", "turn_right", "arrow_down", "turn_left"][dir]
+	if UI.skinned and ResourceLoader.exists(ip):
+		b.icon = load(ip)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width", 26)
+		return b
+	b.draw.connect(func(): _draw_arrow(b, dir))
+	return b
+
+
+func _draw_arrow(b: Button, dir: int) -> void:
+	var c := b.size / 2.0
+	var r := minf(b.size.x, b.size.y) * 0.32
+	var fwd: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][dir]
+	var side := Vector2(-fwd.y, fwd.x)
+	var col := Color(0.08, 0.08, 0.3)
+	var head := PackedVector2Array([c + fwd * r, c + side * r * 0.85, c - side * r * 0.85])
+	b.draw_colored_polygon(head, col)
+	var shaft := PackedVector2Array([c + side * r * 0.32, c - side * r * 0.32,
+		c - side * r * 0.32 - fwd * r, c + side * r * 0.32 - fwd * r])
+	b.draw_colored_polygon(shaft, col)
+
+
+func _turn(dir: int) -> void:
+	if moving:
+		return
+	Game.facing = (Game.facing + dir + 4) % 4
+	yaw -= dir * PI / 2.0
+	moving = true
+	var tw := create_tween()
+	tw.tween_property(rig, "rotation:y", yaw, MOVE_TIME)
+	tw.tween_callback(_after_turn)
+
+
+func _after_turn() -> void:
+	moving = false
+	_reveal()
+	_update_labels()
+
+
+func _step(offset: int) -> void:
+	if in_combat:
+		# Inden for samme rum følger monstrene med, og kampen går videre (CombatTick).
+		var dir0 := (Game.facing + offset) % 4
+		var to0: Vector2i = Game.pos + Game.DIRS[dir0]
+		var a0 := Levels.area(level, Game.pos) if not level["areas"].is_empty() else -1
+		if not moving and a0 > 0 and Levels.can_move(level, Game.pos, dir0) and Levels.area(level, to0) == a0 \
+				and not Game.is_paralyzed(Game.active_char()):
+			Game.pos = to0
+			moving = true
+			var tw0 := create_tween()
+			tw0.tween_property(rig, "position", _cell_center(to0), MOVE_TIME)
+			tw0.tween_callback(func():
+				moving = false
+				_reveal()
+				_update_labels())
+			return
+		_flee_step(offset)
+		return
+	if moving:
+		return
+	var dir := (Game.facing + offset) % 4
+	var d: Vector2i = Game.DIRS[dir]
+	var target := Game.pos + d
+	if not Levels.can_move(level, Game.pos, dir):
+		Sound.play("OUCH")
+		msg(Lang.t("[color=#606060]Der er en mur.[/color]"))
+		Game.learn_edge(Game.depth, Game.pos, dir)
+		_redraw_maps()
+		return
+	if Levels.edge(level, Game.pos, dir) == Levels.Edge.SECRET \
+			and not Game.knows_secret(Game.depth, Game.pos, dir):
+		Game.find_secret(Game.depth, Game.pos, dir)
+		msg(Lang.t("[color=#806000]I finder en hemmelig dør![/color]"))
+		Sound.play("FOUND")
+	Game.pos = target
+	moving = true
+	var tw := create_tween()
+	tw.tween_property(rig, "position", _cell_center(target), MOVE_TIME)
+	tw.tween_callback(_after_step)
+
+
+## Som i originalen flygter man ved at gå væk. Monstrene kan spærre vejen,
+## og så må man blive ved med at prøve.
+func _flee_step(offset: int) -> void:
+	if moving:
+		return
+	var dir := (Game.facing + offset) % 4
+	if not Levels.can_move(level, Game.pos, dir):
+		Sound.play("OUCH")
+		msg(Lang.t("[color=#606060]Der er en mur.[/color]"))
+		Game.learn_edge(Game.depth, Game.pos, dir)
+		return
+	if combat.call("try_flee"):
+		_step(offset)
+
+
+func _after_step() -> void:
+	moving = false
+	# Faret vild? Tre chancer pr. skridt for at finde ud af det; kendt grund afgør det.
+	var known := Game.explored_for(Game.depth).has("%d,%d" % [Game.pos.x, Game.pos.y])
+	if Game.is_lost(Game.lost_leader(), true) or known:
+		for t in Game.work_out_where(known):
+			msg(t)
+	_reveal()
+	_update_labels()
+	var p := Game.pos
+	if p == level["boss"] and not Game.boss_dead and Display.boss:
+		_start_combat(Game.boss_encounter(), true)
+		return
+	if _special_square(p):
+		return
+	steps_since_fight += 1
+	Game.turn += 1
+	if Game.turn % 300 == 0:
+		Game.day += 1
+	# Gamle, uåbnede kister forsvinder (rummet fyldes op igen): også i 3D-billedet.
+	Game.prune_chests()
+	for key in chest_nodes.keys():
+		var xy := String(key).split(",")
+		if Game.chest_at(Game.depth, Vector2i(int(xy[0]), int(xy[1]))).is_empty():
+			(chest_nodes[key] as Node).queue_free()
+			chest_nodes.erase(key)
+	if Game.party_dead():
+		_wiped()
+		return
+	_left_behind()
+	_refresh_party()
+	_show_chest()
+	# Trappefelter hører til rummet som alle andre felter (originalen spørger ikke om trapper).
+	if not level["areas"].is_empty():
+		_check_room(p)
+		return
+	if level["up"].has(p) or level["down"].has(p):
+		return
+	var chance := minf(0.06 + 0.006 * Game.depth, 0.14)
+	if steps_since_fight > 3 and Game.rng.randf() < chance:
+		_start_combat(Game.encounter(Game.depth), false)
+
+
+## Som i originalen kommer kun det felt, man står på, på kortet. Perception kan
+## opdage fælder og særlige felter lige foran. I tåge kender man kun de vægge,
+## man går ind i.
+func _reveal() -> void:
+	var p := Game.pos
+	var fog := (Levels.flags(level, p) & Levels.FOG) != 0
+	if fog:
+		# MapRecord.OnEntry: i tåge skrives ingen kanter, kun de vægge man går ind i.
+		Game.mark_fog(Game.depth, p)
+	else:
+		_mark(p)
+	_perceive_ahead()
+	_perceive_secrets()
+
+
+## mdrmazPerceiveAhead (PerceiveAhead.cs, MAZEMOD.BAS:466-600): efter hvert skridt og hver
+## drejning ses der ind i feltet foran, hvis der ikke er mur, dør eller hemmelig dør imellem.
+## Hver af de otte ting slås for sig mod gruppens bedste perception (højst 95). Der spørges ikke,
+## om man vidste det i forvejen, så en pit lige foran kan meldes igen, som i originalen.
+const DETECT := [[Levels.QUICKSAND, "Quicksand", "Quicksand"], [Levels.STAIRS_UP, "Stairs Up", "Stairs Up"],
+	[Levels.STAIRS_DOWN, "Stairs Down", "Stairs Down"], [Levels.TELEPORT, "a Teleporter", "a Teleporter"],
+	[Levels.CHUTE, "a Chute", "a Chute"], [Levels.PIT, "a Pit", "a Pit"],
+	[Levels.SPINNER, "a rotator", "a Rotator"], [Levels.EXTINGUISH, "an Extinguish square", "an Extinguish Square"]]
+
+
+func _perceive_ahead() -> void:
+	if Levels.edge(level, Game.pos, Game.facing) != Levels.Edge.OPEN:
+		return
+	var q: Vector2i = Game.pos + Game.DIRS[Game.facing]
+	if not Levels._inside(level, q):
+		return
+	var v := Levels.flags(level, q)
+	var c := Game.best_perceiver()
+	if c.is_empty():
+		return
+	var best := minf(float(Game.perception_chance(c)), 95.0)
+	var in_qs := (Levels.flags(level, Game.pos) & Levels.QUICKSAND) != 0
+	var found := false
+	for d in DETECT:
+		if not (v & int(d[0])):
+			continue
+		if not (Game.rng.randf() * 100.0 < best):
+			continue
+		Game.note_feature(Game.depth, q, int(d[0]))
+		found = true
+		if int(d[0]) == Levels.QUICKSAND and in_qs:
+			continue
+		if Game.party.size() > 1:
+			msg("[color=#000080]\"%s\" detects %s ahead of the party.[/color]" % [c["name"], d[2]])
+		else:
+			msg("[color=#000080]You detect %s ahead of you.[/color]" % d[1])
+	if found:
+		_redraw_maps()
+		_update_surfaces()
+
+
+## Perception kan opdage hemmelige døre i felterne omkring dig. Der slås én gang
+## pr. væg, hver gang man kommer ind på feltet (at dreje rundt giver ikke flere forsøg).
+var _secret_square := ""
+var _secret_rolls := {}
+
+
+func _perceive_secrets() -> void:
+	var here := "%d:%d,%d" % [Game.depth, Game.pos.x, Game.pos.y]
+	if here != _secret_square:
+		_secret_square = here
+		_secret_rolls = {}
+	for d in 4:
+		if Levels.edge(level, Game.pos, d) != Levels.Edge.SECRET:
+			continue
+		if Game.knows_secret(Game.depth, Game.pos, d) or _secret_rolls.has(d):
+			continue
+		_secret_rolls[d] = true
+		var c := Game.best_perceiver()
+		# Originalen: én rulning pr. gang man træder ved siden af: Int(Rnd × 100) < perception / 5.
+		if c.is_empty() or int(Game.rng.randf() * 100) >= Game.perception_chance(c) / 5.0:
+			continue
+		Game.find_secret(Game.depth, Game.pos, d)
+		var where: String = ["north", "east", "south", "west"][d]
+		if Game.party.size() > 1:
+			msg("[color=#806000]\"%s\" detects a secret door to the %s.[/color]" % [c["name"], where])
+		else:
+			msg("[color=#806000]You detect a secret door to the %s.[/color]" % where)
+		Sound.play("FOUND")
+		_redraw_maps()
+
+
+func _mark(p: Vector2i) -> void:
+	if Levels.is_floor(level, p):
+		Game.mark_explored(Game.depth, p)
+
+
+## Mordor-kort: monstrene bor i rummene. Hvert rum har sin egen besætning,
+## og huler har altid samme slags monster. Gange (rum 0) har kun omstrejfere.
+func _check_room(p: Vector2i) -> void:
+	var a := Levels.area(level, p)
+	if a == current_area:
+		# Originalen har ingen omstrejfende monstre i gangene (rum 0).
+		return
+	current_area = a
+	if a == 0:
+		return
+	var lair := int(level["lairs"].get(str(a), 0))
+	# Stud-felter: hårdere monstre, ofte fra niveauet nedenunder.
+	var stud := (Levels.flags(level, p) & Levels.STUD) != 0
+	var mask := int(level.get("masks", {}).get(str(a), -1))
+	var groups := Game.room_monsters(Game.depth, a, lair, Game.depth + 1 if stud else -1, mask, stud)
+	if groups.is_empty():
+		return
+	var mons := Game.monsters_from_groups(groups)
+	if mons.is_empty():
+		return
+	var rk := Game.room_key(Game.depth, a)
+	mons[0]["engaged"] = bool(Game.rooms.get(rk, {}).get("engaged", true))
+	room_key = Game.room_key(Game.depth, a)
+	if lair > 0:
+		msg(Lang.t("[color=#b05000]I træder ind i en monsterhule![/color]"))
+	_start_combat(mons, false)
+
+
+## Teleportere, faldskakte og drejefelter fra Mordors kort.
+func _special_square(p: Vector2i) -> bool:
+	var v := Levels.flags(level, p)
+	var k := Levels.key(p)
+	if v & Levels.TELEPORT and not level["tele"].has(k):
+		# Uden post i kortets teleporttabel sker der intet andet end lyden og perception
+		# (MAZEMOD.BAS:1789-1791).
+		Sound.play("TELEPORT")
+		_perc(14)
+	elif level["tele"].has(k):
+		if v & Levels.TELEPORT:
+			_perc(14)
+		var t: Array = level["tele"][k]
+		var dest_depth := int(t[2])
+		var dest := Vector2i(int(t[0]), int(t[1]))
+		if dest_depth > 0 and dest_depth != Game.depth and dest_depth <= DB.MAX_DEPTH:
+			Game.depth = dest_depth
+			var other := Levels.get_level(dest_depth, DB.MAPS, Game.level_seed(dest_depth), DB.MAX_DEPTH)
+			Game.pos = dest if Levels.is_floor(other, dest) else Levels.random_floor(other, Game.rng)
+			_lost_if_unmapped(dest_depth, Game.pos)
+			Sound.play("TELEPORT")
+			Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("[color=#6000a0]Et teleportfelt river jer med til niveau %d![/color]") % dest_depth})
+			return true
+		if not Levels.is_floor(level, dest):
+			dest = Levels.random_floor(level, Game.rng)
+		Game.pos = dest
+		_lost_if_unmapped(Game.depth, dest)
+		rig.position = _cell_center(dest)
+		Sound.play("TELEPORT")
+		msg(Lang.t("[color=#6000a0]Luften flimrer – et teleportfelt flytter jer![/color]"))
+		_reveal()
+		_update_labels()
+		return true
+	if v & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
+		# Faldskakt (MAZEMOD.BAS:1839-1876, Chute.cs): én ad gangen, føreren først. Svævende kan
+		# blive oppe; falder føreren i en gruppe, spørges der, om resten skal følge efter.
+		var falls := []
+		for cm in Game.party:
+			falls.append(cm["alive"] and not Game.chute_floats(cm))
+		if bool(falls[0]) and Game.party.size() > 1:
+			var d := ConfirmationDialog.new()
+			d.title = "Follow Leader?"
+			d.dialog_text = "Your party leader has fallen down a chute.  Do you wish the party to follow them?"
+			d.ok_button_text = "Yes"
+			d.cancel_button_text = "No"
+			d.confirmed.connect(func():
+				d.queue_free()
+				var all := []
+				for cm in Game.party:
+					all.append(bool(cm["alive"]))
+				_chute(all, false))
+			d.canceled.connect(func():
+				d.queue_free()
+				_chute(falls, false))
+			add_child(d)
+			d.popup_centered()
+			Pad.focus_dialog(d)
+			return true
+		if falls.has(true):
+			_chute(falls, false)
+			return true
+		if Game.party[Game.active]["alive"]:
+			msg("There is a chute here.  Select TAKE to use.")
+	_terrain(v)
+	if Game.party_dead():
+		_wiped()
+		return true
+	if v & Levels.SPINNER:
+		var lostmsg := Game.lose_direction()
+		if lostmsg != "":
+			msg(lostmsg)
+		Game.facing = Game.rng.randi_range(0, 3)
+		yaw = -Game.facing * PI / 2.0
+		rig.rotation.y = yaw
+		msg(Lang.t("[color=#6000a0]Rummet snurrer rundt om jer – hvilken vej er nord?[/color]"))
+		_update_labels()
+		if automap != null:
+			automap.queue_redraw()
+		if big_am != null and is_instance_valid(big_am):
+			big_am.queue_redraw()
+	return false
+
+
+## Dem der falder ned (fall[i] for gruppens medlem i). taken: TAKE – ingen lyd.
+## Den, der ikke ender samme sted som føreren, forlader gruppen (sub0908).
+func _chute(fall: Array, taken: bool) -> void:
+	var k := Levels.key(Game.pos)
+	var target := mini(DB.MAX_DEPTH, Game.depth + int(level["chutes"].get(k, 1)))
+	var below := Levels.get_level(target, DB.MAPS, Game.level_seed(target), DB.MAX_DEPTH)
+	var land := Game.pos if Levels.is_floor(below, Game.pos) else Levels.random_floor(below, Game.rng)
+	var lines := []
+	var members := Game.party.duplicate()
+	var leader_falls := bool(fall[0])
+	for i in members.size():
+		var cm: Dictionary = members[i]
+		if not bool(fall[i]):
+			continue
+		var cd := Game.chute_damage(cm, target)
+		if cd > 0:
+			cm["hp"] = maxi(0, int(cm["hp"]) - cd)
+			if cm == Game.active_char():
+				lines.append("You have fallen into a chute for %d hits." % cd)
+			elif leader_falls:
+				lines.append("\"%s\" has fallen into a chute for %d hits." % [cm["name"], cd])
+			if int(cm["hp"]) <= 0:
+				cm["alive"] = false
+				cm["killed_by"] = "a fall down a chute"
+	if not taken:
+		Sound.play("FALL")
+	# Dem, der ender et andet sted end føreren, forsvinder ud af gruppen.
+	for i in range(members.size() - 1, 0, -1):
+		if bool(fall[i]) == leader_falls:
+			continue
+		var cm: Dictionary = members[i]
+		lines.append("\"%s\" has disappeared from view!" % cm["name"])
+		Game.leave(Game.party.find(cm))
+		if bool(fall[i]):
+			cm["loc"] = [target, land.x, land.y, Game.facing]
+	Game.save_game()
+	if not leader_falls:
+		for l in lines:
+			msg(l)
+		_refresh_party()
+		return
+	if Game.party_dead():
+		Game.depth = target
+		Game.pos = land
+		_wiped()
+		return
+	Game.depth = target
+	Game.pos = land
+	_lost_if_unmapped(target, Game.pos)
+	Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
+		+ (" " + " ".join(lines) if not lines.is_empty() else "")})
+
+
+func _perc(bit: int) -> void:
+	var line := Game.perceive_square(bit)
+	if line != "":
+		msg("[color=#000080]%s[/color]" % line)
+		_redraw_maps()
+		_update_surfaces()
+
+
+## Originalens øvrige felter: Face-felter, grube, vand, kviksand, anti-magi,
+## extinguish og tåge. Levitation (Feather Essence) beskytter mod de fleste.
+func _terrain(v: int) -> void:
+	# Perception på feltet, man står på – kun de felttyper, man ikke kan se (Perception.Noticeable).
+	for bit in [6, 7, 8, 9, 10, 17, 18, 22]:
+		if v & (1 << bit):
+			_perc(bit)
+	var was_anti := Game.anti_magic
+	Game.anti_magic = (v & (Levels.ANTI_MAGIC | Levels.EXTINGUISH)) != 0
+	# Beskeden kun, hvis feltet er opdaget; ellers opdager man det først, når en besværgelse afvises.
+	if Game.anti_magic and not was_anti and Game.noted_features(Game.depth, Game.pos) & (Levels.ANTI_MAGIC | Levels.EXTINGUISH):
+		msg("[color=#6000a0]Anti-Magic area![/color]")
+	# At træde ud i vand eller kviksand er bare en lyd (MAZEMOD.BAS:1703-1707).
+	if v & (Levels.WATER | Levels.QUICKSAND) and not Game.has_state(Game.active_char(), "levitate"):
+		Sound.play("WADE")
+	if v & Levels.EXTINGUISH:
+		Sound.play("EXTING")
+		for c in Game.alive_members():
+			Game.clear_spell_effects(c)
+		msg(Lang.t("[color=#6000a0]Et Extinguish-felt fjerner al magi fra jer.[/color]"))
+	var faces := [Levels.FACE_N, Levels.FACE_E, Levels.FACE_S, Levels.FACE_W]
+	for d in 4:
+		if v & int(faces[d]):
+			Game.facing = d
+			yaw = -Game.facing * PI / 2.0
+			rig.rotation.y = yaw
+			_update_labels()
+	_set_fog(v & Levels.FOG != 0)
+	_set_floor_overlay(v)
+	Game.in_fog = v & Levels.FOG != 0
+	for c in Game.alive_members():
+		# Grube (MAZEMOD.BAS:1750-1757). Vand og kviksand virker på ailment-uret.
+		if v & Levels.PIT:
+			var dmg := Game.pit_damage(c)
+			if dmg <= 0:
+				msg(Lang.t("%s svæver over en grube.") % c["name"])
+			else:
+				c["hp"] = int(c["hp"]) - dmg
+				Sound.play("FALL")
+				msg("[color=#b00000]%s has fallen into a pit for %d hits.[/color]" % [c["name"], dmg])
+		if int(c["hp"]) <= 0:
+			c["hp"] = 0
+			c["alive"] = false
+			c["killed_by"] = "the dungeon"
+	_left_behind()
+	_refresh_party()
+
+
+var env: Environment
+
+
+var fog_rect: TextureRect
+
+
+var floor_rect: TextureRect
+var _floor_kind := ""
+var fog_wisps: ColorRect
+## Vand og kviksand i 3D: én flade pr. kendt felt (nøgle "x,y").
+var _surfaces := {}
+var _water_mat: ShaderMaterial
+## Tågefelter set udefra (nøgle "x,y"), så man kan se tågen, før man går ind i den.
+var _fog_cells := {}
+var _sand_mat: ShaderMaterial
+
+
+## HD Graphics slået til = vores egen 3D-stil; ellers originalens flade billeder.
+func _fx3d() -> bool:
+	return Display.hd
+
+
+## Tågen i 3D: bløde skydotter (billboards) i alle tågefelter, så man kan se tågen,
+## før man går ind i den. Dotterne i det felt, man står i, skjules (der dækker skærmtågen).
+func _update_fog_cells() -> void:
+	if world == null:
+		return
+	if not _fx3d():
+		for k in _fog_cells:
+			(_fog_cells[k] as Node).queue_free()
+		_fog_cells.clear()
+		return
+	if _fog_cells.is_empty():
+		_build_fog_puffs()
+	var mi := _fog_cells.get("mesh") as MultiMeshInstance3D
+	if mi != null:
+		(mi.material_override as ShaderMaterial).set_shader_parameter("hide_cell", Vector2(Game.pos))
+
+
+func _build_fog_puffs() -> void:
+	var cells := []
+	for y in int(level["h"]):
+		for x in int(level["w"]):
+			var p := Vector2i(x, y)
+			if Levels.is_floor(level, p) and (Levels.flags(level, p) & Levels.FOG):
+				cells.append(p)
+	if cells.is_empty():
+		var none := Node3D.new()
+		world.add_child(none)
+		_fog_cells["none"] = none
+		return
+	var per := 16
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1, 1)
+	mm.mesh = qm
+	mm.instance_count = cells.size() * per
+	# Fast tilfældighed pr. niveau, så tågen ser ens ud hver gang.
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Game.depth * 7919)
+	var i := 0
+	for p in cells:
+		# Sider med væg/dør (1 nord, 2 øst, 4 syd, 8 vest): der må tågen ikke stikke igennem.
+		var wmask := 0
+		for dd in 4:
+			if Levels.edge(level, p, dd) != Levels.Edge.OPEN:
+				wmask |= 1 << dd
+		for k in per:
+			var size := r.randf_range(1.5, 2.2)
+			var pos := Vector3((p.x + 0.5) * CELL + r.randf_range(-0.75, 0.75),
+				r.randf_range(0.35, 1.85), (p.y + 0.5) * CELL + r.randf_range(-0.75, 0.75))
+			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * size), pos))
+			mm.set_instance_custom_data(i, Color(r.randf(), wmask / 16.0, 0, 0))
+			i += 1
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/fog_cell.gdshader")
+	mat.set_shader_parameter("cell", CELL)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Dotterne flytter sig ikke, men billboards kan række uden for boksen: tegn altid.
+	mi.custom_aabb = AABB(Vector3(-10, -10, -10), Vector3(int(level["w"]) * CELL + 20, 30, int(level["h"]) * CELL + 20))
+	world.add_child(mi)
+	_fog_cells["mesh"] = mi
+
+
+var _shore_mats := {}
+## Lilla, blinkende støv i anti-magi-felter (nøgle "x,y").
+var _sparkles := {}
+var _sparkle_mat: StandardMaterial3D
+
+
+## Anti-magi: lilla støvkorn, der svæver og blinker i de felter, gruppen har været i.
+func _update_sparkles() -> void:
+	if world == null:
+		return
+	if not _fx3d():
+		for k in _sparkles:
+			(_sparkles[k] as Node).queue_free()
+		_sparkles.clear()
+		return
+	# Kun antimagi, gruppen har opdaget med perception (står på automappet), som i originalen.
+	for fk in Game.explored_for(Game.depth).keys():
+		if not String(fk).begins_with("f"):
+			continue
+		var k := String(fk).substr(1)
+		if _sparkles.has(k):
+			continue
+		var xy := k.split(",")
+		if xy.size() != 2:
+			continue
+		var p := Vector2i(int(xy[0]), int(xy[1]))
+		if not Levels.is_floor(level, p) or not (Levels.flags(level, p) & Levels.ANTI_MAGIC):
+			continue
+		if not (Game.noted_features(Game.depth, p) & Levels.ANTI_MAGIC):
+			continue
+		_sparkles[k] = _make_sparkles(p)
+
+
+func _make_sparkles(p: Vector2i) -> CPUParticles3D:
+	if _sparkle_mat == null:
+		_sparkle_mat = StandardMaterial3D.new()
+		_sparkle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_sparkle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sparkle_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_sparkle_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_sparkle_mat.vertex_color_use_as_albedo = true
+		_sparkle_mat.albedo_texture = _sparkle_tex()
+	var cp := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.12, 0.12)
+	qm.material = _sparkle_mat
+	cp.mesh = qm
+	cp.amount = 40
+	cp.lifetime = 2.6
+	cp.preprocess = 2.6
+	cp.randomness = 1.0
+	cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	# Holdes inden for feltet: kassen plus den strækning, de driver, når ikke væggene.
+	cp.emission_box_extents = Vector3(CELL * 0.36, WALL_H * 0.38, CELL * 0.36)
+	cp.direction = Vector3.UP
+	cp.spread = 180.0
+	cp.gravity = Vector3(0, 0.03, 0)
+	cp.initial_velocity_min = 0.02
+	cp.initial_velocity_max = 0.05
+	cp.scale_amount_min = 0.5
+	cp.scale_amount_max = 1.4
+	# Blinker: lyser op og slukker et par gange i løbet af sit liv.
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 1.0])
+	g.colors = PackedColorArray([Color(0.8, 0.3, 1.0, 0.0), Color(0.85, 0.45, 1.0, 1.0), Color(0.6, 0.2, 0.9, 0.15),
+		Color(0.9, 0.55, 1.0, 1.0), Color(0.6, 0.2, 0.9, 0.1), Color(0.85, 0.4, 1.0, 0.9), Color(0.7, 0.3, 1.0, 0.0)])
+	cp.color_ramp = g
+	cp.position = Vector3((p.x + 0.5) * CELL, WALL_H * 0.5, (p.y + 0.5) * CELL)
+	world.add_child(cp)
+	return cp
+
+
+## Et lille rundt, blødt lyspunkt til støvkornene.
+func _sparkle_tex() -> Texture2D:
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - n / 2.0 + 0.5, y - n / 2.0 + 0.5).length() / (n / 2.0)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
+
+
+## Vand/kviksand-materialet til et felt: siderne mod almindeligt gulv får en bølgende kyst.
+func _shore_mat(p: Vector2i, v: int) -> ShaderMaterial:
+	var kind := Levels.WATER if v & Levels.WATER else Levels.QUICKSAND
+	var mask := 0
+	var dv := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for d in 4:
+		var q: Vector2i = p + dv[d]
+		if Levels.edge(level, p, d) == Levels.Edge.OPEN and Levels.is_floor(level, q) \
+				and not (Levels.flags(level, q) & kind):
+			mask |= 1 << d
+	var key := "%d:%d" % [kind, mask]
+	if not _shore_mats.has(key):
+		var base: ShaderMaterial = _water_mat if kind == Levels.WATER else _sand_mat
+		var m := base.duplicate() as ShaderMaterial
+		m.set_shader_parameter("shore", mask)
+		m.set_shader_parameter("cell", CELL)
+		_shore_mats[key] = m
+	return _shore_mats[key]
+
+
+## Vand og kviksand på gulvet i de felter, gruppen har været i (de står også på kortet).
+func _update_surfaces() -> void:
+	_update_fog_cells()
+	_update_sparkles()
+	if world == null:
+		return
+	if not _fx3d():
+		for k in _surfaces:
+			(_surfaces[k] as Node).queue_free()
+		_surfaces.clear()
+		return
+	if _water_mat == null:
+		_water_mat = ShaderMaterial.new()
+		_water_mat.shader = load("res://shaders/water.gdshader")
+		_sand_mat = ShaderMaterial.new()
+		_sand_mat.shader = load("res://shaders/quicksand.gdshader")
+	var keys: Array = Game.explored_for(Game.depth).keys()
+	keys.append("%d,%d" % [Game.pos.x, Game.pos.y])
+	for k in keys:
+		# Huller i gulvet (gruber og skakter), som man har gået på eller opdaget med perception.
+		if String(k).begins_with("f"):
+			_add_hole(String(k).substr(1))
+			continue
+		if String(k).begins_with("s"):
+			continue
+		_add_hole(String(k))
+		if _surfaces.has(k):
+			continue
+		var xy := String(k).split(",")
+		if xy.size() != 2:
+			continue
+		var p := Vector2i(int(xy[0]), int(xy[1]))
+		var v := Levels.flags(level, p)
+		if not (v & (Levels.WATER | Levels.QUICKSAND)) or not Levels.is_floor(level, p):
+			continue
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(CELL, CELL)
+		mi.mesh = pm
+		mi.material_override = _shore_mat(p, v)
+		mi.position = Vector3((p.x + 0.5) * CELL, 0.03, (p.y + 0.5) * CELL)
+		world.add_child(mi)
+		_surfaces[k] = mi
+
+
+## Et kendt hul i gulvet på feltet "x,y": en grube eller en skakt. Grubens hul vises,
+## når feltet er udforsket (som på automappet) eller opdaget med perception.
+func _add_hole(xy_key: String) -> void:
+	var hk := "h" + xy_key
+	if _surfaces.has(hk):
+		return
+	var xy := xy_key.split(",")
+	if xy.size() != 2:
+		return
+	var p := Vector2i(int(xy[0]), int(xy[1]))
+	if not Levels.is_floor(level, p):
+		return
+	var v := Levels.flags(level, p)
+	var known := Game.noted_features(Game.depth, p)
+	if Game.explored_for(Game.depth).has(xy_key) or p == Game.pos:
+		known |= v & (Levels.PIT | Levels.CHUTE)
+	var kind := -1
+	if v & known & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
+		kind = 1
+	elif v & known & Levels.PIT:
+		kind = 0
+	if kind < 0:
+		return
+	if _hole_shader == null:
+		_hole_shader = load("res://shaders/hole.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _hole_shader
+	mat.set_shader_parameter("kind", kind)
+	mat.set_shader_parameter("seed", float((p.x * 37 + p.y * 91) % 97))
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(CELL * 0.8, CELL * 0.8)
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.position = Vector3((p.x + 0.5) * CELL, 0.035, (p.y + 0.5) * CELL)
+	mi.set_meta("hole", kind)
+	world.add_child(mi)
+	_surfaces[hk] = mi
+
+
+var _hole_shader: Shader
+
+
+func _overlay_rect() -> TextureRect:
+	var r := TextureRect.new()
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.visible = false
+	return r
+
+
+## Et billede af `name` lagt `nx` x `ny` gange, som originalens fliser.
+func _tiled(name: String, nx: int, ny: int) -> Texture2D:
+	var img := MordorPics.ui_image(name)
+	if img == null:
+		return null
+	img.convert(Image.FORMAT_RGBA8)
+	var out := Image.create(img.get_width() * nx, img.get_height() * ny, false, Image.FORMAT_RGBA8)
+	for y in ny:
+		for x in nx:
+			out.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x * img.get_width(), y * img.get_height()))
+	return ImageTexture.create_from_image(out)
+
+
+## Vand eller kviksand under fødderne: originalens stribe nederst i billedet.
+func _set_floor_overlay(v: int) -> void:
+	if floor_rect == null:
+		return
+	_update_surfaces()
+	if _fx3d():
+		floor_rect.visible = false
+		return
+	var kind := ""
+	if v & Levels.WATER:
+		kind = "water"
+	elif v & Levels.QUICKSAND:
+		kind = "quicksand"
+	if kind != _floor_kind:
+		_floor_kind = kind
+		floor_rect.texture = _tiled(kind, 2, 1) if kind != "" else null
+	floor_rect.visible = floor_rect.texture != null
+	if floor_rect.visible:
+		# Striben er 20 (vand) eller 18 (kviksand) af billedets 100 punkter.
+		floor_rect.anchor_top = 1.0 - floor_rect.texture.get_height() / 100.0
+
+
+func _set_fog(on: bool) -> void:
+	if fog_rect != null:
+		if on and not _fx3d() and fog_rect.texture == null:
+			fog_rect.texture = _tiled("fog", 2, 2)
+		fog_rect.visible = on and not _fx3d() and fog_rect.texture != null
+	if fog_wisps != null:
+		fog_wisps.visible = on and _fx3d()
+	if env != null and _fx3d():
+		# Lys, tæt tåge: man ser kun lige omkring sig, resten forsvinder i det grå.
+		var grey := Color(0.62, 0.64, 0.68)
+		env.fog_light_color = grey if on else Color.BLACK
+		env.background_color = grey if on else Color.BLACK
+		env.fog_density = 0.22 if on else 0.07
+		return
+	if env != null:
+		env.fog_light_color = Color.BLACK
+		env.background_color = Color.BLACK
+	if env == null:
+		return
+	# I tåge kan man ikke se labyrinten – man må føle sig frem.
+	env.fog_density = 2.5 if on else 0.07
+
+
+# --- Handlinger ---------------------------------------------------------
+
+## Hele gruppen er død – ingen genindlæsning. Ligene bliver liggende her.
+func _mode_text(c: Dictionary) -> String:
+	if not in_combat:
+		return "None"
+	var i := Game.party.find(c)
+	return {"fight": "Fight", "defend": "Defend"}.get(String(combat.call("mode_of", i)), "None")
+
+
+func _wiped() -> void:
+	var names := Game.party_wiped()
+	Game.goto("gameover", {"names": names})
+
+
+func _pickup() -> void:
+	if in_combat:
+		return
+	var bodies := Game.bodies_at(Game.depth, Game.pos)
+	if bodies.is_empty():
+		msg(Lang.t("Der er intet at samle op her."))
+		return
+	msg(Game.pick_up(String(bodies[0])))
+	_refresh_party()
+	_update_labels()
+
+
+func _chest_here() -> bool:
+	return not Game.chest_at(Game.depth, Game.pos).is_empty()
+
+
+func _interact() -> void:
+	if in_combat or moving:
+		return
+	var p := Game.pos
+	if level["up"].has(p):
+		_go_up()
+	elif level["down"].has(p):
+		_go_down()
+	elif Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
+		# TAKE (MAINMOD2.BAS:3996-4009): alle tager skakten, uden rul, spørgsmål eller lyd.
+		var all := []
+		for cm in Game.party:
+			all.append(bool(cm["alive"]))
+		_chute(all, true)
+	elif _chest_here():
+		_show_chest()
+		msg(Lang.t("Kisten står foran jer."))
+	else:
+		msg(Lang.t("[color=#606060]Der er intet at gøre her.[/color]"))
+
+
+func _go_up() -> void:
+	if Game.depth <= 1:
+		Game.depth = 0
+		Game.save_game()
+		Game.goto("town", {"msg": Lang.t("Gruppen vender tilbage til byen."), "from_dungeon": true})
+		return
+	var upper := Levels.get_level(Game.depth - 1, DB.MAPS, Game.level_seed(Game.depth - 1), DB.MAX_DEPTH)
+	Game.depth -= 1
+	if not (upper["mordor"] and Levels.is_floor(upper, Game.pos)):
+		Game.pos = upper["down"][0] if not upper["down"].is_empty() else upper["up"][0]
+	Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("I går op til niveau %d.") % Game.depth})
+
+
+func _go_down() -> void:
+	if Game.depth >= DB.MAX_DEPTH:
+		return
+	var lower := Levels.get_level(Game.depth + 1, DB.MAPS, Game.level_seed(Game.depth + 1), DB.MAX_DEPTH)
+	Game.depth += 1
+	if not (lower["mordor"] and Levels.is_floor(lower, Game.pos)):
+		Game.pos = lower["up"][0] if not lower["up"].is_empty() else Levels.random_floor(lower, Game.rng)
+	var txt := Lang.t("I stiger ned til niveau %d. Luften bliver koldere.") % Game.depth
+	if Game.depth >= DB.MAX_DEPTH and not Game.boss_dead and Display.boss:
+		txt += Lang.t(" Et sted hernede venter Dybets Herre...")
+	Game.goto("dungeon", {"keep_log": true, "arrive": true, "msg": txt})
+
+
+# --- Kister ---------------------------------------------------------------
+
+## Når kisten dukker op, undersøger gruppens bedste straks, hvad der er i vejen
+## med den – men gættet kan være forkert.
+func _fight_button() -> void:
+	if in_combat:
+		combat.call("toggle_fight")
+		_refresh_party()
+
+
+## Spell-knappen og controllerens X: en liste over alt, gruppen kan kaste eller bruge.
+func _spell_button() -> void:
+	var o := _overlay()
+	# Spell-knappen lukker menuen igen, hvis den allerede er åben.
+	if o is CastMenu:
+		o.queue_free()
+		return
+	if o != null:
+		return
+	CastMenu.open(self, _use_entry)
+
+
+# --- Controller i dybet ----------------------------------------------------------
+##   D-pad/venstre pind: op = frem, ned = tilbage, venstre/højre = drej
+##   LB/RB: sidelæns          A: Fight i kamp / åbn kiste / trapper og handling
+##   B: Stop i kamp / luk kort   X: Cast/Use-menu   Y: Defend i kamp / saml lig op
+##   LT: næste monstergruppe (i kamp) / forrige karakter   RT: næste karakter
+##   Back/View: stort kort    Start: Game Options    højre pind: rul i beskederne
+
+var _pad_wait := 0.0
+var _trig := {}
+var _pad_dev := 0
+var _stick_dir := -1
+
+
+## Er der et vindue åbent (Cast-menu, Options, stort kort)? Så styrer det controlleren.
+func _overlay() -> Control:
+	for ch in get_children():
+		if ch is CastMenu or ch is OptionsDialog:
+			return ch
+		# En dialog (fx teleport): så går controlleren til dialogen.
+		if ch is Window and (ch as Window).visible:
+			return self
+	return null
+
+
+## Main skal ikke flytte markeringen rundt i dybet, medmindre et vindue er åbent.
+func pad_owns_input() -> bool:
+	return _overlay() == null
+
+
+func _pad_event(event: InputEvent) -> void:
+	if not Pad.is_pad(event):
+		# Aftrækkerne sluppet: klar til næste tryk.
+		var mo := event as InputEventJoypadMotion
+		if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			_trig[mo.axis] = false
+		return
+	Pad.active = true
+	_pad_dev = event.device
+	if _overlay() != null:
+		return
+	var big_open := big_map != null and is_instance_valid(big_map)
+	var mo2 := event as InputEventJoypadMotion
+	if mo2 != null:
+		if mo2.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			if bool(_trig.get(mo2.axis, false)):
+				return
+			_trig[mo2.axis] = true
+			get_viewport().set_input_as_handled()
+			if mo2.axis == JOY_AXIS_TRIGGER_LEFT:
+				if in_combat:
+					var n := int(combat.call("_groups").size())
+					if n > 0:
+						_pad_group = (_pad_group + 1) % n
+						combat.call("select_group", _pad_group)
+				else:
+					_prev_char()
+			else:
+				_next_char()
+		elif mo2.axis == JOY_AXIS_RIGHT_Y and log_label != null:
+			log_label.get_v_scroll_bar().value += 60.0 * signf(mo2.axis_value)
+		elif mo2.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			var sd := (0 if mo2.axis_value < 0 else 2) if mo2.axis == JOY_AXIS_LEFT_Y else (3 if mo2.axis_value < 0 else 1)
+			if sd != _stick_dir:
+				_stick_dir = sd
+				_pad_go(sd)
+		return
+	var b := event as InputEventJoypadButton
+	var act := Callable()
+	var dirs := {JOY_BUTTON_DPAD_UP: 0, JOY_BUTTON_DPAD_RIGHT: 1, JOY_BUTTON_DPAD_DOWN: 2, JOY_BUTTON_DPAD_LEFT: 3}
+	if dirs.has(b.button_index):
+		get_viewport().set_input_as_handled()
+		_pad_go(int(dirs[b.button_index]))
+		return
+	match b.button_index:
+		JOY_BUTTON_A:
+			if in_combat:
+				act = _fight_button
+			elif _chest_here():
+				act = _open_key
+			else:
+				act = _interact
+		JOY_BUTTON_B:
+			if big_open:
+				act = _close_big_map
+			elif in_combat:
+				act = func(): combat.call("set_mode", Game.active, "none")
+		JOY_BUTTON_X:
+			act = _spell_button
+		JOY_BUTTON_Y:
+			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pickup
+		JOY_BUTTON_LEFT_SHOULDER:
+			act = _step.bind(3)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			act = _step.bind(1)
+		JOY_BUTTON_BACK:
+			act = _toggle_big_map
+		JOY_BUTTON_START:
+			act = func(): _open_options()
+		JOY_BUTTON_RIGHT_STICK:
+			act = _next_char
+	if act.is_valid():
+		get_viewport().set_input_as_handled()
+		act.call()
+
+
+var _pad_group := -1
+
+
+## D-pad og venstre pind holdes nede: gå/drej igen og igen, som når en tast holdes.
+func _pad_move(delta: float) -> void:
+	if not Pad.active or _overlay() != null:
+		return
+	var dev := _pad_dev
+	var y := Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
+	var x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
+	if absf(x) < 0.5 and absf(y) < 0.5:
+		_stick_dir = -1
+	_pad_wait = maxf(0.0, _pad_wait - delta)
+	if moving or _pad_wait > 0.0:
+		return
+	var dir := -1
+	if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_UP) or y < -0.6:
+		dir = 0
+	elif Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_DOWN) or y > 0.6:
+		dir = 2
+	elif Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT) or x < -0.6:
+		dir = 3
+	elif Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT) or x > 0.6:
+		dir = 1
+	if dir < 0:
+		return
+	_pad_go(dir, 0.22)
+
+
+## Ét skridt/én drejning. Holdes knappen, gentages den efter en kort pause.
+func _pad_go(dir: int, wait: float = 0.4) -> void:
+	if moving:
+		return
+	_pad_wait = wait
+	match dir:
+		0:
+			_step(0)
+		2:
+			_step(2)
+		3:
+			_turn(-1)
+		1:
+			_turn(1)
+
+
+func _hotkey(n: int) -> void:
+	var keys := Game.hotkeys()
+	if n < keys.size():
+		_use_entry(keys[n])
+
+
+func _update_hotkeys() -> void:
+	if hot_btns.is_empty():
+		return
+	var keys := Game.hotkeys()
+	for i in hot_btns.size():
+		var b: Button = hot_btns[i]
+		b.disabled = i >= keys.size()
+		b.tooltip_text = String(keys[i]["label"]) if i < keys.size() else Lang.t("(tom)")
+
+
+## Døde forlader gruppen; liget bliver liggende her.
+## timAilment (FRMDUNM.BAS:445-591): lyde, identifikation af monstre, vand og kviksand, gift og
+## sygdom, lammelse, ledsagernes binding og alderdom – for hver i gruppen.
+func _ailment_tick() -> void:
+	if Game.party.is_empty() or Game.party_dead() or moving:
+		return
+	if not in_combat and Game.rng.randf() * 100.0 < 10.0:
+		Sound.play(["SCURRY", "MOAN", "DSTSLAM"][Game.rng.randi_range(0, 2)])
+	var fight: Array = combat.get("monsters") if in_combat else []
+	var present := false
+	for m in fight:
+		if m["alive"]:
+			present = true
+	var flags := Levels.flags(level, Game.pos)
+	for c in Game.alive_members():
+		if in_combat:
+			combat.call("_id_tick", c)
+		var w := Game.water_tick(c, flags)
+		if w != "":
+			msg("[color=#b00000]%s[/color]" % w)
+		var res := Game.companion_drift(fight, c)
+		for t in res["msgs"]:
+			msg(t)
+		if not res["turned"].is_empty():
+			if in_combat:
+				combat.call("add_foes", res["turned"])
+			else:
+				_start_combat(res["turned"], false)
+				combat.set("hostile", true)
+				combat.call("_apply_defaults")
+				combat.call("_show_actions")
+				in_combat = true
+	for t in Game.tick_ailments(present):
+		msg(t)
+	for t in Game.old_age_tick():
+		msg(t)
+	if flags & Levels.FOG and Game.rng.randf() * 100.0 < 25.0:
+		Sound.play("FOG")
+	# Vand og kviksand høres på hvert tik (FRMDUNM.BAS:586-591).
+	if flags & (Levels.WATER | Levels.QUICKSAND):
+		Sound.play("WATER" if Game.rng.randi_range(0, 1) == 0 else "WATER1")
+	# Hårdt sårede råber om hjælp (FRMDUNM.BAS:594-603).
+	for c in Game.alive_members():
+		var cry := Game.help_cry(c)
+		if cry != "":
+			msg(cry)
+	if Game.party_dead():
+		if in_combat:
+			return
+		_wiped()
+		return
+	if not in_combat:
+		_left_behind()
+	_refresh_party()
+	sheets.refresh()
+
+
+## En faldskakt eller teleporter, der lander et sted, man aldrig har kortlagt: man ved hverken
+## niveau, felt eller retning (MODULE3.BAS:117).
+func _lost_if_unmapped(d: int, p: Vector2i) -> void:
+	if Game.explored_for(d).has("%d,%d" % [p.x, p.y]):
+		return
+	for c in Game.party:
+		Game.become_lost(c)
+	msg("You realize that you're completely lost...")
+
+
+func _left_behind() -> void:
+	var before: Dictionary = combat.call("_modes_by_name") if in_combat else {}
+	var fallen := Game.drop_dead()
+	if in_combat and not fallen.is_empty():
+		# Gruppens numre flytter sig: de overlevende beholder deres kampordre.
+		combat.call("_restore_modes", before)
+	if not fallen.is_empty():
+		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
+		_refresh_party()
+
+
+func _drop_body() -> void:
+	if in_combat:
+		return
+	msg(Game.drop_body())
+	_refresh_party()
+	_update_labels()
+
+
+## N: næste karakter (som originalens "Select next Character").
+func _prev_char() -> void:
+	if Game.party.size() < 2:
+		return
+	Game.active = posmod(Game.active - 1, Game.party.size())
+	msg(Lang.t("Valgt: %s.") % Game.party[Game.active]["name"])
+	_pick_char(Game.active)
+
+
+func _next_char() -> void:
+	if Game.party.is_empty():
+		return
+	Game.active = (Game.active + 1) % Game.party.size()
+	msg(Lang.t("Valgt: %s.") % Game.party[Game.active]["name"])
+	_pick_char(Game.active)
+
+
+func _show_chest() -> void:
+	UI.clear(chest_panel)
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	if ch.is_empty() or in_combat:
+		chest_panel.visible = false
+		combat.get_parent().get_node("Idle").visible = not in_combat
+		return
+	chest_panel.visible = true
+	combat.get_parent().get_node("Idle").visible = false
+	var kind := int(ch["kind"])
+	var icon := "locked" if bool(ch["locked"]) else ("chest" if kind == 2 else "box")
+	if compact:
+		_show_chest_compact(ch, icon)
+		return
+	var title := UI.label(Game.chest_name(ch), 18, UI.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chest_panel.add_child(title)
+	var tex := MordorPics.ui_texture(icon)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(90, 90)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if Display.hd else CanvasItem.TEXTURE_FILTER_NEAREST
+		chest_panel.add_child(tr)
+	var c := Game.active_char()
+	if not c.has("name"):
+		return
+	# Originalens felt: den fælde DU tror det er, hvor sikker du er, og din chance.
+	var tp := PanelContainer.new()
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = Color(1.0, 1.0, 0.75)
+	ts.set_content_margin_all(4)
+	tp.add_theme_stylebox_override("panel", ts)
+	tp.add_child(UI.label(Game.trap_display(c, ch), 15))
+	chest_panel.add_child(tp)
+	chest_panel.add_child(UI.wrap_label(Lang.t("%s ser på den. Prikker = hvor sikker; + * - = chancen for at ")
+		% c["name"] + Lang.t("desarmere. N skifter karakter."), 12, UI.DIM))
+	var btns := HFlowContainer.new()
+	chest_panel.add_child(btns)
+	btns.add_child(UI.button("Open (O)", _chest_open))
+	if bool(ch["locked"]):
+		var b := UI.button("Charm of Opening", _chest_unlock)
+		b.disabled = _unlock_caster().is_empty()
+		btns.add_child(b)
+	btns.add_child(UI.button(Lang.t("Forlad"), _chest_leave))
+
+
+## Fantasy-brugerflade: kisten som et lille felt øverst i 3D-billedet, knapperne under billedet.
+func _show_chest_compact(ch: Dictionary, icon: String) -> void:
+	for b in chest_btns.get_children():
+		b.queue_free()
+	var row := UI.hbox(8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chest_panel.add_child(row)
+	var tex := MordorPics.ui_texture(icon)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(48, 48)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(tr)
+	var info := UI.vbox(2)
+	row.add_child(info)
+	info.add_child(_ol(UI.label(Game.chest_name(ch), 18)))
+	var c := Game.active_char()
+	if c.has("name"):
+		info.add_child(_ol(UI.label(Game.trap_display(c, ch), 15), Color(1.0, 0.95, 0.6)))
+		var help := _ol(UI.wrap_label(Lang.t("%s ser på den. Prikker = hvor sikker; + * - = chancen for at ")
+			% c["name"] + Lang.t("desarmere. N skifter karakter."), 12))
+		chest_panel.add_child(help)
+	chest_btns.add_child(UI.button("Open (O)", _chest_open))
+	if bool(ch["locked"]):
+		var b := UI.button("Charm of Opening", _chest_unlock)
+		b.disabled = _unlock_caster().is_empty()
+		chest_btns.add_child(b)
+	chest_btns.add_child(UI.button(Lang.t("Forlad"), _chest_leave))
+
+
+## O: i kamp begynder den valgte at åbne (tager runder); venlige monstre bliver
+## fjendtlige ("attempting to open a monster's chest" er en fjendtlig handling).
+func _open_key() -> void:
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	if ch.is_empty():
+		return
+	if in_combat:
+		if bool(ch["locked"]):
+			msg(Lang.t("Kisten er Magically Locked."))
+			return
+		combat.call("start_opening", Game.active)
+		return
+	if not chest_panel.visible:
+		_show_chest()
+	_chest_open()
+
+
+func _open_from_combat(c: Dictionary) -> void:
+	_do_open(c)
+
+
+func _chest_open() -> void:
+	_do_open(Game.active_char())
+
+
+func _do_open(c: Dictionary) -> void:
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	if ch.is_empty() or not c.has("name") or not c["alive"]:
+		return
+	Sound.play("OPEN")
+	var res := Game.open_attempt(c, ch)
+	if String(res["text"]) != "":
+		msg(String(res["text"]))
+	if Game.party_dead():
+		_wiped()
+		return
+	if bool(res["teleport"]):
+		var dest := Levels.random_floor(level, Game.rng)
+		if Game.party.size() > 1:
+			# Kun åbneren forsvinder fra gruppen.
+			Game.strand(c, dest)
+			msg(Lang.t("%s er væk fra gruppen.") % c["name"])
+		else:
+			_teleport_within(dest)
+		Game.save_game()
+		_after_chest_action()
+		return
+	_left_behind()
+	if not bool(res["opened"]):
+		_after_chest_action()
+		return
+	var found := Game.loot_chest(ch, c)
+	Game.remove_chest(Game.depth, Game.pos)
+	var key := "%d,%d" % [Game.pos.x, Game.pos.y]
+	if chest_nodes.has(key):
+		chest_nodes[key].queue_free()
+		chest_nodes.erase(key)
+	var share := int(ch["gold"]) / maxi(1, Game.alive_members().size())
+	if share > 0:
+		msg(Lang.t("[color=#0000c0]Jeres andel er %s guld![/color]") % Game.fmt(share))
+	if found.is_empty():
+		msg(Lang.t("%s åbner den – den er tom.") % c["name"])
+	else:
+		for line in found:
+			msg(line)
+	_after_chest_action()
+
+
+func _teleport_within(p: Vector2i) -> void:
+	Game.pos = p
+	rig.position = _cell_center(p)
+	current_area = Levels.area(level, p) if not level["areas"].is_empty() else -1
+	_reveal()
+	_show_chest()
+	_update_labels()
+
+
+func _unlock_caster() -> Dictionary:
+	for c in Game.alive_members():
+		for sid in Game.spells_for(c):
+			var sp: Dictionary = DB.SPELLS[sid]
+			if String(sp.get("type", "")) == "unlock" and int(c["mp"]) >= Game.spell_cost(c, sp):
+				return {"c": c, "sid": sid}
+	return {}
+
+
+func _chest_unlock() -> void:
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	var u := _unlock_caster()
+	if ch.is_empty() or u.is_empty():
+		return
+	var c: Dictionary = u["c"]
+	var sp: Dictionary = DB.SPELLS[u["sid"]]
+	c["mp"] = int(c["mp"]) - Game.spell_cost(c, sp)
+	ch["locked"] = false
+	ch["unlocked"] = true
+	Sound.play("MAGIC")
+	msg(Lang.t("%s kaster %s – låsen springer op.") % [c["name"], sp["name"]])
+	_after_chest_action()
+
+
+func _chest_leave() -> void:
+	chest_panel.visible = false
+	combat.get_parent().get_node("Idle").visible = true
+	msg(Lang.t("I lader kisten stå."))
+
+
+func _after_chest_action() -> void:
+	_refresh_party()
+	_show_chest()
+	_update_labels()
+	Game.save_game()
+
+
+# --- Kamp ---------------------------------------------------------------
+
+func _start_combat(mons: Array, boss: bool) -> void:
+	in_combat = true
+	chest_panel.visible = false
+	hint_label.text = ""
+	combat.get_parent().get_node("Idle").visible = false
+	# Som i originalen vogter monstrene deres kiste: den står i rummet fra starten.
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	var room: Dictionary = Game.rooms.get(room_key, {}) if room_key != "" else {}
+	var may_roll := room.is_empty() or not bool(room.get("chest_rolled", false))
+	if ch.is_empty() and not boss and may_roll:
+		ch = Game.roll_container(mons, int(room.get("lair_mid", 0)))
+		if not room.is_empty():
+			room["chest_rolled"] = true
+		if not ch.is_empty():
+			Game.place_chest(Game.depth, Game.pos, ch)
+			_add_chest(Game.pos)
+	combat.call("start", mons, boss, Game.chest_at(Game.depth, Game.pos))
+	_refresh_party()
+
+
+func _on_combat_finished(result: String) -> void:
+	in_combat = false
+	combat.get_parent().get_node("Idle").visible = true
+	steps_since_fight = 0
+	if room_key != "" and result == "win":
+		Game.room_cleared(room_key)
+	elif room_key != "" and result == "flee":
+		Game.room_survivors(room_key, combat.monsters)
+	room_key = ""
+	_refresh_party()
+	match result:
+		"dead":
+			_wiped()
+			return
+		"boss":
+			Game.boss_dead = true
+			if boss_node:
+				boss_node.queue_free()
+			Game.save_game()
+			Game.goto("victory", {})
+			return
+	_show_chest()
+	_update_labels()
+	Game.save_game()
+	if _ui_pending:
+		_ui_set(not Display.modern)

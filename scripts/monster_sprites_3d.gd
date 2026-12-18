@@ -1,0 +1,551 @@
+extends Node3D
+## Monstrene som animerede figurer i 3D-gangen under kamp (moddens egne billeder i
+## res://own_art/monsters). Et monster med sin egen mappe, m<ref>/m<ref>_<animation>_<nr>.png
+## (ref = monstrets plads i originalens tabel), bruger den; ellers bruges typens figur,
+## monster_<type>_<animation>_<nr>.png. Én figur pr. monstergruppe,
+## højst fire. Typer uden billeder vises ikke her, kun i kampvinduet som før.
+## Hænger på dungeon.rig (feltets midte, drejer med gruppen), så figurerne står foran kameraet.
+
+const DIR := "res://own_art/monsters"
+const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms pr. billede
+const MAX_GROUPS := 4
+const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
+const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
+const FLOOR_Y := -1.0         # rig ligger i øjenhøjde (dungeon.EYE)
+const BASE_PX := 8            # figurens fødder står så mange pixels over billedets underkant
+
+static var _frames := {}      # "type:anim" -> Array[Texture2D]
+
+var combat: Node             # kampvinduet (combat.gd)
+var _was_on := false
+var _groups := {}            # grp -> {sprite, art, anim, t, frame, hp, alive, gone}
+
+
+## Billederne til en figur. `art` er "t<type>" (typens figur) eller "m<ref>" (monstrets egen).
+static func frames(art: String, anim: String) -> Array:
+	var key := "%s:%s" % [art, anim]
+	if _frames.has(key):
+		return _frames[key]
+	var out: Array = []
+	for i in 32:
+		var p := ""
+		if art.begins_with("m"):
+			p = DIR.path_join("%s/%s_%s_%d.png" % [art, art, anim, i])
+		else:
+			p = DIR.path_join("monster_%s_%s_%d.png" % [art.substr(1), anim, i])
+		if not ResourceLoader.exists(p):
+			break
+		out.append(load(p))
+	_frames[key] = out
+	return out
+
+
+static var _half := {}   # art -> halv bredde i pixels fra billedets midte (det synlige motiv)
+
+
+## Hvor bredt figurens motiv faktisk er: fra billedets midte ud til den yderste synlige pixel
+## (i alle idle-billederne). Brede væsner som edderkopper fylder hele billedet.
+static func half_px(art: String) -> float:
+	if _half.has(art):
+		return _half[art]
+	var hw := 96.0
+	var fr := frames(art, "idle")
+	if not fr.is_empty():
+		hw = 0.0
+		for t in fr:
+			var img: Image = (t as Texture2D).get_image()
+			if img == null:
+				continue
+			if img.is_compressed():
+				img.decompress()
+			var r := img.get_used_rect()
+			var c := img.get_width() / 2.0
+			hw = maxf(hw, maxf(c - r.position.x, r.end.x - c))
+		if hw <= 0.0:
+			hw = 96.0
+	_half[art] = hw
+	return hw
+
+
+## Typer, hvor typens figur kun passer til nogle af monstrene: navnet skal indeholde et af
+## ordene (fx er dyrenes figur en bjørn, så en Giant Owl får ingen figur, før den får sin egen).
+const TYPE_FITS := {
+	1: ["Ooze", "Slime", "Goo", "Muck", "Mire", "Clean", "Jubilex", "Mold", "Jelly", "Pudding", "Fungus"],
+	4: ["Mist", "Air", "Wisp", "Wind", "Vapor", "Cloud"],
+	5: ["Snake", "Serpent", "Viper", "Asp", "Rattle", "Python", "Cobra", "Adder", "Mamba"],
+	7: ["Bear"],
+	8: ["Spider"],
+	9: ["Skeleton", "Zombie", "Corpse", "Bones"],
+	10: ["Frog", "Toad"],
+	11: ["Golem"],
+	12: ["Minotaur"],
+	13: ["Werewolf", "Wolf"],
+}
+
+
+## Passer typens figur til monstret?
+static func type_fits(m: Dictionary) -> bool:
+	var t := int(m.get("mtype", -1))
+	if not TYPE_FITS.has(t):
+		return true
+	var nm := String(m.get("name", "")).to_lower()
+	for w in TYPE_FITS[t]:
+		if nm.contains(String(w).to_lower()):
+			return true
+	return false
+
+
+## Er monstret endnu ikke genkendt (tåge, eller gruppen tror, det er et andet monster)?
+static func unidentified(m: Dictionary) -> bool:
+	return bool(m.get("fogged", false)) or (m.has("shown") and String(m["shown"]) != String(m["name"]))
+
+
+## Det monster, gruppen tror, den ser (opslag på navnet), eller {}.
+static func shown_monster(m: Dictionary) -> Dictionary:
+	var nm := String(m.get("shown", ""))
+	for t in Game.monster_table():
+		if String(t.get("name", "")) == nm:
+			return t
+	return {}
+
+
+## Hvilken figur et monster får: dets egen, typens (hvis den passer), eller "" (ingen figur).
+## Ikke genkendt: typens generelle figur, så billedet ikke afslører, hvad det er.
+static func art_for(m: Dictionary) -> String:
+	if unidentified(m):
+		var tt := int(m.get("mtype", -1))
+		if tt >= 0 and not frames("t%d" % tt, "idle").is_empty():
+			return "t%d" % tt
+		var sm := shown_monster(m)
+		var sref := int(sm.get("ref", -1))
+		if not bool(m.get("fogged", false)) and sref >= 0 and not frames("m%d" % sref, "idle").is_empty():
+			return "m%d" % sref
+		return ""
+	var ref := int(m.get("ref", -1))
+	if ref >= 0 and not frames("m%d" % ref, "idle").is_empty():
+		return "m%d" % ref
+	var t := int(m.get("mtype", -1))
+	if t >= 0 and type_fits(m) and not frames("t%d" % t, "idle").is_empty():
+		return "t%d" % t
+	return ""
+
+
+func _ready() -> void:
+	if combat != null and combat.has_signal("monster_acted"):
+		combat.connect("monster_acted", _on_acted)
+	if combat != null and combat.has_signal("monster_hurt"):
+		combat.connect("monster_hurt", _on_hurt)
+
+
+func _process(delta: float) -> void:
+	var on: bool = Display.monsters3d and combat != null and combat.visible and not combat.monsters.is_empty()
+	if not on:
+		_was_on = false
+		if not _groups.is_empty():
+			_after_fight(delta)
+		return
+	if not _was_on:
+		# Ny kamp: rester fra den forrige (fx døde, der var ved at blegne) fjernes, ellers kunne
+		# en ny gruppe arve den gamle, usynlige figur.
+		_was_on = true
+		clear()
+	_sync()
+	for g in _groups:
+		_animate(_groups[g], delta)
+	_hide_close()
+
+
+## Kampen er slut: grupper, der blev dræbt i sidste slag, når at falde om; resten forsvinder.
+func _after_fight(delta: float) -> void:
+	if combat == null or not Display.monsters3d:
+		clear()
+		return
+	for g in _groups.keys():
+		var st: Dictionary = _groups[g]
+		if String(st["anim"]) != "death":
+			var dead := true
+			var joined := false
+			for m in combat.monsters:
+				if int(m.get("grp", 0)) == int(g):
+					if m["alive"]:
+						dead = false
+					elif bool(m.get("joined", false)):
+						joined = true
+			if dead and joined:
+				# Gruppen sluttede sig til jer: den går bare, den dør ikke.
+				(st["sprite"] as Node).queue_free()
+				_groups.erase(g)
+				continue
+			if dead and int(st["alive"]) > 0:
+				st["alive"] = 0
+				_play(st, "death")
+		_pin(st["sprite"], true)
+		if String(st["anim"]) != "death" or float(st["gone"]) >= 2.0:
+			(st["sprite"] as Node).queue_free()
+			_groups.erase(g)
+		else:
+			_animate(st, delta)
+
+
+## En fastgjort figur, som man har drejet sig væk fra, kan komme til at stå lige foran eller bag
+## kameraet; så skjules den i stedet for at fylde hele billedet.
+func _hide_close() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var fwd := -cam.global_transform.basis.z
+	for g in _groups:
+		var spr: Sprite3D = _groups[g]["sprite"]
+		if spr.get_parent() == self:
+			spr.visible = true
+			continue
+		var to := spr.global_position + Vector3(0, 0.7, 0) - cam.global_position
+		to.y = 0.0
+		spr.visible = to.length() > 0.9 and to.normalized().dot(Vector3(fwd.x, 0, fwd.z).normalized()) > 0.3
+
+
+func clear() -> void:
+	for g in _groups:
+		(_groups[g]["sprite"] as Node).queue_free()
+	_groups.clear()
+
+
+## Hvilke grupper der står i kampen, og hvad der er sket med dem siden sidst.
+func _sync() -> void:
+	var info := {}
+	var order: Array = []
+	for m in combat.monsters:
+		var g := int(m.get("grp", 0))
+		if not info.has(g):
+			info[g] = {"art": art_for(m), "msize": int(m.get("msize", 2)), "hp": 0, "alive": 0, "joined": 0}
+			order.append(g)
+		if bool(m.get("joined", false)):
+			info[g]["joined"] += 1
+		if m["alive"]:
+			info[g]["hp"] += maxi(0, int(m.get("hp", 0)))
+			info[g]["alive"] += 1
+	var shown: Array = []
+	for g in order:
+		# En gruppe, der er gået med jer, forsvinder med det samme (ingen dødsanimation).
+		if String(info[g]["art"]) != "" and (int(info[g]["alive"]) > 0
+				or (_groups.has(g) and int(info[g]["joined"]) == 0)):
+			shown.append(g)
+		if shown.size() >= MAX_GROUPS:
+			break
+	for g in _groups.keys():
+		if not shown.has(g):
+			(_groups[g]["sprite"] as Node).queue_free()
+			_groups.erase(g)
+	var layout := _layout(shown, info)
+	for i in shown.size():
+		var g: int = shown[i]
+		var d: Dictionary = info[g]
+		if _groups.has(g) and String(_groups[g]["anim"]) == "death" and int(d["alive"]) > 0:
+			# Gruppen lever (igen): start forfra med en frisk figur.
+			(_groups[g]["sprite"] as Node).queue_free()
+			_groups.erase(g)
+		if _groups.has(g) and String(_groups[g]["art"]) != String(d["art"]):
+			# Genkendt (eller ikke længere): skift til den rigtige figur.
+			(_groups[g]["sprite"] as Node).queue_free()
+			_groups.erase(g)
+		if not _groups.has(g):
+			_groups[g] = _make(String(d["art"]), int(d["msize"]), int(d["hp"]), int(d["alive"]))
+		var st: Dictionary = _groups[g]
+		var spr: Sprite3D = st["sprite"]
+		# Levende monstre, der kan angribe, står foran gruppen og følger med, når man drejer.
+		# Døde og fredelige bliver stående, hvor de er, i gangen.
+		var follow := int(d["alive"]) > 0 and (bool(combat.hostile) or bool(combat.fighting))
+		if spr.get_parent() == self:
+			# Side om side på tværs af feltet; hver anden lidt længere tilbage. Placeres, før en
+			# figur evt. fastgøres i gangen, så den står på gulvet og ikke svæver i øjenhøjde.
+			var lay: Array = layout[i]
+			spr.scale = Vector3.ONE * float(lay[1])
+			# Næsten samme dybde for alle, så størrelserne kan sammenlignes (0,8 m frem, hver
+			# anden 0,15 m længere tilbage). Alle skal stå inde i feltet: væggen foran står 1 m
+			# fremme (en figur bag den blev skjult), og nærmere end 0,8 m skæres fødderne af
+			# billedets underkant.
+			spr.position = Vector3(float(lay[0]), FLOOR_Y, -0.8 - (0.15 if i % 2 == 1 else 0.0))
+		_pin(spr, not follow)
+		if int(d["alive"]) == 0 and int(st["alive"]) > 0:
+			_play(st, "death")
+		elif int(d["hp"]) < int(st["hp"]) and String(st["anim"]) != "death":
+			_play(st, "hit")
+		st["hp"] = int(d["hp"])
+		st["alive"] = int(d["alive"])
+
+
+## Side om side på tværs af feltet, inden for væggene (de står 1 m ude til hver side).
+## Hver figur får plads efter sit motivs faktiske bredde; er der ikke plads til alle, gøres de
+## mindre. Returnerer [x, skala] for hver gruppe.
+const ROOM_W := 1.9   # lidt luft til væggene
+
+
+func _layout(shown: Array, info: Dictionary) -> Array:
+	var n := shown.size()
+	var k := 1.0 if n <= 2 else (0.85 if n == 3 else 0.75)
+	var widths: Array = []
+	var total := 0.0
+	for g in shown:
+		var d: Dictionary = info[g]
+		var ps := HEIGHT * float(SIZE_SCALE[clampi(int(d["msize"]), 0, 5)]) / 256.0
+		var w := 2.0 * half_px(String(d["art"])) * ps
+		widths.append(w)
+		total += w
+	var s := minf(k, ROOM_W / maxf(total, 0.001))
+	var out: Array = []
+	if n == 1:
+		return [[0.0, s]]
+	# Er der luft til overs, fordeles den mellem figurerne.
+	var gap := (ROOM_W - total * s) / float(n - 1) if total * s < ROOM_W else 0.0
+	var x := -ROOM_W / 2.0
+	for i in n:
+		var w: float = float(widths[i]) * s
+		out.append([x + w / 2.0, s])
+		x += w + gap
+	return out
+
+
+## Fastgør figuren i gangen (flyttes fra kameraets rig til verdenen) eller lad den følge med igen.
+func _pin(spr: Sprite3D, fixed: bool) -> void:
+	var world := get_parent().get_parent() if get_parent() != null else null
+	if fixed and spr.get_parent() == self and world != null:
+		spr.reparent(world, true)
+	elif not fixed and spr.get_parent() != self:
+		spr.reparent(self, false)
+
+
+func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
+	var spr := Sprite3D.new()
+	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	spr.shaded = false
+	spr.modulate = Color(0.92, 0.86, 0.8)
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	spr.pixel_size = HEIGHT * float(SIZE_SCALE[clampi(msize, 0, 5)]) / 256.0
+	spr.centered = true
+	spr.offset = Vector2(0, 128 - BASE_PX)
+	add_child(spr)
+	var shadow := _make_shadow(spr)
+	var st := {"sprite": spr, "shadow": shadow, "art": art, "anim": "idle", "t": randf() * 0.5, "frame": 0,
+		"hp": hp, "alive": alive, "gone": 0.0}
+	_show(st)
+	return st
+
+
+static var _shadow_tex: Texture2D
+
+## Blød, mørk skygge fladt på gulvet under figuren, så den står på gulvet og ikke ser ud til
+## at svæve. Hænger på figuren og følger med, også når den fastgøres i gangen.
+func _make_shadow(spr: Sprite3D) -> MeshInstance3D:
+	if _shadow_tex == null:
+		var gr := Gradient.new()
+		gr.set_color(0, Color(0, 0, 0, 1))
+		gr.set_color(1, Color(0, 0, 0, 0))
+		gr.add_point(0.55, Color(0, 0, 0, 0.75))
+		var gt := GradientTexture2D.new()
+		gt.gradient = gr
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 128
+		gt.height = 128
+		_shadow_tex = gt
+	var w := spr.pixel_size * 256.0 * 0.6 * 0.75   # ca. 60 % af figurens bredde
+	var q := QuadMesh.new()
+	q.size = Vector2(w, w * 0.32)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = _shadow_tex
+	mat.albedo_color = Color(0, 0, 0, 0.55)
+	mat.render_priority = -1          # tegnes før figuren, så den ikke dækker fødderne
+	q.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	mi.position = Vector3(0, 0.05, 0)   # lidt over gulvet, ellers skjuler gulvet den
+	spr.add_child(mi)
+	return mi
+
+
+func _play(st: Dictionary, anim: String) -> void:
+	if frames(String(st["art"]), anim).is_empty():
+		return
+	st["anim"] = anim
+	st["t"] = 0.0
+	st["frame"] = 0
+	_show(st)
+
+
+func _on_acted(grp: int) -> void:
+	if _groups.has(grp) and String(_groups[grp]["anim"]) in ["idle", "hit"]:
+		_play(_groups[grp], "attack")
+
+
+func _animate(st: Dictionary, delta: float) -> void:
+	var anim := String(st["anim"])
+	var fr: Array = frames(String(st["art"]), anim)
+	if fr.is_empty():
+		return
+	st["t"] = float(st["t"]) + delta
+	var step := float(ANIMS.get(anim, 150)) / 1000.0
+	var f := int(float(st["t"]) / step)
+	if f >= fr.size():
+		match anim:
+			"idle":
+				f = f % fr.size()
+			"death":
+				f = fr.size() - 1
+				# Den døde bliver liggende et øjeblik og blegner så bort.
+				st["gone"] = float(st["gone"]) + delta
+				var spr: Sprite3D = st["sprite"]
+				spr.modulate.a = clampf(1.0 - (float(st["gone"]) - 1.2) / 0.8, 0.0, 1.0)
+				# Skyggen forsvinder, når figuren falder om, og er væk, når den er blegnet.
+				var sh: MeshInstance3D = st.get("shadow")
+				if sh != null:
+					var mat: StandardMaterial3D = (sh.mesh as QuadMesh).material
+					mat.albedo_color.a = 0.55 * spr.modulate.a
+			_:
+				_play(st, "idle")
+				return
+	if f != int(st["frame"]):
+		st["frame"] = f
+		_show(st)
+
+
+func _show(st: Dictionary) -> void:
+	var fr: Array = frames(String(st["art"]), String(st["anim"]))
+	if not fr.is_empty():
+		(st["sprite"] as Sprite3D).texture = fr[clampi(int(st["frame"]), 0, fr.size() - 1)]
+
+
+# --- Slash-effekt ---------------------------------------------------------
+## Et lysende hug hen over figuren, hver gang gruppen mister hits (vores eget, ikke i originalen).
+## Tegnes med kode (ingen billedfil): en buet streg med hvid kerne og orange glød, der smalner
+## til i enderne. To varianter, og hver kan spejles, så hugene ikke ser ens ud.
+
+const SLASH_PX := 192
+const SLASH_TIME := 0.32     # sekunder i alt: hurtigt ind, langsommere ud
+static var _slash_tex: Array = []
+
+
+const SLASH_DIR := "res://own_art/fx"
+
+
+## Egne billeder går forud: own_art/fx/slash_0.png, slash_1.png … (PNG med gennemsigtig
+## baggrund, hugget skråt fra øverst til højre ned mod nederst til venstre). Findes ingen,
+## tegnes hugget med kode.
+static func slash_textures() -> Array:
+	if not _slash_tex.is_empty():
+		return _slash_tex
+	for i in 8:
+		var path := "%s/slash_%d.png" % [SLASH_DIR, i]
+		if ResourceLoader.exists(path):
+			var t := load(path) as Texture2D
+			if t != null:
+				_slash_tex.append(_black_to_alpha(t))
+	if not _slash_tex.is_empty():
+		return _slash_tex
+	for v in 2:
+		_slash_tex.append(ImageTexture.create_from_image(_slash_image(v)))
+	return _slash_tex
+
+
+## ChatGPT laver hugget på sort baggrund (gennemsigtighed giver fejl i billedet). Er billedet
+## helt uigennemsigtigt, bliver lysstyrken til gennemsigtighed: sort forsvinder, gløden bliver
+## halvgennemsigtig og kernen fast, og farven trækkes op igen, så den ikke bliver mørk.
+static func _black_to_alpha(t: Texture2D) -> Texture2D:
+	var img := t.get_image()
+	if img == null:
+		return t
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	if img.detect_alpha() != Image.ALPHA_NONE:
+		return t
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			var a := maxf(c.r, maxf(c.g, c.b))
+			if a < 0.04:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+			else:
+				img.set_pixel(x, y, Color(c.r / a, c.g / a, c.b / a, a))
+	return ImageTexture.create_from_image(img)
+
+
+## Buen ligger skråt fra øverst til højre ned mod nederst til venstre. Variant 1 er fladere.
+static func _slash_image(variant: int) -> Image:
+	var n := SLASH_PX
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n * 0.95, n * 0.95) if variant == 0 else Vector2(n * 1.25, n * 1.1)
+	var radius := c.length() * (0.62 if variant == 0 else 0.7)
+	var a0 := PI + 0.25
+	var a1 := 1.5 * PI - 0.25
+	var width := n * (0.1 if variant == 0 else 0.085)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5) - c
+			var ang := atan2(d.y, d.x)
+			if ang < 0.0:
+				ang += TAU
+			var t := (ang - a0) / (a1 - a0)
+			if t < 0.0 or t > 1.0:
+				continue
+			# Tykkest lidt efter midten, spids i begge ender.
+			var w := width * pow(sin(PI * t), 0.7) * (0.6 + 0.4 * t)
+			var dist := absf(d.length() - radius)
+			if w <= 0.01:
+				continue
+			var core := clampf(1.0 - dist / (w * 0.45), 0.0, 1.0)
+			var glow := exp(-pow(dist / (w * 1.6), 2.0))
+			var a := clampf(maxf(core, glow * 0.85), 0.0, 1.0)
+			if a < 0.01:
+				continue
+			var col := Color(1.0, 0.55, 0.2).lerp(Color(1.0, 0.97, 0.9), core)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, a))
+	return img
+
+
+## Hvert slag, der giver skade, får sit eget hug - også dræbende slag, hvor kampen slutter i
+## samme øjeblik. Flere slag i samme runde kommer kort efter hinanden, så de kan ses hver for sig.
+func _on_hurt(grp: int) -> void:
+	if not Display.slash_fx or not Display.monsters3d or not _groups.has(grp):
+		return
+	var st: Dictionary = _groups[grp]
+	var now := Time.get_ticks_msec() / 1000.0
+	var at := maxf(now, float(st.get("slash_at", 0.0)))
+	st["slash_at"] = at + 0.12
+	if at <= now:
+		_slash(st)
+	else:
+		get_tree().create_timer(at - now, false).timeout.connect(_slash.bind(st))
+
+
+func _slash(st: Dictionary) -> void:
+	var spr: Sprite3D = st["sprite"]
+	if not is_instance_valid(spr):
+		return
+	var texs := slash_textures()
+	var sl := Sprite3D.new()
+	sl.texture = texs[randi() % texs.size()]
+	sl.flip_h = randf() < 0.5
+	sl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sl.shaded = false
+	sl.no_depth_test = true          # altid oven på figuren
+	sl.render_priority = 10
+	sl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	# Omtrent figurens størrelse, midt på motivet (figuren er løftet med offset).
+	sl.pixel_size = spr.pixel_size * 256.0 / float(sl.texture.get_width()) * 0.8
+	sl.position = Vector3(randf_range(-0.08, 0.08), (128 - BASE_PX) * spr.pixel_size + randf_range(-0.05, 0.1), 0.05)
+	sl.scale = Vector3(0.4, 0.4, 1.0)
+	spr.add_child(sl)
+	var tw := sl.create_tween()
+	tw.tween_property(sl, "scale", Vector3(1.0, 1.0, 1.0), SLASH_TIME * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sl, "modulate:a", 0.0, SLASH_TIME * 0.75).set_ease(Tween.EASE_IN)
+	tw.tween_callback(sl.queue_free)
+	# Figuren blinker kort lyst, når den bliver ramt.
+	var base: Color = Color(0.92, 0.86, 0.8)
+	spr.modulate = Color(1.6, 1.4, 1.3)
+	var tf := spr.create_tween()
+	tf.tween_property(spr, "modulate", base, 0.18)

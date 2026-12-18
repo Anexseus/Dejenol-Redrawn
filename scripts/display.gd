@@ -1,0 +1,230 @@
+class_name Display
+extends RefCounted
+## Skærmindstillinger: opløsning og fuldskærm. Gemmes i user://display.json.
+## Brugerfladen skaleres (stretch "canvas_items"), så alt tegnes skarpt i den valgte opløsning.
+
+const PATH := "user://display.json"
+const SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
+	Vector2i(2560, 1440), Vector2i(3200, 1800), Vector2i(3840, 2160)]
+
+static var size := Vector2i(1600, 900)
+static var fullscreen := false
+## Opskalerede billeder (res://hd, lavet med Real-ESRGAN) i stedet for originalens små.
+static var hd := true
+## Tavernaen med nyheder og dusører fra Mordor II (en tilføjelse til 1'eren).
+static var tavern := true
+## Ret originalens fejl: monstrenes forsvar tæller med, når man rammer dem (i originalen 0).
+static var fix_mdef := false
+## Dybets Herre: en ekstra slutboss på nederste niveau (en tilføjelse; originalen har ingen).
+static var boss := true
+## Livligere butik: andre eventyrere handler mere med butikken, hver gang gruppen kommer hjem
+## fra dybet (en tilføjelse; i originalen kommer der kun lidt nyt, mest efter lang hvile).
+static var busy_store := false
+## Ikoner ved genstande i listerne i klassisk udseende (originalen har ingen; moderne har altid).
+static var classic_icons := false
+## Egne portrætter og ikoner (own_art) i stedet for Mordor II's. Uden Mordor II bruges de altid.
+static var own_pics := false
+## Monstre som figurer i 3D-gangen under kamp (own_art/monsters), når der findes billeder.
+static var monsters3d := true
+## Vores egne monsterfigurer som stillbilleder i stedet for originalens illustrationer.
+static var own_monster_pics := true
+## Kister som 3D-kasser på gulvet i dybet (ellers kun i kistevinduet).
+static var chests3d := false
+## Lysende hug over monsterfiguren i 3D, når den rammes (vores eget).
+static var slash_fx := true
+## Store touch-knapper (pile, Fight osv.) i et eget vindue i dungeon – til telefon/tablet.
+## Fantasy-brugerflade (own_art/ui): pergament, træ og egne bygningsbilleder. Fra = originalens grå.
+static var fantasy_ui := true
+## Egne dungeon-teksturer (own_art/dungeon): vægge, gulve, lofter og døre med tema efter dybden.
+static var own_dungeon := true
+## Moderne udseende: én indstilling for fantasy-brugerflade, egne dungeon-teksturer, egne
+## monsterbilleder og monstre i 3D. Fra = originalens udseende.
+static var modern := true
+static var touch_pad := OS.has_feature("mobile")
+static var _loaded := false
+
+
+static func load_settings() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	if not FileAccess.file_exists(PATH):
+		# Første gang: største 16:9-størrelse, der passer på skærmen.
+		size = best_fit()
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if typeof(d) == TYPE_DICTIONARY:
+		size = Vector2i(int(d.get("w", 1600)), int(d.get("h", 900)))
+		fullscreen = bool(d.get("fullscreen", false))
+		hd = bool(d.get("hd", true))
+		tavern = bool(d.get("tavern", true))
+		fix_mdef = bool(d.get("fix_mdef", false))
+		boss = bool(d.get("boss", true))
+		busy_store = bool(d.get("busy_store", false))
+		classic_icons = bool(d.get("classic_icons", false))
+		own_pics = bool(d.get("own_pics", false))
+		monsters3d = bool(d.get("monsters3d", true))
+		own_monster_pics = bool(d.get("own_monster_pics", true))
+		chests3d = bool(d.get("chests3d", false))
+		slash_fx = bool(d.get("slash_fx", true))
+		fantasy_ui = bool(d.get("fantasy_ui", true))
+		own_dungeon = bool(d.get("own_dungeon", true))
+		modern = bool(d.get("modern", fantasy_ui))
+		fantasy_ui = modern
+		own_dungeon = modern
+		own_monster_pics = modern
+		monsters3d = modern
+		# HD er ikke længere en indstilling: egne billeder og pæn filtrering altid; de
+		# opskalerede originalbilleder (res://hd) bruges kun, hvis de findes.
+		hd = true
+		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
+
+
+static func save_settings() -> void:
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern}))
+		f.close()
+
+
+## Skærmens fulde opløsning (fx 2560×1440). Opløsninger op til den kan vælges.
+static func screen_size() -> Vector2i:
+	return DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+
+
+static func best_fit() -> Vector2i:
+	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
+	var best: Vector2i = SIZES[0]
+	for s in SIZES:
+		if s.x <= scr.x and s.y <= scr.y - 40:
+			best = s
+	return best
+
+
+static func apply() -> void:
+	load_settings()
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	var scr_rect := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	# Skærmens egen opløsning (fx 1440p på en 1440p-skærm) er større end pladsen uden
+	# proceslinjen: så bliver vinduet maksimeret og fylder hele skærmen.
+	if size.x > scr_rect.size.x or size.y > scr_rect.size.y:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+		return
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var s := Vector2i(mini(size.x, scr_rect.size.x), mini(size.y, scr_rect.size.y))
+	DisplayServer.window_set_size(s)
+	DisplayServer.window_set_position(scr_rect.position + (scr_rect.size - s) / 2)
+
+
+static func set_size_index(i: int) -> void:
+	size = SIZES[clampi(i, 0, SIZES.size() - 1)]
+	save_settings()
+	apply()
+
+
+static func set_hd(on: bool) -> void:
+	hd = on
+	save_settings()
+	MordorPics.clear()
+
+
+static func set_touch_pad(on: bool) -> void:
+	touch_pad = on
+	save_settings()
+
+
+static func set_fix_mdef(on: bool) -> void:
+	fix_mdef = on
+	save_settings()
+
+
+static func set_slash_fx(on: bool) -> void:
+	slash_fx = on
+	save_settings()
+
+
+static func set_chests3d(on: bool) -> void:
+	chests3d = on
+	save_settings()
+
+
+static func set_own_monster_pics(on: bool) -> void:
+	own_monster_pics = on
+	save_settings()
+
+
+static func set_modern(on: bool) -> void:
+	modern = on
+	own_dungeon = on
+	own_monster_pics = on
+	monsters3d = on
+	set_fantasy_ui(on)
+
+
+static func set_own_dungeon(on: bool) -> void:
+	own_dungeon = on
+	save_settings()
+
+
+static func set_monsters3d(on: bool) -> void:
+	monsters3d = on
+	save_settings()
+
+
+static func set_own_pics(on: bool) -> void:
+	own_pics = on
+	save_settings()
+	MordorPics.clear_pic_cache()
+
+
+static func set_fantasy_ui(on: bool) -> void:
+	fantasy_ui = on
+	save_settings()
+	MordorPics.clear_ui_cache()
+	# Nyt tema med det samme; vinduer, der er bygget, får det fulde look ved næste skærmskift.
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var th := UI.make_theme()
+		tree.root.theme = th
+		for c in tree.root.get_children():
+			if c is Control:
+				c.theme = th
+
+
+static func set_classic_icons(on: bool) -> void:
+	classic_icons = on
+	save_settings()
+
+
+## Skal genstandslisterne vise ikoner? Altid i moderne, kun efter valg i klassisk.
+static func item_icons() -> bool:
+	return modern or classic_icons
+
+
+static func set_busy_store(on: bool) -> void:
+	busy_store = on
+	save_settings()
+
+
+static func set_boss(on: bool) -> void:
+	boss = on
+	save_settings()
+
+
+static func set_tavern(on: bool) -> void:
+	tavern = on
+	save_settings()
+
+
+static func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	save_settings()
+	apply()
+
+
+static func size_index() -> int:
+	var i := SIZES.find(size)
+	return i if i >= 0 else 1

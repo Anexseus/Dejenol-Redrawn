@@ -1,0 +1,624 @@
+extends Node
+## Lyd og musik fra spillerens egen Mordor-kopi (mappen MUSIC).
+##  - Lydeffekter: originalens WAV-filer, indlæst direkte fra disken.
+##  - Musik: originalens MIDI-filer, afspillet med en lille indbygget synthesizer.
+## Findes filerne ikke, er spillet bare stille.
+
+const SETTINGS_PATH := "user://sound.json"
+
+var music_on := true
+var sfx_on := true
+var music_volume := 0.8
+var sfx_volume := 0.9
+## Originalens "No HELP Sound", og vores egen til MESSAGE-lyden ved hver ny besked.
+var help_on := true
+var message_on := true
+
+var _folder := ""
+var _wavs := {}
+var _sfx_players: Array = []
+var _next_sfx := 0
+
+var _music_player: AudioStreamPlayer
+## Originalens mciMusic.Tag: det nummer, der sidst blev åbnet. Det spilles ikke igen, før
+## afspilleren lukkes (No Music, fn19DC), heller ikke når det er spillet færdigt (sub063F,
+## MUSIC.BAS:433-469 via OpenDejenol MusicTrack.cs).
+var _track := ""
+var _music_timer: Timer
+
+## Numrene i originalens tabel gv2164 (sub10AB, MUSIC.BAS:401-422), nummer 0 til 7.
+const TRACK_TABLE := ["CITY", "MAIN", "DUNGEON", "INTRO", "GENERAL", "GEN2", "GEN3", "THEME"]
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_settings()
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_players.append(p)
+	_music_player = AudioStreamPlayer.new()
+	add_child(_music_player)
+	# timMusic (FRMMAIN.BAS:291-303): hvert 10. sekund vælges et nyt nummer, hvis intet spiller.
+	_music_timer = Timer.new()
+	_music_timer.wait_time = 10.0
+	_music_timer.autostart = true
+	_music_timer.timeout.connect(_tick_music)
+	add_child(_music_timer)
+
+
+# --- Indstillinger --------------------------------------------------------
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	if typeof(d) == TYPE_DICTIONARY:
+		music_on = bool(d.get("music", true))
+		sfx_on = bool(d.get("sfx", true))
+		music_volume = clampf(float(d.get("music_volume", 0.8)), 0.0, 1.0)
+		sfx_volume = clampf(float(d.get("sfx_volume", 0.9)), 0.0, 1.0)
+		help_on = bool(d.get("help", true))
+		message_on = bool(d.get("message", true))
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"music": music_on, "sfx": sfx_on,
+			"music_volume": music_volume, "sfx_volume": sfx_volume,
+			"help": help_on, "message": message_on}))
+
+
+func set_music(on: bool) -> void:
+	music_on = on
+	save_settings()
+	if not on:
+		_stop_music()
+	else:
+		# chkCheck_Click (FRMOPTIO.BAS:76-87): No Music fjernet = THEME.
+		music("THEME")
+
+
+## Lydstyrke 0-1. Musikken ændres med det samme; lydeffekter fra næste lyd.
+func set_music_volume(v: float) -> void:
+	music_volume = clampf(v, 0.0, 1.0)
+	if _music_player:
+		_music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001))
+	save_settings()
+
+
+func set_sfx_volume(v: float) -> void:
+	sfx_volume = clampf(v, 0.0, 1.0)
+	save_settings()
+
+
+func set_sfx(on: bool) -> void:
+	sfx_on = on
+	save_settings()
+
+
+## Hvor ligger lydfilerne? (Mordor-mappen fra importen, eller dens MUSIC-undermappe.)
+func _music_folder() -> String:
+	var src := String(DB.data_root())
+	if src == "":
+		return ""
+	if src != _folder:
+		_folder = src
+		_wavs.clear()
+	for sub in ["MUSIC", "music", "Music", ""]:
+		var p := src.path_join(sub) if sub != "" else src
+		if DirAccess.dir_exists_absolute(p):
+			return p
+	return ""
+
+
+func _find(name: String) -> String:
+	var folder := _music_folder()
+	if folder == "":
+		return ""
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return ""
+	for f in dir.get_files():
+		if f.to_upper() == name.to_upper():
+			return folder.path_join(f)
+	return ""
+
+
+# --- Lydeffekter -------------------------------------------------------------
+
+## Afspil en af originalens lyde, fx play("HIT"). Ukendte navne ignoreres.
+func play(name: String) -> void:
+	if not sfx_on:
+		return
+	var stream: AudioStreamWAV = _wav(name)
+	if stream == null:
+		return
+	var p: AudioStreamPlayer = _sfx_players[_next_sfx]
+	_next_sfx = (_next_sfx + 1) % _sfx_players.size()
+	p.stream = stream
+	p.volume_db = linear_to_db(maxf(sfx_volume, 0.0001))
+	p.play()
+
+
+func _wav(name: String) -> AudioStreamWAV:
+	var key := name.to_upper()
+	if _wavs.has(key):
+		return _wavs[key]
+	var path := _find(key + ".WAV")
+	var stream: AudioStreamWAV = null
+	if path != "":
+		stream = _parse_wav(FileAccess.get_file_as_bytes(path))
+	_wavs[key] = stream
+	return stream
+
+
+static func _parse_wav(b: PackedByteArray) -> AudioStreamWAV:
+	if b.size() < 44 or b.slice(0, 4).get_string_from_ascii() != "RIFF":
+		return null
+	var channels := 1
+	var rate := 22050
+	var bits := 8
+	var data := PackedByteArray()
+	var o := 12
+	while o + 8 <= b.size():
+		var id := b.slice(o, o + 4).get_string_from_ascii()
+		var n := b.decode_u32(o + 4)
+		if id == "fmt ":
+			channels = b.decode_u16(o + 10)
+			rate = b.decode_u32(o + 12)
+			bits = b.decode_u16(o + 22)
+		elif id == "data":
+			data = b.slice(o + 8, mini(o + 8 + n, b.size()))
+		o += 8 + n + (n % 2)
+	if data.is_empty():
+		return null
+	var s := AudioStreamWAV.new()
+	s.mix_rate = rate
+	s.stereo = channels == 2
+	if bits == 8:
+		# WAV gemmer 8 bit uden fortegn, Godot vil have med fortegn.
+		for i in data.size():
+			data[i] = (data[i] + 128) & 255
+		s.format = AudioStreamWAV.FORMAT_8_BITS
+	else:
+		s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.data = data
+	return s
+
+
+# --- Musik ---------------------------------------------------------------------
+# MIDI-numrene omsættes én gang til lyd i en baggrundstråd (tone for tone),
+# og afspilles derefter i løkke. Resultatet huskes, så det kun sker én gang.
+
+const MUSIC_RATE := 11025
+## Originalens MIDI-numre (…SC.MID fra spillerens egen installation) spillet med FluidSynth og
+## SoundFont'en GeneralUser GS (fri licens) og lagt i projektet som OGG ved bygning.
+const MP3_TRACKS := {
+	"THEME": "res://music/midi_theme.ogg",
+	"CITY": "res://music/midi_town.ogg",
+	"DUNGEON": "res://music/midi_dungeon.ogg",
+	"GENERAL": "res://music/midi_general.ogg",
+	"GEN2": "res://music/midi_general2.ogg",
+	"GEN3": "res://music/midi_general3.ogg",
+	"INTRO": "res://music/midi_intro.ogg",
+	"MAIN": "res://music/midi_main.ogg",
+}
+
+var _rendered := {}
+var _thread: Thread
+
+
+## Spil et af originalens MIDI-numre én gang, fx music("CITY") (sub063F). Som i originalen
+## looper nummeret ikke, og det samme nummer som sidst spilles ikke igen; når det er slut,
+## vælger _tick_music et nyt. Bruger Sound Canvas-udgaven (…SC.MID) hvis den findes.
+func music(track: String) -> void:
+	if not music_on or track == _track:
+		return
+	_track = track
+	# De færdigspillede MIDI-numre i projektets music-mappe går forud for den lille synth.
+	var mp3 := String(MP3_TRACKS.get(track, ""))
+	if mp3 != "" and ResourceLoader.exists(mp3):
+		var st := load(mp3) as AudioStream
+		if st != null:
+			if st is AudioStreamOggVorbis:
+				(st as AudioStreamOggVorbis).loop = false
+			elif st is AudioStreamMP3:
+				(st as AudioStreamMP3).loop = false
+			_music_player.stream = st
+			_music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001))
+			_music_player.play()
+			return
+	if _rendered.has(track):
+		_start(_rendered[track])
+		return
+	var cached := _load_cached(track)
+	if cached != null:
+		_rendered[track] = cached
+		_start(cached)
+		return
+	var path := ""
+	for candidate in [track + "SC.MID", track.left(6) + "SC.MID", track + ".MID"]:
+		path = _find(candidate)
+		if path != "":
+			break
+	if path == "":
+		_stop_music()
+		return
+	if _thread != null and _thread.is_started():
+		return
+	_thread = Thread.new()
+	_thread.start(_render_thread.bind(track, FileAccess.get_file_as_bytes(path)))
+
+
+func _render_thread(track: String, bytes: PackedByteArray) -> void:
+	var stream := render_midi(bytes)
+	call_deferred("_render_done", track, stream)
+
+
+func _render_done(track: String, stream: AudioStreamWAV) -> void:
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+	if stream != null:
+		_rendered[track] = stream
+		stream.save_to_wav(_cache_path(track))
+	if track == _track and music_on and stream != null:
+		_start(stream)
+	elif music_on and _track != "" and not _rendered.has(_track):
+		var t := _track
+		_track = ""
+		music(t)
+
+
+## sub1A50 (MUSIC.BAS:79-97): uden gruppe i spil THEME; ellers 26 % chance for det nummer,
+## der lige er slut (som så afvises, så der er stille til næste gang); i byen CITY; i dybet
+## et tilfældigt af nummer 1-7 (MAIN, DUNGEON, INTRO, GENERAL, GEN2, GEN3, THEME).
+static func next_track(tag: String, in_play: bool, in_dungeon: bool, r: RandomNumberGenerator) -> String:
+	if not in_play:
+		return "THEME"
+	if r.randi_range(0, 99) <= 25:
+		return tag if tag != "" else "CITY"
+	if not in_dungeon:
+		return "CITY"
+	return String(TRACK_TABLE[r.randi_range(1, TRACK_TABLE.size() - 1)])
+
+
+var _music_rng := RandomNumberGenerator.new()
+
+
+## timMusic_Timer: kun med musik slået til, uden pause og når intet spiller.
+func _tick_music() -> void:
+	if not music_on or get_tree().paused or _music_player.playing:
+		return
+	if _thread != null and _thread.is_started():
+		return
+	var g := get_node_or_null("/root/Game")
+	var in_play := g != null and not (g.get("party") as Array).is_empty()
+	var in_dungeon := g != null and int(g.get("depth")) > 0
+	music(next_track(_track, in_play, in_dungeon, _music_rng))
+
+
+func _cache_path(track: String) -> String:
+	return "user://music_%s.wav" % track.to_lower()
+
+
+func _load_cached(track: String) -> AudioStreamWAV:
+	var path := _cache_path(track)
+	if not FileAccess.file_exists(path):
+		return null
+	var s := _parse_wav(FileAccess.get_file_as_bytes(path))
+	if s == null:
+		return null
+	var frames := s.data.size() / (2 if s.format == AudioStreamWAV.FORMAT_16_BITS else 1)
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = 0
+	s.loop_end = frames
+	return s
+
+
+## Angrebslyd ud fra monsterklasse (sub0D35, MODULE9.BAS:466). Klasserne: 0 Humanoid,
+## 1 Cleanup, 2 Demon, 3 Devil, 4 Elemental, 5 Reptile, 6 Dragon, 7 Animal, 8 Insect,
+## 9 Undead, 10 Aquatic, 11 Giant, 12 Mythical, 13 Lycanthrope, 14 Thief, 15 Mage,
+## 16 Warrior, 17 Indigini. Dyr med billede 18 er fugle; Asmodeus har sin egen lyd.
+const CRY := {0: "GOBLIN", 1: "SLIME", 2: "DEMON", 3: "DEVIL", 4: "SLIME", 5: "SNAKE",
+	6: "DRAGON", 7: "DOG", 8: "BUG", 9: "UNDEAD", 10: "WATERD", 11: "GIANT", 12: "MYTHIC",
+	13: "LYCAN", 14: "GOBLIN", 15: "MAGE", 16: "WARRIOR", 17: "PLANTATT"}
+const BIRD_PIC := 18
+
+
+func monster_cry(m: Dictionary, boss: bool = false) -> void:
+	if (boss or String(m.get("name", "")).begins_with("Asmodeus")) and _wav("ASMO") != null:
+		play("ASMO")
+		return
+	var t := int(m.get("mtype", 0))
+	if t == 7 and int(m.get("pic", -1)) == BIRD_PIC:
+		play("BIRD")
+		return
+	if CRY.has(t):
+		play(String(CRY[t]))
+
+
+## Dødslyd (sub0CB7, MODULE9.BAS:94).
+func monster_death(m: Dictionary) -> void:
+	var t := int(m.get("mtype", 0))
+	match t:
+		0, 14, 15, 16:
+			play("DI-HUMAN")
+		2, 6, 11:
+			play("DI-DEMON")
+		3, 7, 12, 13:
+			play("BIRDDIE" if int(m.get("pic", -1)) == BIRD_PIC else "DI-ANIM")
+		8:
+			play("BUGDIE")
+		9:
+			play("DI-UNDEA")
+		_:
+			play("KILL")
+
+
+func set_help(on: bool) -> void:
+	help_on = on
+	save_settings()
+
+
+func set_message(on: bool) -> void:
+	message_on = on
+	save_settings()
+
+
+## MESSAGE.WAV ved hver ny linje i beskedvinduet (sub085B).
+func ding() -> void:
+	if message_on:
+		play("MESSAGE")
+
+
+func _start(stream: AudioStreamWAV) -> void:
+	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	_music_player.stream = stream
+	_music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001))
+	_music_player.play()
+
+
+func music_playing() -> bool:
+	return _music_player.playing
+
+
+## fn19DC: afspilleren stoppes og lukkes, og mærket tømmes.
+func _stop_music() -> void:
+	_music_player.stop()
+	_track = ""
+
+
+func _exit_tree() -> void:
+	if _thread != null and _thread.is_started():
+		_thread.wait_to_finish()
+
+
+static func _varlen(b: PackedByteArray, pos: Array) -> int:
+	var v := 0
+	while pos[0] < b.size():
+		var c := b[pos[0]]
+		pos[0] += 1
+		v = (v << 7) | (c & 127)
+		if c < 128:
+			break
+	return v
+
+
+## Læs MIDI-filen og returnér tonerne: [start, slut, kanal, tone, styrke, instrument].
+static func midi_notes(b: PackedByteArray) -> Array:
+	if b.size() < 14 or b.slice(0, 4).get_string_from_ascii() != "MThd":
+		return []
+	var ntracks := (b[10] << 8) | b[11]
+	var division := (b[12] << 8) | b[13]
+	if division <= 0 or division >= 0x8000:
+		division = 120
+	var raw := []
+	var seq := 0
+	var o := 14
+	for t in ntracks:
+		if o + 8 > b.size() or b.slice(o, o + 4).get_string_from_ascii() != "MTrk":
+			break
+		var length := (b[o + 4] << 24) | (b[o + 5] << 16) | (b[o + 6] << 8) | b[o + 7]
+		var pos := [o + 8]
+		var end := mini(o + 8 + length, b.size())
+		var tick := 0
+		var running := 0
+		while pos[0] < end:
+			tick += _varlen(b, pos)
+			if pos[0] >= end:
+				break
+			var status := b[pos[0]]
+			if status & 0x80:
+				pos[0] += 1
+			else:
+				status = running
+			if status == 0xFF:
+				var mtype := b[pos[0]]
+				pos[0] += 1
+				var n := _varlen(b, pos)
+				if mtype == 0x51 and n == 3:
+					var us := (b[pos[0]] << 16) | (b[pos[0] + 1] << 8) | b[pos[0] + 2]
+					raw.append([tick, seq, 0x51, us, 0])
+					seq += 1
+				pos[0] += n
+			elif status == 0xF0 or status == 0xF7:
+				pos[0] += _varlen(b, pos)
+			elif status >= 0x80:
+				running = status
+				var hi := status & 0xF0
+				var d1 := b[pos[0]] if pos[0] < end else 0
+				var d2 := 0
+				if hi == 0xC0 or hi == 0xD0:
+					pos[0] += 1
+				else:
+					d2 = b[pos[0] + 1] if pos[0] + 1 < end else 0
+					pos[0] += 2
+				if hi == 0x80 or hi == 0x90 or hi == 0xB0 or hi == 0xC0:
+					raw.append([tick, seq, status, d1, d2])
+					seq += 1
+			else:
+				break
+		o = o + 8 + length
+	raw.sort_custom(func(a, c): return a[0] < c[0] or (a[0] == c[0] and a[1] < c[1]))
+
+	var notes := []
+	var open := {}
+	var programs := []
+	var volumes := []
+	programs.resize(16)
+	volumes.resize(16)
+	for c in 16:
+		programs[c] = 0
+		volumes[c] = 100
+	var us_per_q := 500000.0
+	var last_tick := 0
+	var sec := 0.0
+	for e in raw:
+		sec += (int(e[0]) - last_tick) * us_per_q / 1000000.0 / division
+		last_tick = int(e[0])
+		var status := int(e[2])
+		if status == 0x51:
+			us_per_q = float(e[3])
+			continue
+		var ch := status & 15
+		var hi := status & 0xF0
+		var d1 := int(e[3])
+		var d2 := int(e[4])
+		var key := ch * 128 + d1
+		if hi == 0xC0:
+			programs[ch] = d1
+		elif hi == 0xB0 and d1 == 7:
+			volumes[ch] = d2
+		elif hi == 0x90 and d2 > 0:
+			if open.has(key):
+				var prev: Array = open[key]
+				prev[1] = sec
+				notes.append(prev)
+			var vel := d2 / 127.0 * int(volumes[ch]) / 127.0
+			open[key] = [sec, sec + 0.5, ch, d1, vel, int(programs[ch])]
+		elif hi == 0x80 or (hi == 0x90 and d2 == 0):
+			if open.has(key):
+				var nt: Array = open[key]
+				nt[1] = sec
+				notes.append(nt)
+				open.erase(key)
+	for key in open:
+		var nt: Array = open[key]
+		nt[1] = sec
+		notes.append(nt)
+	return notes
+
+
+## Hvilken grundlyd et General MIDI-instrument får: 0 trekant, 1 sinus, 2 orgel,
+## 3 savtak, 4 firkant, 5 trommer. Og om tonen klinger ud af sig selv.
+static func _wave_for(program: int, ch: int) -> Array:
+	if ch == 9:
+		return [5, 9.0]
+	if program < 8:
+		return [0, 0.9]
+	if program < 16:
+		return [1, 1.4]
+	if program < 24:
+		return [2, 0.0]
+	if program < 32:
+		return [3, 1.2]
+	if program < 40:
+		return [0, 0.3]
+	if program < 56:
+		return [3, 0.0]
+	if program < 64:
+		return [3, 0.1]
+	if program < 80:
+		return [1, 0.0]
+	return [4, 0.0]
+
+
+static func render_midi(b: PackedByteArray) -> AudioStreamWAV:
+	var notes := midi_notes(b)
+	if notes.is_empty():
+		return null
+	var song_end := 0.0
+	for nt in notes:
+		song_end = maxf(song_end, float(nt[1]))
+	var total := int((song_end + 0.5) * MUSIC_RATE)
+	var mix := PackedFloat32Array()
+	mix.resize(total)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var dt := 1.0 / MUSIC_RATE
+	var release := 0.15
+	for nt in notes:
+		var start := float(nt[0])
+		var dur := maxf(0.03, float(nt[1]) - start)
+		var ch := int(nt[2])
+		var note := int(nt[3])
+		var amp := float(nt[4]) * 0.14
+		var w: Array = _wave_for(int(nt[5]), ch)
+		var wave := int(w[0])
+		var decay := float(w[1])
+		var freq := 440.0 * pow(2.0, (note - 69) / 12.0)
+		var kick := wave == 5 and (note == 35 or note == 36)
+		if wave == 5:
+			dur = 0.12
+		var i0 := int(start * MUSIC_RATE)
+		var n := int((dur + release) * MUSIC_RATE)
+		if i0 + n > total:
+			n = total - i0
+		var ph := 0.0
+		var attack := 0.01 if (wave == 0 or wave == 5 or decay > 0.5) else 0.04
+		for i in n:
+			var t := i * dt
+			var env := 1.0
+			if t < attack:
+				env = t / attack
+			elif decay > 0.0:
+				env = maxf(0.0, 1.0 - (t - attack) * decay)
+			else:
+				env = 0.8
+			if t > dur:
+				env *= maxf(0.0, 1.0 - (t - dur) / release)
+			if env <= 0.0:
+				if t > attack:
+					break
+				continue
+			var s := 0.0
+			if wave == 5:
+				if kick:
+					ph += maxf(40.0, 120.0 - t * 300.0) * dt
+					s = sin(TAU * ph) * 2.0
+				else:
+					s = rng.randf_range(-1.0, 1.0) * (0.9 if note < 45 else 0.45)
+			else:
+				ph += freq * dt
+				ph -= floorf(ph)
+				match wave:
+					0:
+						s = 4.0 * absf(ph - 0.5) - 1.0
+					1:
+						s = sin(TAU * ph)
+					2:
+						s = (sin(TAU * ph) + 0.5 * sin(TAU * ph * 2.0)) * 0.7
+					3:
+						s = (2.0 * ph - 1.0) * 0.6
+					_:
+						s = (1.0 if ph < 0.5 else -1.0) * 0.45
+			mix[i0 + i] += s * amp * env
+	var peak := 0.01
+	for v in mix:
+		peak = maxf(peak, absf(v))
+	var gain := minf(1.0, 0.9 / peak)
+	var pcm := PackedByteArray()
+	pcm.resize(total * 2)
+	for i in total:
+		pcm.encode_s16(i * 2, int(clampf(mix[i] * gain, -1.0, 1.0) * 32000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = MUSIC_RATE
+	stream.data = pcm
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = total
+	return stream
