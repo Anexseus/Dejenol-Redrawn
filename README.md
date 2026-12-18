@@ -7,6 +7,14 @@ companions and the 15 dungeon levels. On top of that it adds a modern look with 
 animated monster figures in the 3D view, movable windows, controller support (beta), an in-game
 manual and a Danish translation. The classic look is always one key away (**F8**).
 
+![Title screen](docs/screenshots/title.jpg)
+
+| Town | Combat |
+| --- | --- |
+| ![Town](docs/screenshots/town.jpg) | ![Combat](docs/screenshots/combat.jpg) |
+| **General Store** | **Dungeon** |
+| ![General Store](docs/screenshots/store.jpg) | ![Dungeon](docs/screenshots/dungeon.jpg) |
+
 No content from the original game is included. The game reads the data from your own copy
 of Mordor 1.1 (or from its installer).
 
