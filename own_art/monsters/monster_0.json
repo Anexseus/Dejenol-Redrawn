@@ -1,0 +1,193 @@
+{
+  "image": "monster_0.png",
+  "width": 1536,
+  "height": 1024,
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "anchor": {
+    "y": 248,
+    "x": 128
+  },
+  "animations": {
+    "idle": {
+      "loop": true,
+      "holdLast": false,
+      "durationMs": 180,
+      "frames": [
+        {
+          "file": "monster_0_idle_0.png",
+          "duration": 180,
+          "x": 0,
+          "y": 0,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_idle_1.png",
+          "duration": 180,
+          "x": 256,
+          "y": 0,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_idle_2.png",
+          "duration": 180,
+          "x": 512,
+          "y": 0,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_idle_3.png",
+          "duration": 180,
+          "x": 768,
+          "y": 0,
+          "w": 256,
+          "h": 256
+        }
+      ]
+    },
+    "attack": {
+      "loop": false,
+      "holdLast": false,
+      "durationMs": 90,
+      "frames": [
+        {
+          "file": "monster_0_attack_0.png",
+          "duration": 90,
+          "x": 0,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_attack_1.png",
+          "duration": 90,
+          "x": 256,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_attack_2.png",
+          "duration": 90,
+          "x": 512,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_attack_3.png",
+          "duration": 90,
+          "x": 768,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_attack_4.png",
+          "duration": 90,
+          "x": 1024,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_attack_5.png",
+          "duration": 90,
+          "x": 1280,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        }
+      ]
+    },
+    "hit": {
+      "loop": false,
+      "holdLast": false,
+      "durationMs": 80,
+      "frames": [
+        {
+          "file": "monster_0_hit_0.png",
+          "duration": 80,
+          "x": 0,
+          "y": 512,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_hit_1.png",
+          "duration": 80,
+          "x": 256,
+          "y": 512,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_hit_2.png",
+          "duration": 80,
+          "x": 512,
+          "y": 512,
+          "w": 256,
+          "h": 256
+        }
+      ]
+    },
+    "death": {
+      "loop": false,
+      "holdLast": true,
+      "durationMs": 120,
+      "frames": [
+        {
+          "file": "monster_0_death_0.png",
+          "duration": 120,
+          "x": 0,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_death_1.png",
+          "duration": 120,
+          "x": 256,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_death_2.png",
+          "duration": 120,
+          "x": 512,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_death_3.png",
+          "duration": 120,
+          "x": 768,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_death_4.png",
+          "duration": 120,
+          "x": 1024,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "file": "monster_0_death_5.png",
+          "duration": 120,
+          "x": 1280,
+          "y": 768,
+          "w": 256,
+          "h": 256
+        }
+      ]
+    }
+  }
+}
