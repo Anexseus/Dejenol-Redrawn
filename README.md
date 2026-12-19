@@ -76,8 +76,14 @@ The rules are kept as close to the original as possible, with a few deliberate c
 ## Music
 
 The music is the original MIDI soundtrack, read from your own Mordor installation and
-played with a small built-in synthesizer. When you run from source, recorded versions placed
-in `music/` (for example `midi_town.ogg`) are played instead. These are not included.
+played through the free [GeneralUser GS](https://www.schristiancollins.com/generaluser.php)
+SoundFont by S. Christian Collins (included in `soundfont/` with its license). Each track is
+turned into audio once, in the background, and kept in the game's user folder, so the first
+time a track plays it can take a few seconds to start.
+
+If you have your own recordings of the tracks (for example `midi_town.ogg`), put them in a
+`music` folder next to `Mordor.exe` or in the game's user folder (`%APPDATA%\Mordor\music` on
+Windows), and they are played instead. These are not included.
 
 ## Running from source
 
@@ -127,4 +133,5 @@ non-commercial fan project and is not affiliated with them. No original data, pi
 music are distributed here. You need your own copy of the game.
 
 Thanks to [OpenDejenol](https://github.com/uncanardnoir/open-dejenol), which was used as a
-reference for how the original plays its music.
+reference for how the original plays its music, and to S. Christian Collins for the
+GeneralUser GS SoundFont.
