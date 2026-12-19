@@ -13,6 +13,8 @@ var show_depth := 0
 var cell := 0.0
 ## Dobbeltklik på det lille kort åbner det store (originalens frmAutoMap i stor udgave).
 var on_double: Callable
+## Venstreklik på et felt (det store kort): menu med Gå hertil, note og Seer-markør.
+var on_cell: Callable
 var _other := {}
 const MARGIN := 26.0
 
@@ -42,8 +44,22 @@ func _gui_input(event: InputEvent) -> void:
 		_set_hover(_cell_at((event as InputEventMouseMotion).position))
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
-		replot()
+		# Højreklik på Seerens markør fjerner den; ellers tegnes kortet forfra (som originalen).
+		var at := _cell_at(mb.position)
+		if at.x >= 0 and at == Game.seer_mark_on(_depth()):
+			Game.clear_seer_mark()
+			queue_redraw()
+			if dungeon != null and dungeon.has_method("_redraw_maps"):
+				dungeon.call("_redraw_maps")
+		else:
+			replot()
 		accept_event()
+	elif mb != null and mb.pressed and not mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT \
+			and on_cell.is_valid():
+		var at2 := _cell_at(mb.position)
+		if at2.x >= 0:
+			accept_event()
+			on_cell.call(_depth(), at2, get_global_transform() * mb.position)
 	elif mb != null and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT \
 			and on_double.is_valid():
 		accept_event()
@@ -86,25 +102,84 @@ func coord_text(c: Vector2i) -> String:
 
 
 func _draw_hover() -> void:
-	if _hover.x < 0:
+	if _hover.x < 0 or _grid.is_empty():
 		return
 	var font := get_theme_default_font()
 	var fs := 13
-	var t := coord_text(_hover)
+	var lines: Array = [coord_text(_hover)]
+	lines.append_array(describe(_hover))
 	var cs := float(_grid["cs"])
 	var o: Vector2 = _grid["origin"]
 	draw_rect(Rect2(o + Vector2(_hover) * cs, Vector2(cs, cs)), Color(1, 0.85, 0.1), false, maxf(1.0, cs * 0.12))
-	var ts := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var lh := font.get_height(fs)
+	var tw := 0.0
+	for t in lines:
+		tw = maxf(tw, font.get_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	# Ved siden af feltet (det store kort kan være rullet, så et fast hjørne kan være skjult).
-	var bs := ts + Vector2(8, 4)
+	var bs := Vector2(tw + 8, lh * lines.size() + 4)
 	var pos := o + (Vector2(_hover) + Vector2(1, 1)) * cs + Vector2(4, 2)
 	if pos.x + bs.x > size.x - 2:
 		pos.x = o.x + _hover.x * cs - bs.x - 4
 	if pos.y + bs.y > size.y - 2:
 		pos.y = o.y + _hover.y * cs - bs.y - 2
+	pos.x = maxf(pos.x, 2.0)
+	pos.y = maxf(pos.y, 2.0)
 	var box := Rect2(pos, bs)
-	draw_rect(box, Color(0, 0, 0, 0.75))
-	draw_string(font, box.position + Vector2(4, ts.y - 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.85, 0.1))
+	draw_rect(box, Color(0, 0, 0, 0.8))
+	for i in lines.size():
+		draw_string(font, box.position + Vector2(4, 2 + font.get_ascent(fs) + i * lh), String(lines[i]),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.85, 0.1) if i == 0 else Color(1, 1, 1))
+
+
+static func _tr(en: String, da: String) -> String:
+	return da if Lang.lang() == "da" else en
+
+
+## Felttyper, som musen kan vise (kun det, kortet selv viser: udforskede felter og det, perception
+## har regnet ud).
+const FEATURE_NAMES := [
+	[Levels.STAIRS_UP, "Stairs up", "Trappe op"], [Levels.STAIRS_DOWN, "Stairs down", "Trappe ned"],
+	[Levels.PIT, "Pit", "Hul"], [Levels.CHUTE, "Chute", "Faldskakt"],
+	[Levels.WATER, "Water", "Vand"], [Levels.QUICKSAND, "Quicksand", "Kviksand"],
+	[Levels.FOG, "Fog", "Tåge"], [Levels.TELEPORT, "Teleporter", "Teleporter"],
+	[Levels.SPINNER, "Rotator", "Drejeskive"], [Levels.ANTI_MAGIC, "Anti-magic", "Antimagi"],
+	[Levels.EXTINGUISH, "Extinguisher (light goes out)", "Slukker lyset"],
+	[Levels.STUD, "Stud", "Stud"], [Levels.ROCK, "Rock", "Klippe"],
+	[Levels.FACE_N, "Faces you north", "Vender dig mod nord"], [Levels.FACE_E, "Faces you east", "Vender dig mod øst"],
+	[Levels.FACE_S, "Faces you south", "Vender dig mod syd"], [Levels.FACE_W, "Faces you west", "Vender dig mod vest"]]
+
+
+## Hvad ved gruppen om feltet? En linje pr. ting (tom = intet særligt eller ukendt).
+func describe(c: Vector2i) -> Array:
+	var out: Array = []
+	var L: Dictionary = _level()
+	if L.is_empty():
+		return out
+	var d0 := _depth()
+	var ex: Dictionary = Game.explored_for(d0)
+	var k := Levels.key(c)
+	var seen := ex.has(k)
+	var v := Levels.flags(L, c) & (Game.noted_features(d0, c) | (Game.MAP_FEATURES if seen else 0))
+	if seen and (L["up"] as Array).has(c):
+		v |= Levels.STAIRS_UP
+	if seen and (L["down"] as Array).has(c):
+		v |= Levels.STAIRS_DOWN
+	for f in FEATURE_NAMES:
+		if v & int(f[0]):
+			out.append(_tr(f[1], f[2]))
+	if seen and not Game.chest_at(d0, c).is_empty():
+		out.append(_tr("Chest", "Kiste"))
+	var boss: Vector2i = L.get("boss", Vector2i(-1, -1))
+	if d0 == Game.depth and seen and c == boss and not Game.boss_dead and Display.boss:
+		out.append(_tr("Something big lives here", "Her bor noget stort"))
+	if c == Game.seer_mark_on(d0):
+		out.append(_tr("The Seer's place (right-click to remove)", "Seerens sted (højreklik fjerner det)"))
+	var note := Game.map_note(d0, c)
+	if note != "":
+		out.append("\"" + note + "\"")
+	if out.is_empty() and not seen:
+		out.append(_tr("Unexplored", "Ikke udforsket"))
+	return out
 
 
 func _set_hover(c: Vector2i) -> void:
@@ -224,6 +299,8 @@ func _draw_map() -> void:
 				continue
 			draw_circle(origin + (Vector2(cp) + Vector2(0.5, 0.5)) * cs, cs * 0.28, Color(0.85, 0.6, 0.1))
 
+	_draw_marks(d0, origin, cs)
+
 	# Faret vild (fx efter en rotator): originalen tegner ingen pil (medDrawCursor), så kortet
 	# ikke afslører hvor man står eller hvilken vej man vender.
 	if not here or (not Game.party.is_empty() and Game.is_lost(Game.lost_leader())):
@@ -247,6 +324,28 @@ func _draw_map() -> void:
 		center - dv * cs * 0.3 - perp * cs * 0.32]), Color(1, 0, 1))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 
+
+
+## Seerens markør (en grøn ring med kryds) og spillerens noter (en gul trekant i hjørnet).
+func _draw_marks(d0: int, origin: Vector2, cs: float) -> void:
+	var lv = Game.map_notes.get(str(d0), {})
+	if typeof(lv) == TYPE_DICTIONARY:
+		for key in lv:
+			var xy := String(key).split(",")
+			if xy.size() != 2:
+				continue
+			var tl := origin + Vector2(int(xy[0]), int(xy[1])) * cs
+			draw_colored_polygon(PackedVector2Array([tl + Vector2(cs * 0.45, 0), tl + Vector2(cs, 0),
+				tl + Vector2(cs, cs * 0.55)]), Color(1.0, 0.85, 0.1))
+	var sm := Game.seer_mark_on(d0)
+	if sm.x >= 0:
+		var c := origin + (Vector2(sm) + Vector2(0.5, 0.5)) * cs
+		var r := maxf(cs * 0.42, 4.0)
+		var lw := maxf(1.5, cs * 0.12)
+		draw_arc(c, r, 0, TAU, 24, Color(0, 0, 0), lw + 2.0)
+		draw_arc(c, r, 0, TAU, 24, Color(0.2, 1.0, 0.4), lw)
+		draw_line(c - Vector2(r, 0) * 0.6, c + Vector2(r, 0) * 0.6, Color(0.2, 1.0, 0.4), lw)
+		draw_line(c - Vector2(0, r) * 0.6, c + Vector2(0, r) * 0.6, Color(0.2, 1.0, 0.4), lw)
 
 
 ## Det store kort har række- og kolonnenumre i kanten, som originalens.

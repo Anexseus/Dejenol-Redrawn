@@ -7,6 +7,11 @@ extends Node
 ## Derfor: Mordor.exe -> Mordor.exe.old, den nye -> Mordor.exe, start den nye og luk.
 ## Ved næste start slettes Mordor.exe.old (cleanup()).
 ##
+## Sikkerhed: før noget skiftes ud, tjekkes det, at spilmappen kan skrives i, at den hentede fil
+## har den størrelse og SHA-256, som GitHub oplyser, og at den nye exe kan starte
+## (`--updater-selftest`, som main.gd svarer på med kode 42). Fejler noget, bliver den gamle exe
+## stående urørt. Går omdøbningen galt halvvejs, lægges den gamle tilbage.
+##
 ## VERSION skal passe med tagget på den release, exe'en lægges op i (v0.2.0 -> "0.2.0").
 
 const VERSION := "0.2.0"
@@ -14,6 +19,10 @@ const REPO := "Anexseus/Dejenol-Redrawn"
 const API_LATEST := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
 const DOWNLOAD := "user://update_download"
+## Den nye exe skal svare med denne kode på --updater-selftest (se main.gd).
+const SELFTEST_ARG := "--updater-selftest"
+const SELFTEST_CODE := 42
+const SELFTEST_SECS := 90
 
 signal checked(info: Dictionary)
 signal progress(done: int, total: int)
@@ -26,6 +35,16 @@ var _http: HTTPRequest
 var _timer: Timer
 var _thread: Thread
 var _asset_name := ""
+var _want_size := 0
+var _want_sha := ""
+
+## Til tests: en anden "exe" end den, der kører, og en anden kommando til selvtesten.
+static var exe_override := ""
+static var selftest_cmd: Array = []
+
+
+static func exe_path() -> String:
+	return exe_override if exe_override != "" else OS.get_executable_path()
 
 
 static func _t(en: String, da: String) -> String:
@@ -84,9 +103,10 @@ static func pick_asset(assets: Array) -> Dictionary:
 static func cleanup() -> void:
 	if OS.get_name() != "Windows" or not OS.has_feature("template"):
 		return
-	var old := OS.get_executable_path() + ".old"
-	if FileAccess.file_exists(old):
-		DirAccess.remove_absolute(old)
+	var exe := exe_path()
+	for p in [exe + ".old", new_exe_path(exe)]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
 	for p in [DOWNLOAD + ".zip", DOWNLOAD + ".exe"]:
 		var g := ProjectSettings.globalize_path(p)
 		if FileAccess.file_exists(g):
@@ -159,6 +179,9 @@ func _on_checked(result: int, code: int, _h: PackedStringArray, body: PackedByte
 			info["url"] = String(a.get("browser_download_url", ""))
 			info["size"] = int(a.get("size", 0))
 			info["asset"] = String(a.get("name", ""))
+			# GitHub giver "sha256:<hex>" for hver fil (findes ikke på meget gamle releases).
+			var dg = a.get("digest", "")
+			info["sha256"] = String(dg).trim_prefix("sha256:").to_lower() if dg != null and String(dg).begins_with("sha256:") else ""
 			info["newer"] = is_newer(String(info["tag"]))
 			if info["newer"]:
 				info["msg"] = _t("Version %s is available (you have %s).",
@@ -185,6 +208,12 @@ func install(info: Dictionary) -> void:
 			"Releasen på GitHub har ingen Windows-fil."))
 		return
 	_asset_name = String(info.get("asset", "")).to_lower()
+	_want_size = int(info.get("size", 0))
+	_want_sha = String(info.get("sha256", ""))
+	# Kan vi overhovedet skrive i spilmappen? Hellere vide det, før der hentes 400 MB.
+	if not can_write_dir(exe_path().get_base_dir()):
+		finished.emit(false, _write_error(exe_path()))
+		return
 	var target := DOWNLOAD + (".exe" if _asset_name.ends_with(".exe") else ".zip")
 	_disconnect_all()
 	_http.download_file = target
@@ -225,10 +254,106 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 		call_deferred("_prepared", r))
 
 
-## Læg den nye exe ved siden af den gamle som Mordor.exe.new. Returnerer {ok, msg, path}.
+## Mordor.exe -> Mordor.new.exe (endelsen .exe, så Windows vil starte den til selvtesten).
+static func new_exe_path(exe: String) -> String:
+	return exe.get_basename() + ".new." + exe.get_extension() if exe.get_extension() != "" else exe + ".new"
+
+
+## Kan der oprettes en fil i mappen?
+static func can_write_dir(dir: String) -> bool:
+	var probe := dir.path_join(".mordor_write_test")
+	var f := FileAccess.open(probe, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_8(1)
+	f.close()
+	DirAccess.remove_absolute(probe)
+	return true
+
+
+## SHA-256 af en fil som hex (i bidder, så en stor fil ikke skal ligge i hukommelsen).
+static func file_sha256(path: String) -> String:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	while f.get_position() < f.get_length():
+		ctx.update(f.get_buffer(1 << 20))
+	f.close()
+	return ctx.finish().hex_encode()
+
+
+## Er den hentede fil hel? Størrelse og SHA-256 sammenlignes med GitHubs oplysninger.
+static func verify_download(file: String, want_size: int, want_sha: String) -> String:
+	if not FileAccess.file_exists(file):
+		return _t("The downloaded file is missing.", "Den hentede fil mangler.")
+	var f := FileAccess.open(file, FileAccess.READ)
+	var got := f.get_length() if f != null else -1
+	if f != null:
+		f.close()
+	if want_size > 0 and got != want_size:
+		return _t("The download is incomplete (%d of %d bytes). Try again.",
+			"Overførslen er ufuldstændig (%d af %d bytes). Prøv igen.") % [got, want_size]
+	if want_sha != "" and file_sha256(file) != want_sha:
+		return _t("The downloaded file is damaged (checksum does not match). Try again.",
+			"Den hentede fil er beskadiget (tjeksummen passer ikke). Prøv igen.")
+	return ""
+
+
+## Start den nye exe med --updater-selftest og vent på svaret. "" = den virker.
+static func selftest(path: String) -> String:
+	var cmd: Array = selftest_cmd if not selftest_cmd.is_empty() else [path, "--headless", SELFTEST_ARG]
+	var args := PackedStringArray()
+	for i in range(1, cmd.size()):
+		args.append(String(cmd[i]))
+	var pid := OS.create_process(String(cmd[0]), args)
+	if pid <= 0:
+		return _t("The new version could not be started. Nothing was changed.",
+			"Den nye version kunne ikke startes. Intet er ændret.")
+	var waited := 0
+	while OS.is_process_running(pid) and waited < SELFTEST_SECS * 1000:
+		OS.delay_msec(100)
+		waited += 100
+	if OS.is_process_running(pid):
+		OS.kill(pid)
+		return _t("The new version did not answer. Nothing was changed.",
+			"Den nye version svarede ikke. Intet er ændret.")
+	var code := OS.get_process_exit_code(pid)
+	if code != SELFTEST_CODE:
+		return _t("The new version failed its start test (code %d). Nothing was changed.",
+			"Den nye version bestod ikke starttesten (kode %d). Intet er ændret.") % code
+	return ""
+
+
+## Omdøb, med et par forsøg (antivirus kan holde en ny exe låst et øjeblik).
+static func rename_retry(from: String, to: String) -> bool:
+	for i in 10:
+		if DirAccess.rename_absolute(from, to) == OK:
+			return true
+		OS.delay_msec(300)
+	return false
+
+
+## Læg den nye exe ved siden af den gamle som Mordor.new.exe og test den. Returnerer {ok, msg, path}.
 func _prepare(file: String) -> Dictionary:
-	var exe := OS.get_executable_path()
-	var new_path := exe + ".new"
+	var exe := exe_path()
+	var new_path := new_exe_path(exe)
+	var bad := verify_download(file, _want_size, _want_sha)
+	if bad != "":
+		DirAccess.remove_absolute(file)
+		return {"ok": false, "msg": bad}
+	var r := _unpack(file, exe, new_path)
+	if not r["ok"]:
+		return r
+	var why := selftest(new_path)
+	if why != "":
+		DirAccess.remove_absolute(new_path)
+		return {"ok": false, "msg": why}
+	return r
+
+
+func _unpack(file: String, exe: String, new_path: String) -> Dictionary:
 	if file.to_lower().ends_with(".exe"):
 		var e := DirAccess.copy_absolute(file, new_path)
 		DirAccess.remove_absolute(file)
@@ -259,11 +384,15 @@ func _prepare(file: String) -> Dictionary:
 	if out == null:
 		return {"ok": false, "msg": _write_error(exe)}
 	out.store_buffer(data)
+	var short := out.get_length() != data.size()
 	out.close()
+	if short:
+		DirAccess.remove_absolute(new_path)
+		return {"ok": false, "msg": _write_error(exe)}
 	return {"ok": true, "path": new_path}
 
 
-func _write_error(exe: String) -> String:
+static func _write_error(exe: String) -> String:
 	return _t("Could not write to the game folder (%s). Move the game to a folder you can write to, e.g. C:\\Games.",
 		"Kunne ikke skrive i spilmappen (%s). Flyt spillet til en mappe, du kan skrive i, fx C:\\Games.") % exe.get_base_dir()
 
@@ -275,22 +404,38 @@ func _prepared(r: Dictionary) -> void:
 	if not r["ok"]:
 		finished.emit(false, String(r["msg"]))
 		return
-	var exe := OS.get_executable_path()
+	var res := swap_in(exe_path(), String(r["path"]))
+	if res != "":
+		finished.emit(false, res)
+		return
+	finished.emit(true, _t("Updated. The game restarts…", "Opdateret. Spillet starter igen…"))
+	if exe_override == "":
+		get_tree().quit()
+
+
+## Byt exe'erne: exe -> exe.old, ny -> exe, og start den nye. Går noget galt, lægges den gamle
+## tilbage. "" = det lykkedes.
+static func swap_in(exe: String, new_path: String) -> String:
 	var old := exe + ".old"
 	if FileAccess.file_exists(old):
 		DirAccess.remove_absolute(old)
-	if DirAccess.rename_absolute(exe, old) != OK:
-		DirAccess.remove_absolute(String(r["path"]))
-		finished.emit(false, _write_error(exe))
-		return
-	if DirAccess.rename_absolute(String(r["path"]), exe) != OK:
-		DirAccess.rename_absolute(old, exe)   # læg den gamle tilbage
-		DirAccess.remove_absolute(String(r["path"]))
-		finished.emit(false, _write_error(exe))
-		return
-	finished.emit(true, _t("Updated. The game restarts…", "Opdateret. Spillet starter igen…"))
-	OS.create_process(exe, OS.get_cmdline_args())
-	get_tree().quit()
+	if not rename_retry(exe, old):
+		DirAccess.remove_absolute(new_path)
+		return _write_error(exe)
+	if not rename_retry(new_path, exe):
+		rename_retry(old, exe)   # læg den gamle tilbage
+		DirAccess.remove_absolute(new_path)
+		return _write_error(exe)
+	if exe_override != "":
+		return ""   # test: start ikke noget
+	if OS.create_process(exe, OS.get_cmdline_args()) <= 0:
+		# Den nye ville ikke starte: læg den gamle tilbage, så spillet stadig kan startes.
+		DirAccess.rename_absolute(exe, new_path)
+		DirAccess.rename_absolute(old, exe)
+		DirAccess.remove_absolute(new_path)
+		return _t("The new version could not be started, so the old one was put back.",
+			"Den nye version kunne ikke startes, så den gamle er lagt tilbage.")
+	return ""
 
 
 func _disconnect_all() -> void:

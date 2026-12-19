@@ -236,6 +236,8 @@ Tavernaen kommer fra Mordor II. Her kan du tage dusører (bounties): dræb et mo
 ## Automap
 Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal perception regne ud. Dobbeltklik på det lille kort for at åbne det store.
 
+Hold musen over et felt for at se, hvad du ved om det (fx hul, antimagi eller trappe). Klik på et felt på det store kort for at gå derhen ad en kendt, sikker vej (Gå hertil) eller skrive en note på feltet. Et tryk på en tast stopper turen, og den stopper også, hvis der kommer monstre. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen, eller når du højreklikker på den.
+
 ## Særlige felter
 - Pit: du falder og tager skade. Tungt udstyr gør faldet værre.
 - Faldskakt (chute): du falder et eller flere niveauer ned. Svævende karakterer kan blive oppe.
@@ -437,6 +439,8 @@ Denne udgave følger originalens regler så tæt som muligt, men har nogle bevid
 - Tavernaen fra Mordor II.
 - Kister forsvinder efter et stykke tid.
 - Controller-støtte og skalering til store skærme.
+- Kortet: hover-info, noter, Gå hertil og Seerens markør (se Automap).
+- Kampfart under Options (Normal er originalens tempo).
 - Originalens kontrolpanel (F10) findes ikke. Vinduerne kan stadig flyttes og trækkes større, og Reset Windows under Game Options sætter dem tilbage.
 """
 
@@ -672,6 +676,8 @@ The tavern comes from Mordor II. Here you can take bounties: kill a monster, or 
 ## Automap
 The automap is shared by all your characters. It shows the squares you have walked on and their walls and doors. Of the special squares it only shows pits, stairs, water, quicksand, fog and chutes. The rest has to be worked out by perception. Double-click the small map to open the large one.
 
+Hover the mouse over a square to see what you know about it (for example a pit, anti-magic or stairs). Click a square on the large map to walk there along a known, safe way (Walk here) or to write a note on it. Any key stops the walk, and so do monsters. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there or right-click it.
+
 ## Special squares
 - Pit: you fall and take damage. Heavy equipment makes the fall worse.
 - Chute: you fall one or more levels. Levitating characters may stay up.
@@ -873,5 +879,7 @@ This version follows the original's rules as closely as possible, but has a few 
 - The tavern from Mordor II.
 - Chests disappear after a while.
 - Controller support and scaling for large screens.
+- The map: hover info, notes, Walk here and the Seer's mark (see Automap).
+- Combat Speed under Options (Normal is the original pace).
 - The original's control panel (F10) does not exist. The windows can still be moved and resized, and Reset Windows under Game Options puts them back.
 """

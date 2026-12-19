@@ -128,6 +128,8 @@ func new_world() -> void:
 	base_seed = rng.randi() % 1000000
 	world_map = {}
 	explored = world_map
+	seer_mark = []
+	map_notes = {}
 	opened_chests = {}
 	chests = {}
 	boss_dead = false
@@ -2456,6 +2458,51 @@ func _split_map(_c: Dictionary) -> void:
 	pass
 
 
+# --- Seerens markør og egne noter på kortet ----------------------------------------------
+## Seerens sted (niveau, x, y i kortets egne koordinater) eller [] – vises på automappet, til
+## gruppen går derhen, eller spilleren højreklikker på den.
+var seer_mark: Array = []
+## Spillerens egne noter: niveau -> {"x,y": tekst}.
+var map_notes: Dictionary = {}
+
+
+func set_seer_mark(d: int, p: Vector2i) -> void:
+	seer_mark = [d, p.x, p.y]
+
+
+func seer_mark_on(d: int) -> Vector2i:
+	if seer_mark.size() == 3 and int(seer_mark[0]) == d:
+		return Vector2i(int(seer_mark[1]), int(seer_mark[2]))
+	return Vector2i(-1, -1)
+
+
+func clear_seer_mark() -> void:
+	seer_mark = []
+
+
+## Seerens koordinater, som de står i teksten (x fra 1, y talt nordpå fra 1), til kortets felt.
+func seer_cell(d: int, sx: int, sy: int) -> Vector2i:
+	if d >= 1 and d <= DB.MAPS.size():
+		return Vector2i(sx - 1, int(DB.MAPS[d - 1]["h"]) - sy)
+	return Vector2i(sx - 1, sy - 1)
+
+
+func map_note(d: int, p: Vector2i) -> String:
+	var lv = map_notes.get(str(d), {})
+	return String(lv.get("%d,%d" % [p.x, p.y], "")) if typeof(lv) == TYPE_DICTIONARY else ""
+
+
+func set_map_note(d: int, p: Vector2i, text: String) -> void:
+	var key := str(d)
+	if typeof(map_notes.get(key)) != TYPE_DICTIONARY:
+		map_notes[key] = {}
+	var t := text.strip_edges()
+	if t == "":
+		(map_notes[key] as Dictionary).erase("%d,%d" % [p.x, p.y])
+	else:
+		map_notes[key]["%d,%d" % [p.x, p.y]] = t.left(80)
+
+
 func explored_for(d: int) -> Dictionary:
 	var key := str(d)
 	if not explored.has(key):
@@ -2621,18 +2668,55 @@ func has_save() -> bool:
 	return not roster.is_empty()
 
 
+## Læs en gemt fil. Er den væk eller ødelagt (fx hvis spillet gik ned midt i en gemning),
+## bruges backuppen fra gemningen før (.bak).
 func _read_json(path: String) -> Dictionary:
+	var d := _parse_json_file(path)
+	if d.is_empty() and FileAccess.file_exists(path + ".bak"):
+		d = _parse_json_file(path + ".bak")
+		if not d.is_empty():
+			push_warning("%s kunne ikke læses; bruger backuppen %s.bak" % [path, path])
+	return d
+
+
+static func _parse_json_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 
+## Gem sikkert: skriv først en midlertidig fil og tjek den, flyt så den gamle til .bak og den nye
+## på plads. Går spillet ned undervejs, er enten den gamle eller backuppen hel.
 func _write_json(path: String, data: Dictionary) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
-		f.close()
+	var text := JSON.stringify(data)
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_error("Kunne ikke gemme %s (fejl %d)" % [path, FileAccess.get_open_error()])
+		return
+	f.store_string(text)
+	f.close()
+	if FileAccess.get_file_as_string(tmp) != text:
+		push_error("Gemningen af %s blev ikke skrevet helt; den gamle beholdes." % path)
+		DirAccess.remove_absolute(tmp)
+		return
+	var g_path := ProjectSettings.globalize_path(path)
+	var g_tmp := ProjectSettings.globalize_path(tmp)
+	var g_bak := g_path + ".bak"
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(g_bak):
+			DirAccess.remove_absolute(g_bak)
+		DirAccess.rename_absolute(g_path, g_bak)
+	if DirAccess.rename_absolute(g_tmp, g_path) != OK:
+		# Kunne ikke flytte: læg den gamle tilbage og skriv direkte.
+		if not FileAccess.file_exists(path) and FileAccess.file_exists(g_bak):
+			DirAccess.copy_absolute(g_bak, g_path)
+		var w := FileAccess.open(path, FileAccess.WRITE)
+		if w != null:
+			w.store_string(text)
+			w.close()
+		DirAccess.remove_absolute(g_tmp)
 
 
 ## Gør en indlæst karakter klar (gamle gemmer mangler nogle felter).
@@ -2775,6 +2859,11 @@ func _load_world_dict(d: Dictionary) -> void:
 	else:
 		world_map = legacy_explored.duplicate(true)
 	explored = world_map
+	seer_mark = []
+	var sm = d.get("seer", [])
+	if typeof(sm) == TYPE_ARRAY and sm.size() == 3:
+		seer_mark = [int(sm[0]), int(sm[1]), int(sm[2])]
+	map_notes = d.get("notes", {}) if typeof(d.get("notes", {})) == TYPE_DICTIONARY else {}
 	opened_chests = d.get("chests", {})
 	chests = d.get("dchests", {})
 	for k in chests:
@@ -2826,7 +2915,7 @@ func save_world() -> void:
 	explored = world_map
 	_write_json(WORLD_PATH, {"seed": base_seed, "wmap": world_map, "chests": opened_chests,
 		"dchests": chests, "boss_dead": boss_dead, "turn": turn, "day": day, "known": known_items, "lib": library, "stock": store_stock, "pens": pens, "glogs": guild_logs, "gmasters": guildmasters, "tavern": tavern,
-		"rooms": rooms, "rtally": room_tally})
+		"rooms": rooms, "rtally": room_tally, "seer": seer_mark, "notes": map_notes})
 
 
 ## Gem alle i gruppen (også de døde, som gruppen bærer) og verdenen.

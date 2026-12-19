@@ -94,6 +94,19 @@ The scripts in `tests/` are headless checks, run with for example
 `godot --path . -s res://tests/townf8.gd`. Some of them expect the original data in fixed
 paths and are mainly kept as documentation.
 
+GitHub Actions runs `tools/ci_tests.sh` on every push: a parse check of all scripts and the
+tests that do not need the original data.
+
+## Making a release
+
+Publish a release on GitHub with a tag like `v0.3.0`. The *Release* workflow then stamps
+that version into the game, runs the tests, builds `Mordor.zip` (Windows), `Mordor-linux.zip`
+and, if the signing key is set up, `Mordor-android.apk`, and attaches them to the release.
+The in-game updater downloads `Mordor.zip` from the newest release.
+
+For the Android build, add the repository secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_USER` and `ANDROID_KEYSTORE_PASSWORD`. Without them the APK is skipped.
+
 ## Made with AI
 
 This remake was made by one person with a lot of help from AI, and it should be said

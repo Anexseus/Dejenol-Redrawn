@@ -406,8 +406,7 @@ func _ask_quit() -> void:
 	d.confirmed.connect(_quit_to_title)
 	d.canceled.connect(d.queue_free)
 	add_child(d)
-	d.popup_centered()
-	Pad.focus_dialog(d)
+	UI.popup_dialog(d)
 
 
 # --- Opdatering -------------------------------------------------------------

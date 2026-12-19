@@ -516,6 +516,7 @@ func _sync_compact() -> void:
 
 
 func _process(delta: float) -> void:
+	_walk_tick()
 	_sync_compact()
 	_update_idle_warn(delta)
 	_pad_move(delta)
@@ -1174,6 +1175,16 @@ func _build_hud() -> void:
 	automap.set("dungeon", self)
 	automap.set("on_double", _open_big_map)
 	UI.window_body(map_win).add_child(UI.expand(automap))
+	# Pile i titelbjælken til at se de andre niveauer, gruppen har været på (som det store kort).
+	var title_bar: Control = map_win.get_child(0).get_child(0)
+	var mbar := UI.hbox(0)
+	mbar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	mbar.add_theme_constant_override("separation", 0)
+	title_bar.add_child(mbar)
+	mbar.add_child(_mini_btn("▲", func(): _mini_level(-1)))
+	mbar.add_child(_mini_btn("▼", func(): _mini_level(1)))
+	mini_shown = Game.depth
+	_mini_show(Game.depth)
 
 	# --- Party Information ---
 	var pw := UI.window("Party Information", UI.INFO_BG)
@@ -1200,6 +1211,49 @@ func _build_hud() -> void:
 
 
 var map_win: PanelContainer
+var mini_shown := 0
+
+
+## Små, flade knapper til minimappets titelbjælke.
+func _mini_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 12)
+	var st := StyleBoxEmpty.new()
+	st.content_margin_left = 4
+	st.content_margin_right = 4
+	for n in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(n, st)
+	for n in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(n, UI.SKIN_TITLE if UI.skinned else Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color(1, 0.85, 0.1))
+	b.custom_minimum_size = Vector2(18, 14)
+	b.pressed.connect(cb)
+	return b
+
+
+## Minimappets niveau: d = det niveau, der vises (det, man står på, følger med, når man skifter).
+func _mini_show(d: int) -> void:
+	automap.set("show_depth", 0 if d == Game.depth else d)
+	automap.set("plotted_level", -1)
+	automap.queue_redraw()
+	mini_shown = d
+	UI.set_window_title(map_win, "Automap (Level %d)" % d)
+
+
+## ▲/▼: forrige/næste niveau blandt dem, gruppen har været på.
+func _mini_level(delta: int) -> void:
+	var levels := []
+	for d in range(1, DB.MAX_DEPTH + 1):
+		if d == Game.depth or not Game.explored_for(d).is_empty():
+			levels.append(d)
+	var cur := int(automap.get("show_depth"))
+	if cur <= 0:
+		cur = Game.depth
+	var i := clampi(levels.find(cur) + delta, 0, levels.size() - 1)
+	_mini_show(int(levels[i]))
 var map_big := false
 var desk: Control
 var view_win: PanelContainer
@@ -1484,8 +1538,7 @@ func _ask_join() -> void:
 		dlg.queue_free()
 		_join_named(nm, code))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 func _join_named(nm: String, code: String) -> void:
@@ -1510,8 +1563,7 @@ func _join_named(nm: String, code: String) -> void:
 				_finish_join(nm, code))
 		d.canceled.connect(d.queue_free)
 		add_child(d)
-		d.popup_centered()
-		Pad.focus_dialog(d)
+		UI.popup_dialog(d)
 		return
 	_finish_join(nm, code)
 
@@ -1548,8 +1600,7 @@ func _ask_soul(e: Dictionary) -> void:
 		dlg.queue_free()
 		_after_cast(_cast_via(e, func(): return Game.soul_search(e, nm))))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 ## Teleport: "Right,Fwds,Down(max 3)" – Displacement: "Right, Forwards" (MAINMOD2.BAS:1120, 1138).
@@ -1579,8 +1630,7 @@ func _ask_teleport(e: Dictionary) -> void:
 	dlg.confirmed.connect(go)
 	ed.text_submitted.connect(func(_t): dlg.hide(); go.call())
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 	ed.grab_focus()
 
 
@@ -1630,6 +1680,10 @@ func _input(event: InputEvent) -> void:
 		_pad_event(event)
 		return
 	var k := event as InputEventKey
+	# Et tryk på en tast eller museknap stopper "Gå hertil".
+	if not walk_path.is_empty() and ((k != null and k.pressed and not k.echo) \
+			or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)):
+		_walk_stop("")
 	if k == null or not k.pressed:
 		return
 	if k.keycode == KEY_ESCAPE and big_map != null and is_instance_valid(big_map):
@@ -1719,12 +1773,13 @@ func _ask_exit() -> void:
 		Game.goto("title", {}))
 	d.canceled.connect(d.queue_free)
 	add_child(d)
-	d.popup_centered()
-	Pad.focus_dialog(d)
+	UI.popup_dialog(d)
 
 
 func _redraw_maps() -> void:
 	automap.queue_redraw()
+	if map_win != null and int(automap.get("show_depth")) <= 0 and mini_shown != Game.depth:
+		_mini_show(Game.depth)
 	if big_am != null and is_instance_valid(big_am):
 		big_am.queue_redraw()
 		# Viser det store kort det niveau, man er på, følger det med, hvor man går.
@@ -1793,6 +1848,7 @@ func _open_big_map() -> void:
 	am.set("dungeon", self)
 	am.set("show_depth", Game.depth)
 	am.set("cell", 22.0)
+	am.set("on_cell", _map_cell_menu)
 	big_am = am
 	am.mouse_filter = Control.MOUSE_FILTER_PASS
 	var lvl_label := UI.label("", 16)
@@ -1841,6 +1897,158 @@ func _open_big_map() -> void:
 	await get_tree().process_frame
 	if is_instance_valid(scroll):
 		_center_big_map()
+
+
+# --- Kortmenu: gå hertil, noter og Seerens markør --------------------------------------
+
+## Venstreklik på et felt på det store kort.
+func _map_cell_menu(d: int, cell: Vector2i, at: Vector2) -> void:
+	var pm := PopupMenu.new()
+	var T := func(en: String, da: String) -> String: return Automap._tr(en, da)
+	var here := d == Game.depth
+	var path: Array = find_path(Game.pos, cell) if here else []
+	var walk_ok := here and not in_combat and path.size() > 1
+	pm.add_item(T.call("Walk here", "Gå hertil"), 0)
+	pm.set_item_disabled(0, not walk_ok)
+	if here and not walk_ok and cell != Game.pos:
+		pm.set_item_tooltip(0, T.call("No known safe way there.", "Ingen kendt, sikker vej derhen."))
+	var note := Game.map_note(d, cell)
+	pm.add_item(T.call("Edit note…", "Ret note…") if note != "" else T.call("Add note…", "Skriv en note…"), 1)
+	if note != "":
+		pm.add_item(T.call("Remove note", "Fjern noten"), 2)
+	if Game.seer_mark_on(d) == cell:
+		pm.add_item(T.call("Remove the Seer's mark", "Fjern Seerens markør"), 3)
+	pm.id_pressed.connect(_map_menu_pick.bind(d, cell, path))
+	pm.popup_hide.connect(pm.queue_free)
+	add_child(pm)
+	pm.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+func _map_menu_pick(id: int, d: int, cell: Vector2i, path: Array) -> void:
+	match id:
+		0:
+			_walk_start(path)
+		1:
+			_ask_note(d, cell)
+		2:
+			Game.set_map_note(d, cell, "")
+			_redraw_maps()
+		3:
+			Game.clear_seer_mark()
+			_redraw_maps()
+
+
+func _ask_note(d: int, cell: Vector2i) -> void:
+	var dlg := AcceptDialog.new()
+	dlg.title = Automap._tr("Note on the map", "Note på kortet")
+	var vb := VBoxContainer.new()
+	vb.add_child(UI.label(Automap._tr("Note for this square (empty = remove):", "Note til feltet (tom = fjern):"), 15))
+	var ed := LineEdit.new()
+	ed.max_length = 80
+	ed.custom_minimum_size.x = 320
+	ed.text = Game.map_note(d, cell)
+	vb.add_child(ed)
+	dlg.add_child(vb)
+	dlg.add_cancel_button("Cancel")
+	add_child(dlg)
+	var save := func():
+		Game.set_map_note(d, cell, ed.text)
+		dlg.queue_free()
+		_redraw_maps()
+	dlg.confirmed.connect(save)
+	ed.text_submitted.connect(func(_t): dlg.hide(); save.call())
+	dlg.canceled.connect(dlg.queue_free)
+	UI.popup_dialog(dlg)
+	ed.grab_focus()
+
+
+## Felter, "Gå hertil" undgår (medmindre det er målet): fælder og felter, der flytter en.
+const WALK_AVOID := Levels.PIT | Levels.CHUTE | Levels.TELEPORT | Levels.SPINNER | Levels.WATER \
+	| Levels.QUICKSAND | Levels.EXTINGUISH | Levels.FACE_N | Levels.FACE_E | Levels.FACE_S | Levels.FACE_W
+
+
+## Korteste vej over felter, gruppen kender (udforskede felter, kendte døre). [] = ingen vej.
+func find_path(from: Vector2i, to: Vector2i) -> Array:
+	var ex := Game.explored_for(Game.depth)
+	if from == to or not ex.has(Levels.key(to)):
+		return []
+	var prev := {from: from}
+	var queue := [from]
+	while not queue.is_empty():
+		var p: Vector2i = queue.pop_front()
+		if p == to:
+			break
+		for dir in 4:
+			var q: Vector2i = p + Game.DIRS[dir]
+			if prev.has(q) or not ex.has(Levels.key(q)):
+				continue
+			var e := Levels.edge(level, p, dir)
+			if e == Levels.Edge.WALL or (e == Levels.Edge.SECRET and not Game.knows_secret(Game.depth, p, dir)):
+				continue
+			var known := Levels.flags(level, q) & (Game.MAP_FEATURES | Game.noted_features(Game.depth, q))
+			if q != to and (known & WALK_AVOID):
+				continue
+			prev[q] = p
+			queue.append(q)
+	if not prev.has(to):
+		return []
+	var path := [to]
+	while path[0] != from:
+		path.push_front(prev[path[0]])
+	return path
+
+
+## Den vej, "Gå hertil" er i gang med (første felt er der, man står).
+var walk_path: Array = []
+var _walk_wait := 0.0
+
+
+func _walk_start(path: Array) -> void:
+	if path.size() < 2:
+		return
+	if Game.is_lost(Game.lost_leader()):
+		msg(Automap._tr("You are lost and cannot find the way.", "I er faret vild og kan ikke finde vejen."))
+		return
+	walk_path = path.duplicate()
+	_walk_wait = 0.0
+
+
+func _walk_stop(why: String) -> void:
+	walk_path = []
+	if why != "":
+		msg(why)
+
+
+## Ét skridt ad gangen: drej mod næste felt, gå, og stop ved kamp, eller hvis gruppen ender et
+## andet sted end ventet (fx en fælde).
+func _walk_tick() -> void:
+	if walk_path.is_empty() or moving:
+		return
+	if in_combat:
+		_walk_stop(Automap._tr("Stopped: monsters!", "Stoppet: monstre!"))
+		return
+	if Game.pos != walk_path[0]:
+		_walk_stop(Automap._tr("Stopped: you are not where you expected.", "Stoppet: I er ikke der, I ventede."))
+		return
+	if walk_path.size() < 2:
+		walk_path = []
+		return
+	# Vent på åbne dialoger (fx kister eller spørgsmål).
+	for ch in get_children():
+		if ch is Window and (ch as Window).visible and (ch as Window).exclusive:
+			return
+	var nxt: Vector2i = walk_path[1]
+	var dir: int = Game.DIRS.find(nxt - Game.pos)
+	if dir < 0:
+		_walk_stop("")
+		return
+	if dir != Game.facing:
+		_turn(1 if dir == (Game.facing + 1) % 4 else -1)
+		return
+	walk_path.pop_front()
+	_step(0)
+	if Game.pos != nxt:
+		_walk_stop(Automap._tr("Stopped: the way is blocked.", "Stoppet: vejen er spærret."))
 
 
 func _is_floor(p: Vector2i) -> bool:
@@ -2063,6 +2271,11 @@ func _reveal() -> void:
 		Game.mark_fog(Game.depth, p)
 	else:
 		_mark(p)
+	# Seerens markør forsvinder, når gruppen kommer derhen.
+	if Game.seer_mark_on(Game.depth) == p:
+		Game.clear_seer_mark()
+		msg("[color=#006000]%s[/color]" % Automap._tr("You have reached the place the Seer told you about.",
+			"I er nået til det sted, Seeren fortalte om."))
 	_perceive_ahead()
 	_perceive_secrets()
 
@@ -2227,8 +2440,7 @@ func _special_square(p: Vector2i) -> bool:
 				d.queue_free()
 				_chute(falls, false))
 			add_child(d)
-			d.popup_centered()
-			Pad.focus_dialog(d)
+			UI.popup_dialog(d)
 			return true
 		if falls.has(true):
 			_chute(falls, false)

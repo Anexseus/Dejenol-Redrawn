@@ -685,3 +685,72 @@ static func crossfade(tree: SceneTree, secs: float = 0.45) -> void:
 	tw.tween_property(tr, "modulate:a", 0.0, secs)
 	tw.tween_callback(layer.queue_free)
 
+
+
+# --- Dialoger: kun én ad gangen ------------------------------------------------------
+## Godot tillader kun én "exclusive" dialog pr. vindue. Åbnes en ny, mens en anden er åben,
+## kommer fejlen "parent window already has another exclusive child", og det kan få spillet
+## til at gå ned. Derfor venter en ny dialog i kø, til den åbne lukkes.
+static var _dialog_queue: Array = []
+
+
+## Vis dialogen centreret (som popup_centered) og markér OK-knappen for controlleren. Er der
+## allerede en dialog åben i samme vindue, vises den først, når den åbne er lukket.
+static func popup_dialog(d: Window, min_size: Vector2i = Vector2i.ZERO) -> void:
+	if d == null or not d.is_inside_tree():
+		return
+	var busy := dialog_blocker(d)
+	if busy != null:
+		_dialog_queue.append([d, min_size])
+		_watch(busy)
+		return
+	d.popup_centered(min_size)
+	if d is AcceptDialog:
+		Pad.focus_dialog(d as AcceptDialog)
+
+
+## Den åbne dialog, der spærrer for `d` (samme forældrevindue), eller null.
+static func dialog_blocker(d: Window) -> Window:
+	var parent := d.get_parent()
+	if parent == null:
+		return null
+	var host := parent.get_window()
+	for w in host.find_children("*", "Window", true, false):
+		var win := w as Window
+		if win == d or not win.visible or not win.exclusive:
+			continue
+		if win.get_parent() != null and win.get_parent().get_window() == host:
+			return win
+	return null
+
+
+static func _watch(w: Window) -> void:
+	if w.has_meta("dlg_watch"):
+		return
+	w.set_meta("dlg_watch", true)
+	w.visibility_changed.connect(func(): _pump_dialogs.call_deferred())
+	w.tree_exiting.connect(func(): _pump_dialogs.call_deferred())
+
+
+## Vis den næste dialog i køen, når der er plads.
+static func _pump_dialogs() -> void:
+	var rest: Array = []
+	for item in _dialog_queue:
+		var d: Window = item[0] if is_instance_valid(item[0]) else null
+		if d == null or not d.is_inside_tree() or d.is_queued_for_deletion():
+			continue
+		if not rest.is_empty():
+			rest.append(item)
+			continue
+		var busy := dialog_blocker(d)
+		if busy != null:
+			_watch(busy)
+			rest.append(item)
+			continue
+		d.popup_centered(item[1])
+		_watch(d)
+		if d is AcceptDialog:
+			Pad.focus_dialog(d as AcceptDialog)
+		rest.append(null)   # én ad gangen: resten venter på, at denne lukkes
+	rest.erase(null)
+	_dialog_queue = rest
