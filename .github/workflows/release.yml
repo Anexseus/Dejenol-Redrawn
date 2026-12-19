@@ -1,0 +1,132 @@
+name: Release
+
+# Når en release udgives på GitHub (fx tag v0.3.0): kør testene, byg Windows (Mordor.zip med
+# Mordor.exe), Linux og Android, og læg filerne på releasen. Spillets opdatering henter
+# Mordor.zip derfra.
+#
+# Kan også startes i hånden (Actions > Release > Run workflow); så lægges filerne kun som
+# artefakter på kørslen, ikke på en release.
+#
+# Android bliver kun bygget og signeret, hvis disse secrets findes (Settings > Secrets > Actions):
+#   ANDROID_KEYSTORE_BASE64   keystore (PKCS12 eller JKS), base64-kodet
+#   ANDROID_KEYSTORE_USER     aliaset i keystoren
+#   ANDROID_KEYSTORE_PASSWORD adgangskoden
+# Brug samme nøgle som før, ellers kan appen ikke opdateres oven på den installerede.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version til titelskærmen (fx 0.3.0-test)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot og export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-templates
+
+      - name: Hent Godot og export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSLf -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
+          curl -sSLf -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+
+      - name: Xvfb og OpenGL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa > /dev/null
+
+      - name: Version og byg-stempel
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tools/stamp_version.sh "${{ github.event.release.tag_name }}"
+          else
+            tools/stamp_version.sh "${{ github.event.inputs.version }}"
+          fi
+
+      - name: Importér projektet
+        run: ~/godot/godot --headless --path . --editor --quit > /dev/null 2>&1 || true
+
+      - name: Tests
+        run: tools/ci_tests.sh ~/godot/godot
+
+      - name: Byg Windows og Linux
+        run: |
+          mkdir -p build/windows build/linux dist
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/Mordor.exe
+          ~/godot/godot --headless --path . --export-release "Linux" build/linux/Mordor.x86_64
+          test -s build/windows/Mordor.exe
+          test -s build/linux/Mordor.x86_64
+          (cd build/windows && zip -q -9 ../../dist/Mordor.zip Mordor.exe)
+          (cd build/linux && zip -q -9 ../../dist/Mordor-linux.zip Mordor.x86_64)
+          ls -la dist
+
+      - name: Byg Android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::Ingen Android-nøgle i secrets: APK'en springes over."
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > /tmp/release.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_USER"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
+          # Android-udgaven: telefonen må dreje skærmen, og teksturerne skal være ETC2/ASTC.
+          cat >> project.godot <<'CFG'
+
+          [rendering]
+
+          textures/vram_compression/import_etc2_astc=true
+          CFG
+          sed -i 's/^\[display\]$/[display]\n\nwindow\/handheld\/orientation=4/' project.godot
+          # Godot finder Android SDK'en (build-tools med apksigner og zipalign) via editorindstillingerne.
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.8.tres
+          ~/godot/godot --headless --path . --editor --quit > /dev/null 2>&1 || true
+          mkdir -p build/android
+          ~/godot/godot --headless --path . --export-release "Android" build/android/Mordor-android.apk
+          test -s build/android/Mordor-android.apk
+          cp build/android/Mordor-android.apk dist/
+          rm -f /tmp/release.keystore
+
+      - name: Læg filerne på releasen
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+
+      - name: Artefakter (kørsel i hånden)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mordor-builds
+          path: dist/*
