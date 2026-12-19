@@ -612,8 +612,7 @@ func _item_drop() -> void:
 		dlg.queue_free()
 		_do_drop(who, i, id))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 func _do_drop(c: Dictionary, i: int, id: String) -> void:

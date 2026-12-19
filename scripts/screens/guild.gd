@@ -261,8 +261,7 @@ func _join() -> void:
 		dlg.queue_free()
 		_do_join(c, g, cost))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 func _do_join(c: Dictionary, g: String, cost: int) -> void:
@@ -300,8 +299,7 @@ func _popup_chain(boxes: Array) -> void:
 		_popup_chain.call_deferred(rest)
 	dlg.confirmed.connect(next)
 	dlg.canceled.connect(next)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 func _popup(title: String, text: String) -> void:
@@ -311,8 +309,7 @@ func _popup(title: String, text: String) -> void:
 	add_child(dlg)
 	dlg.confirmed.connect(dlg.queue_free)
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 ## F-tasterne og Ctrl+bogstav skifter faneblad, som i byen.

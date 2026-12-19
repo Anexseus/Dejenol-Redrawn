@@ -1051,7 +1051,7 @@ func _browse_m2() -> void:
 		m2_edit.text = dir
 		_import_m2())
 	add_child(fd)
-	fd.popup_centered(Vector2i(900, 600))
+	UI.popup_dialog(fd, Vector2i(900, 600))
 
 
 func _import_m2() -> void:
@@ -1074,7 +1074,7 @@ func _browse() -> void:
 		path_edit.text = dir
 		_import())
 	add_child(fd)
-	fd.popup_centered(Vector2i(900, 600))
+	UI.popup_dialog(fd, Vector2i(900, 600))
 
 
 func _import() -> void:
@@ -1134,7 +1134,7 @@ func _browse_setup(kind: String) -> void:
 	fd.use_native_dialog = true
 	fd.file_selected.connect(func(path: String): _from_setup(kind, path))
 	add_child(fd)
-	fd.popup_centered(Vector2i(900, 600))
+	UI.popup_dialog(fd, Vector2i(900, 600))
 
 
 ## Pak installeren ud i en tråd (det tager op til et halvt minut) og indlæs så som en mappe.

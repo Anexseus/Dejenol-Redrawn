@@ -1484,8 +1484,7 @@ func _ask_join() -> void:
 		dlg.queue_free()
 		_join_named(nm, code))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 func _join_named(nm: String, code: String) -> void:
@@ -1510,8 +1509,7 @@ func _join_named(nm: String, code: String) -> void:
 				_finish_join(nm, code))
 		d.canceled.connect(d.queue_free)
 		add_child(d)
-		d.popup_centered()
-		Pad.focus_dialog(d)
+		UI.popup_dialog(d)
 		return
 	_finish_join(nm, code)
 
@@ -1548,8 +1546,7 @@ func _ask_soul(e: Dictionary) -> void:
 		dlg.queue_free()
 		_after_cast(_cast_via(e, func(): return Game.soul_search(e, nm))))
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 
 
 ## Teleport: "Right,Fwds,Down(max 3)" – Displacement: "Right, Forwards" (MAINMOD2.BAS:1120, 1138).
@@ -1579,8 +1576,7 @@ func _ask_teleport(e: Dictionary) -> void:
 	dlg.confirmed.connect(go)
 	ed.text_submitted.connect(func(_t): dlg.hide(); go.call())
 	dlg.canceled.connect(dlg.queue_free)
-	dlg.popup_centered()
-	Pad.focus_dialog(dlg)
+	UI.popup_dialog(dlg)
 	ed.grab_focus()
 
 
@@ -1719,8 +1715,7 @@ func _ask_exit() -> void:
 		Game.goto("title", {}))
 	d.canceled.connect(d.queue_free)
 	add_child(d)
-	d.popup_centered()
-	Pad.focus_dialog(d)
+	UI.popup_dialog(d)
 
 
 func _redraw_maps() -> void:
@@ -2227,8 +2222,7 @@ func _special_square(p: Vector2i) -> bool:
 				d.queue_free()
 				_chute(falls, false))
 			add_child(d)
-			d.popup_centered()
-			Pad.focus_dialog(d)
+			UI.popup_dialog(d)
 			return true
 		if falls.has(true):
 			_chute(falls, false)
