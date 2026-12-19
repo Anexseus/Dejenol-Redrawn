@@ -1365,7 +1365,7 @@ func _on_update_progress(done: int, total: int) -> void:
 		upd_bar.value = 100.0 * done / total
 		upd_msg.text = Updater._t("Downloading… %d / %d MB", "Henter… %d / %d MB") % [done / 1048576, total / 1048576]
 		if done >= total:
-			upd_msg.text = Updater._t("Unpacking…", "Pakker ud…")
+			upd_msg.text = Updater._t("Checking, unpacking and testing the new version…", "Tjekker, pakker ud og tester den nye version…")
 	else:
 		upd_msg.text = Updater._t("Downloading… %d MB", "Henter… %d MB") % [done / 1048576]
 

@@ -44,6 +44,41 @@ func _run() -> void:
 	var u = U.new()
 	root.add_child(u)
 	await _wait(1)
+	# Selvtesten køres her med Godot selv og dette projekt: main.gd skal svare med kode 42.
+	U.selftest_cmd = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), U.SELFTEST_ARG]
+	_ok(U.selftest("") == "", "selvtest: spillet svarer med kode 42")
+	var bash := tmp.path_join("fail.sh")
+	var fs := FileAccess.open(bash, FileAccess.WRITE)
+	fs.store_string("#!/bin/sh\nexit 3\n")
+	fs.close()
+	OS.execute("chmod", ["+x", bash])
+	U.selftest_cmd = [bash]
+	_ok(U.selftest("") != "", "selvtest: forkert kode afvises")
+	U.selftest_cmd = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), U.SELFTEST_ARG]
+	# Tjek af den hentede fil: størrelse og SHA-256.
+	var vf := tmp.path_join("dl.bin")
+	var fw := FileAccess.open(vf, FileAccess.WRITE)
+	fw.store_string("hello")
+	fw.close()
+	var sha := "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+	_ok(U.file_sha256(vf) == sha, "sha256 regnes rigtigt")
+	_ok(U.verify_download(vf, 5, sha) == "", "rigtig størrelse og sha godkendes")
+	_ok(U.verify_download(vf, 6, "") != "", "forkert størrelse afvises")
+	_ok(U.verify_download(vf, 5, "00" + sha.substr(2)) != "", "forkert sha afvises")
+	_ok(U.can_write_dir(tmp), "kan skrive i mappen")
+	_ok(not U.can_write_dir("/proc/1"), "kan ikke skrive i en låst mappe")
+	# Udskiftning: exe -> exe.old, ny -> exe.
+	var fake := tmp.path_join("Mordor.exe")
+	for pair in [[fake, "old"], [U.new_exe_path(fake), "new"]]:
+		var fx := FileAccess.open(pair[0], FileAccess.WRITE)
+		fx.store_string(pair[1])
+		fx.close()
+	_ok(U.new_exe_path(fake).ends_with("Mordor.new.exe"), "ny exe hedder Mordor.new.exe")
+	U.exe_override = fake
+	_ok(U.swap_in(fake, U.new_exe_path(fake)) == "", "exe'erne byttes")
+	_ok(FileAccess.get_file_as_string(fake) == "new" and FileAccess.get_file_as_string(fake + ".old") == "old", "ny er på plads, gammel gemt som .old")
+	_ok(U.swap_in(fake, tmp.path_join("findes-ikke.exe")) != "" and FileAccess.get_file_as_string(fake) == "new", "mangler den nye, bliver den gamle stående")
+	U.exe_override = ""
 	var r: Dictionary = u._prepare(zp)
 	_ok(bool(r["ok"]), "exe pakket ud af zip: " + str(r))
 	if r["ok"]:

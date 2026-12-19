@@ -22,6 +22,11 @@ var current: Control
 
 
 func _ready() -> void:
+	# Opdateringens starttest: den gamle udgave starter den nye med dette flag for at se, at den
+	# kan køre, før den bytter exe'erne (Updater.selftest).
+	if OS.get_cmdline_args().has(Updater.SELFTEST_ARG):
+		get_tree().quit(Updater.SELFTEST_CODE)
+		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Lang.apply_locale()
 	theme = UI.make_theme()
