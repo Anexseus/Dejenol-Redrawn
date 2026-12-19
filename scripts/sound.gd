@@ -1,7 +1,10 @@
 extends Node
 ## Lyd og musik fra spillerens egen Mordor-kopi (mappen MUSIC).
 ##  - Lydeffekter: originalens WAV-filer, indlæst direkte fra disken.
-##  - Musik: originalens MIDI-filer, afspillet med en lille indbygget synthesizer.
+##  - Musik: originalens MIDI-filer, spillet med SoundFont'en GeneralUser GS (fri licens,
+##    ligger i soundfont/). Hvert nummer laves én gang til lyd og gemmes i user://.
+##    Har spilleren selv optagelser (music/midi_*.ogg ved siden af exe'en eller i user://music),
+##    bruges de i stedet.
 ## Findes filerne ikke, er spillet bare stille.
 
 const SETTINGS_PATH := "user://sound.json"
@@ -38,7 +41,9 @@ func _ready() -> void:
 		add_child(p)
 		_sfx_players.append(p)
 	_music_player = AudioStreamPlayer.new()
+	_music_player.bus = _music_bus()
 	add_child(_music_player)
+	_remove_old_cache()
 	# timMusic (FRMMAIN.BAS:291-303): hvert 10. sekund vælges et nyt nummer, hvis intet spiller.
 	_music_timer = Timer.new()
 	_music_timer.wait_time = 10.0
@@ -189,12 +194,17 @@ static func _parse_wav(b: PackedByteArray) -> AudioStreamWAV:
 
 
 # --- Musik ---------------------------------------------------------------------
-# MIDI-numrene omsættes én gang til lyd i en baggrundstråd (tone for tone),
-# og afspilles derefter i løkke. Resultatet huskes, så det kun sker én gang.
+# MIDI-numrene omsættes én gang til lyd i en baggrundstråd med SoundFont'en (Sf2Render)
+# og gemmes i user://, så det kun sker én gang. Mangler SoundFont'en, bruges den lille
+# indbyggede synth (render_midi) som nødløsning.
 
 const MUSIC_RATE := 11025
-## Originalens MIDI-numre (…SC.MID fra spillerens egen installation) spillet med FluidSynth og
-## SoundFont'en GeneralUser GS (fri licens) og lagt i projektet som OGG ved bygning.
+const SOUNDFONT := "res://soundfont/GeneralUser-GS.sf2"
+## Skift dette, når lyden fra Sf2Render ændres, så gamle filer i user:// laves om.
+const CACHE_TAG := "sf2v1"
+## Optagelser af numrene (fx spillerens egne, lavet med FluidSynth og GeneralUser GS).
+## De ligger ikke i repoet; de findes i res://music ved en lokal bygning, eller i en
+## music-mappe ved siden af exe'en eller i user://music.
 const MP3_TRACKS := {
 	"THEME": "res://music/midi_theme.ogg",
 	"CITY": "res://music/midi_town.ogg",
@@ -208,6 +218,9 @@ const MP3_TRACKS := {
 
 var _rendered := {}
 var _thread: Thread
+var _soundfont: SoundFont2
+## Nummeret, der venter på at blive lavet til lyd (tomt, hvis intet venter).
+var _waiting := ""
 
 
 ## Spil et af originalens MIDI-numre én gang, fx music("CITY") (sub063F). Som i originalen
@@ -217,43 +230,71 @@ func music(track: String) -> void:
 	if not music_on or track == _track:
 		return
 	_track = track
-	# De færdigspillede MIDI-numre i projektets music-mappe går forud for den lille synth.
-	var mp3 := String(MP3_TRACKS.get(track, ""))
-	if mp3 != "" and ResourceLoader.exists(mp3):
-		var st := load(mp3) as AudioStream
-		if st != null:
-			if st is AudioStreamOggVorbis:
-				(st as AudioStreamOggVorbis).loop = false
-			elif st is AudioStreamMP3:
-				(st as AudioStreamMP3).loop = false
-			_music_player.stream = st
-			_music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001))
-			_music_player.play()
-			return
+	# Færdige optagelser af numrene går forud for alt andet.
+	var rec := recording(track)
+	if rec != null:
+		_play(rec, false)
+		return
 	if _rendered.has(track):
 		_start(_rendered[track])
 		return
 	var cached := _load_cached(track)
 	if cached != null:
-		_rendered[track] = cached
+		_rendered = {track: cached}
 		_start(cached)
 		return
-	var path := ""
-	for candidate in [track + "SC.MID", track.left(6) + "SC.MID", track + ".MID"]:
-		path = _find(candidate)
-		if path != "":
-			break
+	var path := _midi_path(track)
 	if path == "":
 		_stop_music()
 		return
+	_waiting = track
 	if _thread != null and _thread.is_started():
+		# Tråden laver et andet nummer klar; når den er færdig, tager _render_done dette.
 		return
+	_begin_render(track, path)
+
+
+## En optagelse af nummeret: music/midi_*.ogg ved siden af exe'en, i user://music eller i
+## projektet (lokal bygning). Null, hvis der ikke er nogen.
+func recording(track: String) -> AudioStream:
+	var res := String(MP3_TRACKS.get(track, ""))
+	if res == "":
+		return null
+	var file := res.get_file()
+	for dir in [OS.get_executable_path().get_base_dir().path_join("music"), "user://music"]:
+		var p := String(dir).path_join(file)
+		if FileAccess.file_exists(p):
+			var st := AudioStreamOggVorbis.load_from_file(p)
+			if st != null:
+				return st
+	if ResourceLoader.exists(res):
+		return load(res) as AudioStream
+	return null
+
+
+func _midi_path(track: String) -> String:
+	for candidate in [track + "SC.MID", track.left(6) + "SC.MID", track + ".MID"]:
+		var path := _find(candidate)
+		if path != "":
+			return path
+	return ""
+
+
+func _begin_render(track: String, path: String) -> void:
 	_thread = Thread.new()
-	_thread.start(_render_thread.bind(track, FileAccess.get_file_as_bytes(path)))
+	_thread.start(_render_thread.bind(track, FileAccess.get_file_as_bytes(path)), Thread.PRIORITY_LOW)
 
 
 func _render_thread(track: String, bytes: PackedByteArray) -> void:
-	var stream := render_midi(bytes)
+	var stream: AudioStreamWAV = null
+	if _soundfont == null:
+		_soundfont = SoundFont2.load_file(SOUNDFONT)
+	if _soundfont.ok:
+		stream = Sf2Render.render(bytes, _soundfont)
+	else:
+		stream = render_midi(bytes)
+	if stream != null and _soundfont.ok:
+		stream.save_to_wav(_cache_path(track))
 	call_deferred("_render_done", track, stream)
 
 
@@ -261,15 +302,37 @@ func _render_done(track: String, stream: AudioStreamWAV) -> void:
 	if _thread != null:
 		_thread.wait_to_finish()
 		_thread = null
-	if stream != null:
-		_rendered[track] = stream
-		stream.save_to_wav(_cache_path(track))
-	if track == _track and music_on and stream != null:
-		_start(stream)
-	elif music_on and _track != "" and not _rendered.has(_track):
-		var t := _track
-		_track = ""
-		music(t)
+	if music_on and _waiting != "" and _waiting == _track:
+		if track == _waiting:
+			_waiting = ""
+			if stream != null:
+				_rendered = {track: stream}
+				_start(stream)
+		else:
+			var t := _waiting
+			_waiting = ""
+			_track = ""
+			music(t)
+	if _thread == null:
+		_prefetch_next()
+
+
+## Lav de andre numre klar i baggrunden, ét ad gangen, så der ikke skal ventes, når de
+## skal spilles. Kun med SoundFont'en (den lille synth er hurtig nok i forvejen).
+func _prefetch_next() -> void:
+	if _soundfont == null or not _soundfont.ok:
+		_soundfont = null
+		return
+	for t in TRACK_TABLE:
+		var tr := String(t)
+		if recording(tr) != null or FileAccess.file_exists(_cache_path(tr)):
+			continue
+		var path := _midi_path(tr)
+		if path != "":
+			_begin_render(tr, path)
+			return
+	# Alt er klar; SoundFont'en (32 MB) behøver ikke blive i hukommelsen.
+	_soundfont = null
 
 
 ## sub1A50 (MUSIC.BAS:79-97): uden gruppe i spil THEME; ellers 26 % chance for det nummer,
@@ -301,7 +364,37 @@ func _tick_music() -> void:
 
 
 func _cache_path(track: String) -> String:
-	return "user://music_%s.wav" % track.to_lower()
+	return "user://music_%s_%s.wav" % [CACHE_TAG, track.to_lower()]
+
+
+## Den gamle synths filer (user://music_city.wav osv.) bruges ikke mere.
+func _remove_old_cache() -> void:
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return
+	for f in dir.get_files():
+		if f.begins_with("music_") and f.ends_with(".wav") and not f.begins_with("music_%s_" % CACHE_TAG):
+			dir.remove(f)
+
+
+## Bussen "Music" med lidt rumklang (som FluidSynth lægger på), sendt videre til Master.
+static func _music_bus() -> String:
+	if AudioServer.get_bus_index("Music") >= 0:
+		return "Music"
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, "Music")
+	AudioServer.set_bus_send(i, "Master")
+	var rev := AudioEffectReverb.new()
+	rev.room_size = 0.6
+	rev.damping = 0.5
+	rev.spread = 1.0
+	rev.dry = 1.0
+	rev.wet = 0.12
+	rev.predelay_msec = 20.0
+	AudioServer.add_bus_effect(i, rev)
+	AudioServer.set_bus_effect_enabled(i, 0, false)
+	return "Music"
 
 
 func _load_cached(track: String) -> AudioStreamWAV:
@@ -311,7 +404,7 @@ func _load_cached(track: String) -> AudioStreamWAV:
 	var s := _parse_wav(FileAccess.get_file_as_bytes(path))
 	if s == null:
 		return null
-	var frames := s.data.size() / (2 if s.format == AudioStreamWAV.FORMAT_16_BITS else 1)
+	var frames := s.data.size() / (2 if s.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if s.stereo else 1)
 	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	s.loop_begin = 0
 	s.loop_end = frames
@@ -376,6 +469,18 @@ func ding() -> void:
 
 func _start(stream: AudioStreamWAV) -> void:
 	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	_play(stream, true)
+
+
+## Spil et nummer. Rumklangen er kun til de numre, vi selv har lavet (optagelserne har den).
+func _play(stream: AudioStream, reverb: bool) -> void:
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = false
+	elif stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = false
+	var bi := AudioServer.get_bus_index("Music")
+	if bi >= 0:
+		AudioServer.set_bus_effect_enabled(bi, 0, reverb)
 	_music_player.stream = stream
 	_music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001))
 	_music_player.play()
@@ -389,6 +494,7 @@ func music_playing() -> bool:
 func _stop_music() -> void:
 	_music_player.stop()
 	_track = ""
+	_waiting = ""
 
 
 func _exit_tree() -> void:
