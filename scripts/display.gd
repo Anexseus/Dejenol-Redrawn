@@ -15,6 +15,8 @@ static var hd := true
 static var tavern := true
 ## Ret originalens fejl: monstrenes forsvar tæller med, når man rammer dem (i originalen 0).
 static var fix_mdef := false
+## Ret originalens bagvendte giftgas- og sporefælde (høj modstand beskytter). Til = rettet.
+static var fix_traps := true
 ## Dybets Herre: en ekstra slutboss på nederste niveau (en tilføjelse; originalen har ingen).
 static var boss := true
 ## Livligere butik: andre eventyrere handler mere med butikken, hver gang gruppen kommer hjem
@@ -65,6 +67,7 @@ static func load_settings() -> void:
 		hd = bool(d.get("hd", true))
 		tavern = bool(d.get("tavern", true))
 		fix_mdef = bool(d.get("fix_mdef", false))
+		fix_traps = bool(d.get("fix_traps", true))
 		boss = bool(d.get("boss", true))
 		busy_store = bool(d.get("busy_store", false))
 		classic_icons = bool(d.get("classic_icons", false))
@@ -91,7 +94,7 @@ static func load_settings() -> void:
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
 		f.close()
 
 
@@ -146,6 +149,11 @@ static func set_touch_pad(on: bool) -> void:
 
 static func set_fix_mdef(on: bool) -> void:
 	fix_mdef = on
+	save_settings()
+
+
+static func set_fix_traps(on: bool) -> void:
+	fix_traps = on
 	save_settings()
 
 
