@@ -183,6 +183,18 @@ func _close() -> void:
 	dlg_name = ""
 
 
+## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
+func _unhandled_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != KEY_ESCAPE or not overlay.visible:
+		return
+	get_viewport().set_input_as_handled()
+	if dlg_name == "Update":
+		_cancel_update()
+	else:
+		_close()
+
+
 ## F8 (main.gd): skift mellem Modern UI og originalens udseende; hovedmenuen bygges om.
 ## Står Options åben, åbnes den igen. Andre dialoger (fx Create a Character) lades i fred,
 ## så intet af det indtastede går tabt.
@@ -487,8 +499,9 @@ func _show_options() -> void:
 	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
+	# Opdatering og sprog i venstre kolonne, så vinduet ikke bliver højere end skærmen.
 	var gu := UI.group("Updates")
-	side.add_child(gu)
+	leftc.add_child(gu)
 	var bu := UI.group_body(gu)
 	upd_status = UI.wrap_label("", 13, UI.DIM)
 	upd_status.custom_minimum_size.x = 220
@@ -505,7 +518,7 @@ func _show_options() -> void:
 		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs"))))
 	_update_upd_status()
 	var g0 := UI.group("Language / Sprog")
-	side.add_child(g0)
+	leftc.add_child(g0)
 	var b0 := UI.group_body(g0)
 	var lang_pick := OptionButton.new()
 	lang_pick.add_item("English")
@@ -515,8 +528,8 @@ func _show_options() -> void:
 	lang_pick.item_selected.connect(_set_language)
 	b0.add_child(lang_pick)
 	var g2 := UI.group("Mordor Data")
-	g2.custom_minimum_size.x = 640
-	dbox.add_child(g2)
+	g2.custom_minimum_size.x = 300
+	side.add_child(g2)
 	var b2 := UI.group_body(g2)
 	mordor_status = UI.wrap_label("", 13, UI.DIM)
 	b2.add_child(mordor_status)
@@ -525,6 +538,7 @@ func _show_options() -> void:
 	path_edit = LineEdit.new()
 	path_edit.text = DB.mordor_source if DB.mordor_source != "" else "C:/MORDOR"
 	path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_edit.custom_minimum_size.x = 110
 	prow.add_child(path_edit)
 	prow.add_child(UI.button(Lang.t("Gennemse…"), _browse))
 	var sb1 := UI.button("From Installer…", _browse_setup.bind("data"))
@@ -557,6 +571,7 @@ func _show_options() -> void:
 	b3.add_child(mrow2)
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
+	leftc.move_child(g3, 1)   # musik, Mordor II, opdatering, sprog
 	_update_m2()
 	_buttons([["OK", _close]])
 
