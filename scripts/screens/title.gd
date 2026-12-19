@@ -62,9 +62,9 @@ func _ready() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
 	# Byggets dato nederst i hjørnet, så man kan se, hvilken version der kører.
-	var bl := UI.label("Build " + BUILD, 11, Color(0.2, 0.2, 0.2))
+	var bl := UI.label("v%s · Build %s" % [Updater.VERSION, BUILD], 11, Color(0.2, 0.2, 0.2))
 	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	bl.offset_left = -220
+	bl.offset_left = -280
 	bl.offset_top = -22
 	bl.offset_right = -8
 	bl.offset_bottom = -4
@@ -137,6 +137,7 @@ func _ready() -> void:
 	dbox = UI.vbox(6)
 	UI.window_body(dialog).add_child(dbox)
 
+	_start_update_check()
 	if reopen_options:
 		_show_options()
 	elif not DB.mordor_loaded or start_msg != "":
@@ -485,6 +486,19 @@ func _show_options() -> void:
 	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
+	var gu := UI.group("Updates")
+	side.add_child(gu)
+	var bu := UI.group_body(gu)
+	upd_status = UI.wrap_label("", 13, UI.DIM)
+	upd_status.custom_minimum_size.x = 220
+	bu.add_child(upd_status)
+	var urow := UI.hbox(6)
+	bu.add_child(urow)
+	upd_btn = UI.button(Updater._t("Check Now", "Tjek nu"), _check_now)
+	urow.add_child(upd_btn)
+	bu.add_child(_check(Updater._t("Check at Start", "Tjek ved start"), Display.check_updates,
+		func(on: bool): Display.set_check_updates(on)))
+	_update_upd_status()
 	var g0 := UI.group("Language / Sprog")
 	side.add_child(g0)
 	var b0 := UI.group_body(g0)
@@ -1208,3 +1222,158 @@ func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
 	Game.goto("title")
+
+
+# --- Opdatering fra GitHub (Updater) ------------------------------------------------
+static var _auto_checked := false
+var updater: Updater
+var upd_status: Label
+var upd_btn: Button
+var upd_notice: Button
+var upd_bar: ProgressBar
+var upd_msg: Label
+var upd_info: Dictionary = {}
+
+
+func _get_updater() -> Updater:
+	if updater == null:
+		updater = Updater.new()
+		add_child(updater)
+		updater.checked.connect(_on_update_checked)
+		updater.progress.connect(_on_update_progress)
+		updater.finished.connect(_on_update_finished)
+	return updater
+
+
+## Én gang pr. kørsel spørges GitHub i baggrunden; er der en nyere version, vises en knap.
+func _start_update_check() -> void:
+	if bool(Updater.last_info.get("newer", false)):
+		_show_update_notice(Updater.last_info)
+		return
+	if _auto_checked or not Display.check_updates or OS.has_feature("editor"):
+		return
+	_auto_checked = true
+	_get_updater().check()
+
+
+func _check_now() -> void:
+	if is_instance_valid(upd_status):
+		upd_status.text = Updater._t("Asking GitHub…", "Spørger GitHub…")
+		upd_status.add_theme_color_override("font_color", UI.DIM)
+	_get_updater().check()
+
+
+func _on_update_checked(info: Dictionary) -> void:
+	_update_upd_status()
+	if bool(info.get("newer", false)):
+		_show_update_notice(info)
+
+
+func _update_upd_status() -> void:
+	if not is_instance_valid(upd_status):
+		return
+	var info := Updater.last_info
+	if info.is_empty():
+		upd_status.text = Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION
+		upd_status.add_theme_color_override("font_color", UI.DIM)
+	else:
+		upd_status.text = String(info["msg"])
+		upd_status.add_theme_color_override("font_color",
+			UI.GOOD if bool(info["newer"]) else (UI.DIM if bool(info["ok"]) else UI.BAD))
+	if is_instance_valid(upd_btn):
+		var newer := bool(info.get("newer", false))
+		upd_btn.text = Updater._t("Update…", "Opdatér…") if newer else Updater._t("Check Now", "Tjek nu")
+		for c in upd_btn.pressed.get_connections():
+			upd_btn.pressed.disconnect(c["callable"])
+		upd_btn.pressed.connect(_show_update.bind(info) if newer else _check_now)
+
+
+## Lille knap nederst til højre: "Update available: v0.3.0".
+func _show_update_notice(info: Dictionary) -> void:
+	if is_instance_valid(upd_notice):
+		return
+	upd_notice = UI.button(Updater._t("Update available: %s", "Ny version: %s") % String(info["tag"]),
+		_show_update.bind(info))
+	upd_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	upd_notice.offset_left = -280
+	upd_notice.offset_top = -60
+	upd_notice.offset_right = -8
+	upd_notice.offset_bottom = -26
+	upd_notice.add_theme_color_override("font_color", UI.GOOD)
+	add_child(upd_notice)
+
+
+func _show_update(info: Dictionary) -> void:
+	upd_info = info
+	_open_dialog(Updater._t("Update", "Opdatering"), 560)
+	var tag := String(info["tag"]).trim_prefix("v")
+	dbox.add_child(UI.label(Updater._t("Version %s is ready on GitHub", "Version %s er klar på GitHub") % tag,
+		18, UI.GOLD))
+	dbox.add_child(UI.wrap_label(Updater._t("You have version %s.", "Du har version %s.") % Updater.VERSION, 14))
+	var notes := String(info.get("notes", "")).strip_edges()
+	if notes != "":
+		var tb := RichTextLabel.new()
+		tb.text = notes
+		tb.fit_content = false
+		tb.scroll_active = true
+		tb.custom_minimum_size = Vector2(520, 160)
+		tb.selection_enabled = true
+		dbox.add_child(tb)
+	if Updater.can_self_update():
+		var mb := int(info.get("size", 0)) / (1024 * 1024)
+		var t := Updater._t("The game downloads the new version (%d MB), replaces Mordor.exe and starts again. Characters and settings are kept.",
+			"Spillet henter den nye version (%d MB), skifter Mordor.exe ud og starter igen. Karakterer og indstillinger bevares.") % mb
+		if MordorPics.m2_state() == "builtin":
+			t += "\n\n" + Updater._t("Note: this build has Mordor II pictures built in. The version on GitHub does not, so import them in Options afterwards.",
+				"Bemærk: denne udgave har Mordor II-billeder indbygget. Det har udgaven på GitHub ikke, så importér dem i Options bagefter.")
+		dbox.add_child(UI.wrap_label(t, 14))
+		upd_bar = ProgressBar.new()
+		upd_bar.custom_minimum_size = Vector2(520, 22)
+		upd_bar.visible = false
+		dbox.add_child(upd_bar)
+		upd_msg = UI.wrap_label("", 14, UI.DIM)
+		dbox.add_child(upd_msg)
+		_buttons([[Updater._t("Update Now", "Opdatér nu"), _do_update], [Updater._t("Web Page", "Webside"), func(): OS.shell_open(String(info["page"]))],
+			[Updater._t("Later", "Senere"), _cancel_update]])
+	else:
+		dbox.add_child(UI.wrap_label(Updater._t("Download the new version from the GitHub page.",
+			"Hent den nye version på GitHub-siden."), 14))
+		_buttons([[Updater._t("Open Page", "Åbn siden"), func(): OS.shell_open(String(info["page"]))],
+			[Updater._t("Later", "Senere"), _close]])
+
+
+func _do_update() -> void:
+	if upd_bar == null or upd_bar.visible:
+		return
+	upd_bar.visible = true
+	upd_bar.value = 0
+	upd_msg.text = Updater._t("Downloading…", "Henter…")
+	upd_msg.add_theme_color_override("font_color", UI.DIM)
+	_get_updater().install(upd_info)
+
+
+func _cancel_update() -> void:
+	if updater != null:
+		updater.cancel()
+	_close()
+
+
+func _on_update_progress(done: int, total: int) -> void:
+	if not is_instance_valid(upd_bar):
+		return
+	if total > 0:
+		upd_bar.value = 100.0 * done / total
+		upd_msg.text = Updater._t("Downloading… %d / %d MB", "Henter… %d / %d MB") % [done / 1048576, total / 1048576]
+		if done >= total:
+			upd_msg.text = Updater._t("Unpacking…", "Pakker ud…")
+	else:
+		upd_msg.text = Updater._t("Downloading… %d MB", "Henter… %d MB") % [done / 1048576]
+
+
+func _on_update_finished(ok: bool, msg: String) -> void:
+	if not is_instance_valid(upd_msg):
+		return
+	upd_msg.text = msg
+	upd_msg.add_theme_color_override("font_color", UI.GOOD if ok else UI.BAD)
+	if not ok:
+		upd_bar.visible = false

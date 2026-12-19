@@ -29,6 +29,8 @@ func _ready() -> void:
 	get_tree().root.theme = theme
 	# HD-billederne skaleres pænt ned med mipmaps.
 	Display.load_settings()
+	# Ryd op efter en opdatering fra GitHub (den gamle exe og den hentede fil).
+	Updater.cleanup()
 	if Display.hd:
 		get_tree().root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Display.apply()

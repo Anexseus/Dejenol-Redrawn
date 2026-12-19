@@ -7,6 +7,7 @@ extends Translation
 
 const EXACT := {
 	"From Installer…": "Fra installer…",
+	"Updates": "Opdateringer",
 	"Pick a Mordor installer (e.g. MordorSetup2026.exe or MordorDemoSetup.exe).\nThe game files are unpacked from it without installing anything.": "Vælg en Mordor-installer (fx MordorSetup2026.exe eller MordorDemoSetup.exe).\nSpillets filer pakkes ud af den, uden at noget installeres.",
 	"Pick the Mordor II installer (MordorIISetup.exe).\nThe pictures are unpacked from it without installing anything.": "Vælg Mordor II-installeren (MordorIISetup.exe).\nBillederne pakkes ud af den, uden at noget installeres.",
 	"Choose a Mordor installer": "Vælg en Mordor-installer",

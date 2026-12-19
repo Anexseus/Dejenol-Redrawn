@@ -41,6 +41,8 @@ static var own_dungeon := true
 ## monsterbilleder og monstre i 3D. Fra = originalens udseende.
 static var modern := true
 static var touch_pad := OS.has_feature("mobile")
+## Spørg GitHub om en ny version, når hovedmenuen vises (én gang pr. kørsel).
+static var check_updates := true
 static var _loaded := false
 
 
@@ -78,12 +80,13 @@ static func load_settings() -> void:
 		# opskalerede originalbilleder (res://hd) bruges kun, hvis de findes.
 		hd = true
 		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
+		check_updates = bool(d.get("check_updates", true))
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates}))
 		f.close()
 
 
@@ -202,6 +205,11 @@ static func set_classic_icons(on: bool) -> void:
 ## Skal genstandslisterne vise ikoner? Altid i moderne, kun efter valg i klassisk.
 static func item_icons() -> bool:
 	return modern or classic_icons
+
+
+static func set_check_updates(on: bool) -> void:
+	check_updates = on
+	save_settings()
 
 
 static func set_busy_store(on: bool) -> void:
