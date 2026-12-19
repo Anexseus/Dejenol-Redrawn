@@ -2621,18 +2621,55 @@ func has_save() -> bool:
 	return not roster.is_empty()
 
 
+## Læs en gemt fil. Er den væk eller ødelagt (fx hvis spillet gik ned midt i en gemning),
+## bruges backuppen fra gemningen før (.bak).
 func _read_json(path: String) -> Dictionary:
+	var d := _parse_json_file(path)
+	if d.is_empty() and FileAccess.file_exists(path + ".bak"):
+		d = _parse_json_file(path + ".bak")
+		if not d.is_empty():
+			push_warning("%s kunne ikke læses; bruger backuppen %s.bak" % [path, path])
+	return d
+
+
+static func _parse_json_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 
+## Gem sikkert: skriv først en midlertidig fil og tjek den, flyt så den gamle til .bak og den nye
+## på plads. Går spillet ned undervejs, er enten den gamle eller backuppen hel.
 func _write_json(path: String, data: Dictionary) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
-		f.close()
+	var text := JSON.stringify(data)
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_error("Kunne ikke gemme %s (fejl %d)" % [path, FileAccess.get_open_error()])
+		return
+	f.store_string(text)
+	f.close()
+	if FileAccess.get_file_as_string(tmp) != text:
+		push_error("Gemningen af %s blev ikke skrevet helt; den gamle beholdes." % path)
+		DirAccess.remove_absolute(tmp)
+		return
+	var g_path := ProjectSettings.globalize_path(path)
+	var g_tmp := ProjectSettings.globalize_path(tmp)
+	var g_bak := g_path + ".bak"
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(g_bak):
+			DirAccess.remove_absolute(g_bak)
+		DirAccess.rename_absolute(g_path, g_bak)
+	if DirAccess.rename_absolute(g_tmp, g_path) != OK:
+		# Kunne ikke flytte: læg den gamle tilbage og skriv direkte.
+		if not FileAccess.file_exists(path) and FileAccess.file_exists(g_bak):
+			DirAccess.copy_absolute(g_bak, g_path)
+		var w := FileAccess.open(path, FileAccess.WRITE)
+		if w != null:
+			w.store_string(text)
+			w.close()
+		DirAccess.remove_absolute(g_tmp)
 
 
 ## Gør en indlæst karakter klar (gamle gemmer mangler nogle felter).

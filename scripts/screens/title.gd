@@ -498,6 +498,10 @@ func _show_options() -> void:
 	urow.add_child(upd_btn)
 	bu.add_child(_check(Updater._t("Check at Start", "Tjek ved start"), Display.check_updates,
 		func(on: bool): Display.set_check_updates(on)))
+	# Fejllog: Godot skriver alt (også fejl og nedbrud) i user://logs. Knappen åbner mappen,
+	# så loggen kan sendes med, når noget går galt.
+	bu.add_child(UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
+		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs"))))
 	_update_upd_status()
 	var g0 := UI.group("Language / Sprog")
 	side.add_child(g0)
