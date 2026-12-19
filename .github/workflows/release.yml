@@ -1,8 +1,8 @@
 name: Release
 
 # Når en release udgives på GitHub (fx tag v0.3.0): kør testene, byg Windows (Mordor.zip med
-# Mordor.exe), Linux og Android, og læg filerne på releasen. Spillets opdatering henter
-# Mordor.zip derfra.
+# Mordor.exe), Linux og Android, og læg de filer på releasen, som ikke allerede ligger der.
+# Spillets opdatering henter Mordor.zip derfra.
 #
 # Kan også startes i hånden (Actions > Release > Run workflow); så lægges filerne kun som
 # artefakter på kørslen, ikke på en release.
@@ -122,7 +122,19 @@ jobs:
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+        # Filer, der allerede ligger på releasen (fx Mordor.zip bygget lokalt med musikken), bliver
+        # liggende; kun de manglende lægges op.
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          have="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+          for f in dist/*; do
+            n="$(basename "$f")"
+            if echo "$have" | grep -qx "$n"; then
+              echo "$n ligger allerede på releasen, springes over."
+            else
+              gh release upload "$tag" "$f"
+            fi
+          done
 
       - name: Artefakter (kørsel i hånden)
         if: github.event_name != 'release'
