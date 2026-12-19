@@ -440,7 +440,6 @@ Denne udgave følger originalens regler så tæt som muligt, men har nogle bevid
 - Kister forsvinder efter et stykke tid.
 - Controller-støtte og skalering til store skærme.
 - Kortet: hover-info, noter, Gå hertil og Seerens markør (se Automap).
-- Butikken viser med +, − og ±, om en ting er bedre eller dårligere end den, karakteren har på.
 - Kampfart under Options (Normal er originalens tempo).
 - Originalens kontrolpanel (F10) findes ikke. Vinduerne kan stadig flyttes og trækkes større, og Reset Windows under Game Options sætter dem tilbage.
 """
@@ -881,7 +880,6 @@ This version follows the original's rules as closely as possible, but has a few 
 - Chests disappear after a while.
 - Controller support and scaling for large screens.
 - The map: hover info, notes, Walk here and the Seer's mark (see Automap).
-- The store shows with +, − and ± whether an item is better or worse than what the character wears.
 - Combat Speed under Options (Normal is the original pace).
 - The original's control panel (F10) does not exist. The windows can still be moved and resized, and Reset Windows under Game Options puts them back.
 """
