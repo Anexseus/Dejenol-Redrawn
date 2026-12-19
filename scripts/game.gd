@@ -128,6 +128,8 @@ func new_world() -> void:
 	base_seed = rng.randi() % 1000000
 	world_map = {}
 	explored = world_map
+	seer_mark = []
+	map_notes = {}
 	opened_chests = {}
 	chests = {}
 	boss_dead = false
@@ -2456,6 +2458,51 @@ func _split_map(_c: Dictionary) -> void:
 	pass
 
 
+# --- Seerens markør og egne noter på kortet ----------------------------------------------
+## Seerens sted (niveau, x, y i kortets egne koordinater) eller [] – vises på automappet, til
+## gruppen går derhen, eller spilleren højreklikker på den.
+var seer_mark: Array = []
+## Spillerens egne noter: niveau -> {"x,y": tekst}.
+var map_notes: Dictionary = {}
+
+
+func set_seer_mark(d: int, p: Vector2i) -> void:
+	seer_mark = [d, p.x, p.y]
+
+
+func seer_mark_on(d: int) -> Vector2i:
+	if seer_mark.size() == 3 and int(seer_mark[0]) == d:
+		return Vector2i(int(seer_mark[1]), int(seer_mark[2]))
+	return Vector2i(-1, -1)
+
+
+func clear_seer_mark() -> void:
+	seer_mark = []
+
+
+## Seerens koordinater, som de står i teksten (x fra 1, y talt nordpå fra 1), til kortets felt.
+func seer_cell(d: int, sx: int, sy: int) -> Vector2i:
+	if d >= 1 and d <= DB.MAPS.size():
+		return Vector2i(sx - 1, int(DB.MAPS[d - 1]["h"]) - sy)
+	return Vector2i(sx - 1, sy - 1)
+
+
+func map_note(d: int, p: Vector2i) -> String:
+	var lv = map_notes.get(str(d), {})
+	return String(lv.get("%d,%d" % [p.x, p.y], "")) if typeof(lv) == TYPE_DICTIONARY else ""
+
+
+func set_map_note(d: int, p: Vector2i, text: String) -> void:
+	var key := str(d)
+	if typeof(map_notes.get(key)) != TYPE_DICTIONARY:
+		map_notes[key] = {}
+	var t := text.strip_edges()
+	if t == "":
+		(map_notes[key] as Dictionary).erase("%d,%d" % [p.x, p.y])
+	else:
+		map_notes[key]["%d,%d" % [p.x, p.y]] = t.left(80)
+
+
 func explored_for(d: int) -> Dictionary:
 	var key := str(d)
 	if not explored.has(key):
@@ -2812,6 +2859,11 @@ func _load_world_dict(d: Dictionary) -> void:
 	else:
 		world_map = legacy_explored.duplicate(true)
 	explored = world_map
+	seer_mark = []
+	var sm = d.get("seer", [])
+	if typeof(sm) == TYPE_ARRAY and sm.size() == 3:
+		seer_mark = [int(sm[0]), int(sm[1]), int(sm[2])]
+	map_notes = d.get("notes", {}) if typeof(d.get("notes", {})) == TYPE_DICTIONARY else {}
 	opened_chests = d.get("chests", {})
 	chests = d.get("dchests", {})
 	for k in chests:
@@ -2863,7 +2915,7 @@ func save_world() -> void:
 	explored = world_map
 	_write_json(WORLD_PATH, {"seed": base_seed, "wmap": world_map, "chests": opened_chests,
 		"dchests": chests, "boss_dead": boss_dead, "turn": turn, "day": day, "known": known_items, "lib": library, "stock": store_stock, "pens": pens, "glogs": guild_logs, "gmasters": guildmasters, "tavern": tavern,
-		"rooms": rooms, "rtally": room_tally})
+		"rooms": rooms, "rtally": room_tally, "seer": seer_mark, "notes": map_notes})
 
 
 ## Gem alle i gruppen (også de døde, som gruppen bærer) og verdenen.

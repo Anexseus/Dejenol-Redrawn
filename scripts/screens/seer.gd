@@ -162,6 +162,7 @@ func _search_monster(m: Dictionary, level: int) -> void:
 	y = clampi(y, 1, int(mp["h"]))
 	var how := "almost always seen" if spot[3] else _commonality(int(spot[2]))
 	var text := "I detect the possible presense of the creature known as '%s' in the area of %d,%d,%d.\nI also sense that creatures of this general type are %s in this area." % [m["name"], x, y, level, how]
+	_mark(level, Game.seer_cell(level, x, y))
 	if Game.rng.randf() * 100.0 < 75.0:
 		text += "\nI can also detect that this creature is %s seen among its type." % _frequency(int(m.get("mchance", 50)))
 	_tell(text)
@@ -271,6 +272,12 @@ func _locate(mp: Dictionary, m: Dictionary) -> Array:
 	return cands[Game.rng.randi_range(0, cands.size() - 1)]
 
 
+## Et konkret sted fra Seeren kommer på automappet som en markør (Game.seer_mark).
+func _mark(level: int, cell: Vector2i) -> void:
+	Game.set_seer_mark(level, cell)
+	Game.save_world()
+
+
 func _commonality(n: int) -> String:
 	if n <= 2:
 		return "very common"
@@ -320,6 +327,7 @@ func _locate_char(nm: String) -> void:
 			if lv <= DB.MAPS.size():
 				oy = int(DB.MAPS[lv - 1]["h"]) - int(c["loc"][2])
 			var t := "I have detected \"%s\" at: %d,%d,%d." % [nm, int(c["loc"][1]) + 1, oy, lv]
+			_mark(lv, Vector2i(int(c["loc"][1]), int(c["loc"][2])))
 			if not c["alive"]:
 				t += "\nI also feel that they are among the dead."
 			_tell(t))
