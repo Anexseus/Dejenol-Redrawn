@@ -36,9 +36,12 @@ func _ready() -> void:
 	var cols := UI.hbox(12)
 	body.add_child(cols)
 
+	var left := UI.vbox(8)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left)
 	var g1 := UI.group("Music Settings")
 	g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(g1)
+	left.add_child(g1)
 	var b1 := UI.group_body(g1)
 	b1.add_child(_slider("Music Vol.", Sound.music_volume, Sound.set_music_volume))
 	b1.add_child(_check("No Music", not Sound.music_on, func(on: bool): Sound.set_music(not on)))
@@ -49,6 +52,16 @@ func _ready() -> void:
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
 
+	# Rettelser af fejl i originalen, i deres egen gruppe, så Display-kolonnen ikke bliver for høj.
+	var gf := UI.group("Original Bugs")
+	left.add_child(gf)
+	var bf := UI.group_body(gf)
+	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
+	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
+	bf.add_child(fx)
+	var ft := _check("Fix: Chest Trap Resistance", Display.fix_traps, func(on: bool): Display.set_fix_traps(on))
+	ft.tooltip_text = "The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat."
+	bf.add_child(ft)
 	var side := UI.vbox(8)
 	cols.add_child(side)
 	var gd := UI.group("Display")
@@ -71,9 +84,6 @@ func _ready() -> void:
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
 	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
-	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
-	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
-	bd.add_child(fx)
 	bd.add_child(Display.combat_speed_row())
 	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
 	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
@@ -115,7 +125,7 @@ func _ready() -> void:
 	bd.add_child(tp)
 
 	var g0 := UI.group("Language / Sprog")
-	side.add_child(g0)
+	left.add_child(g0)
 	var b0 := UI.group_body(g0)
 	var lang_pick := OptionButton.new()
 	lang_pick.focus_mode = Control.FOCUS_NONE

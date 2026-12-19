@@ -3867,6 +3867,17 @@ func resist_of(c: Dictionary, idx: int) -> int:
 	return maxi(base, int(c.get("ail", {}).get("res%d" % idx, 0)))
 
 
+## Giftgas og sygdomssporer (resist-indeks 5 for gift, 4 for sygdom).
+## Originalen rammer, når rulningen er UNDER halvdelen af modstanden, så høj modstand giver
+## STØRRE risiko og 0 % aldrig rammes (en fejl, se OpenDejenol FIDELITY.md, "monOpenChest:
+## poison gas and disease spores read backwards"). Med Display.fix_traps (standard) bruges
+## samme slag som gift og sygdom i kamp: man rammes, når 1-100 er over modstanden.
+func trap_ailment_hits(v: Dictionary, idx: int) -> bool:
+	if Display.fix_traps:
+		return rng.randi_range(1, 100) > resist_of(v, idx)
+	return rng.randf() * 100.0 < resist_of(v, idx) / 2.0
+
+
 ## Fælderne som i originalen (ChestTraps.Spring via OpenDejenol). De fire første rammer hele
 ## gruppen, resten kun den der åbnede.
 func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
@@ -3876,10 +3887,9 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var lines := ["[color=#b00000]%s[/color]" % TRAPS[t]]
 	match t:
 		1, 2:
-			# Som skrevet i originalen rammes man, når rulningen er UNDER halvdelen af modstanden.
 			Sound.play("POISON" if t == 1 else "DISEASE")
 			for v in alive_members():
-				if rng.randf() * 100.0 < resist_of(v, 5 if t == 1 else 4) / 2.0:
+				if trap_ailment_hits(v, 5 if t == 1 else 4):
 					v["ail"]["poison" if t == 1 else "disease"] = dl
 		3, 4:
 			Sound.play("EXPLOS" if t == 3 else "FIRE")

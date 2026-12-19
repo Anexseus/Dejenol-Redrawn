@@ -424,10 +424,11 @@ func _show_about() -> void:
 # --- Options ---------------------------------------------------------------
 
 func _show_options() -> void:
-	_open_dialog("Options", 780)
+	_open_dialog("Options", 1120)
 	var cols := UI.hbox(12)
 	dbox.add_child(cols)
-	# Venstre kolonne: musik og (under den) Mordor II-billederne, så vinduet ikke bliver for højt.
+	# Tre kolonner, så vinduet ikke bliver højere end skærmen (OK-knappen skal kunne nås):
+	# musik, opdatering og sprog | visning og originalens fejl | Mordor-data og Mordor II-billeder.
 	var leftc := UI.vbox(8)
 	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(leftc)
@@ -468,9 +469,6 @@ func _show_options() -> void:
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
 	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
-	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
-	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
-	bd.add_child(fx)
 	bd.add_child(Display.combat_speed_row())
 	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
 	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
@@ -499,7 +497,6 @@ func _show_options() -> void:
 	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
-	# Opdatering og sprog i venstre kolonne, så vinduet ikke bliver højere end skærmen.
 	var gu := UI.group("Updates")
 	leftc.add_child(gu)
 	var bu := UI.group_body(gu)
@@ -527,9 +524,21 @@ func _show_options() -> void:
 	lang_pick.custom_minimum_size.x = 150
 	lang_pick.item_selected.connect(_set_language)
 	b0.add_child(lang_pick)
+	# Rettelser af fejl i originalen, i deres egen gruppe, så Display-kolonnen ikke bliver for høj.
+	var gf := UI.group("Original Bugs")
+	side.add_child(gf)
+	var bf := UI.group_body(gf)
+	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
+	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
+	bf.add_child(fx)
+	var ft := _check("Fix: Chest Trap Resistance", Display.fix_traps, func(on: bool): Display.set_fix_traps(on))
+	ft.tooltip_text = "The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat."
+	bf.add_child(ft)
+	var third := UI.vbox(8)
+	cols.add_child(third)
 	var g2 := UI.group("Mordor Data")
 	g2.custom_minimum_size.x = 300
-	side.add_child(g2)
+	third.add_child(g2)
 	var b2 := UI.group_body(g2)
 	mordor_status = UI.wrap_label("", 13, UI.DIM)
 	b2.add_child(mordor_status)
@@ -552,7 +561,7 @@ func _show_options() -> void:
 	_update_status()
 	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
-	leftc.add_child(g3)
+	third.add_child(g3)
 	var b3 := UI.group_body(g3)
 	m2_status = UI.wrap_label("", 13, UI.DIM)
 	b3.add_child(m2_status)
@@ -571,7 +580,6 @@ func _show_options() -> void:
 	b3.add_child(mrow2)
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
-	leftc.move_child(g3, 1)   # musik, Mordor II, opdatering, sprog
 	_update_m2()
 	_buttons([["OK", _close]])
 
