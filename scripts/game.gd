@@ -640,6 +640,22 @@ func item_ad(c: Dictionary) -> Vector2:
 	return Vector2(a, d)
 
 
+## Butikkens sammenligning: hvad sker der med karakterens Att/Def, hvis den tager tingen på i
+## stedet for det, den har på nu? {ok, slot, old, da, dd} (ok = false: kan ikke sammenlignes).
+func compare_item(c: Dictionary, id: String) -> Dictionary:
+	if not c.has("name") or not DB.ITEMS.has(id):
+		return {"ok": false}
+	var slot := item_slot(id)
+	if slot == "" or slot == "misc" or not DB.SLOTS.has(slot):
+		return {"ok": false}
+	var now := item_ad(c)
+	var c2 := c.duplicate()
+	c2[slot] = id
+	var then := item_ad(c2)
+	return {"ok": true, "slot": slot, "old": String(c.get(slot, "")),
+		"da": int(then.x - now.x), "dd": int(then.y - now.y)}
+
+
 func char_atk(c: Dictionary) -> int:
 	var sa := 0 if is_paralyzed(c) else stats_ad(c)
 	return maxi(0, roundi(BASE_AD + sa + guild_ad(c).x + item_ad(c).x))
