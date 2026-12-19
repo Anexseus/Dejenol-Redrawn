@@ -1177,16 +1177,15 @@ func _build_hud() -> void:
 	# Pile øverst til at se de andre niveauer, gruppen har været på (som på det store kort).
 	var mbody := UI.vbox(2)
 	UI.window_body(map_win).add_child(mbody)
-	var mbar := UI.hbox(4)
+	var mbar := UI.hbox(0)
 	mbar.alignment = BoxContainer.ALIGNMENT_CENTER
 	mbody.add_child(mbar)
-	mbar.add_child(UI.button(" ▲ ", func(): _mini_level(-1)))
-	mini_lbl = UI.button("", func(): _mini_show(Game.depth))
-	mini_lbl.flat = true
+	mbar.add_child(_mini_btn("▲", func(): _mini_level(-1)))
+	mini_lbl = _mini_btn("", func(): _mini_show(Game.depth))
 	mini_lbl.tooltip_text = "Click to show the level you are on."
-	mini_lbl.custom_minimum_size.x = 90
+	mini_lbl.custom_minimum_size.x = 64
 	mbar.add_child(mini_lbl)
-	mbar.add_child(UI.button(" ▼ ", func(): _mini_level(1)))
+	mbar.add_child(_mini_btn("▼", func(): _mini_level(1)))
 	mbody.add_child(UI.expand(automap))
 	_mini_show(Game.depth)
 
@@ -1216,6 +1215,26 @@ func _build_hud() -> void:
 
 var map_win: PanelContainer
 var mini_lbl: Button
+
+
+## Små, flade knapper til minimappets linje (de almindelige knapper er for store her).
+func _mini_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 11)
+	var st := StyleBoxEmpty.new()
+	st.content_margin_left = 4
+	st.content_margin_right = 4
+	for n in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(n, st)
+	for n in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(n, UI.SKIN_TEXT if UI.skinned else UI.TEXT)
+	b.add_theme_color_override("font_hover_color", UI.GOLD)
+	b.custom_minimum_size = Vector2(18, 14)
+	b.pressed.connect(cb)
+	return b
 
 
 ## Minimappets niveau: d = det niveau, der vises (det, man står på, følger med, når man skifter).
