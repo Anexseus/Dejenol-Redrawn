@@ -16,8 +16,6 @@ var buy_info_btn: Button
 var exit_btn: Button
 var buy_item: Label
 var buy_cost: Label
-## Sammenligning med det, den aktive karakter har på (Att/Def før og efter).
-var buy_cmp: Label
 var search: LineEdit
 var selected_buy := ""
 ## Den valgte hylde: "u", "g", "n" eller "e".
@@ -173,8 +171,6 @@ func _ready() -> void:
 	scroll.add_child(buy_box)
 	buy_item = UI.field("", 100)
 	b4.add_child(_line("Item", buy_item))
-	buy_cmp = UI.field("", 100)
-	b4.add_child(_line("Vs.", buy_cmp))
 	var r5 := UI.hbox(6)
 	buy_cost = UI.field("", 60)
 	r5.add_child(_cap("Cost"))
@@ -472,26 +468,6 @@ func _fill_buy() -> void:
 		if sel:
 			_sel_row_btn = b
 		_row_btns.append(b)
-		# Bedre (+ grøn), dårligere (− rød) eller både og (± gul) end det, karakteren har på.
-		var mk := _cell("", col, sel, HORIZONTAL_ALIGNMENT_CENTER, true)
-		mk.custom_minimum_size.x = 22
-		mk.clip_text = false
-		mk.add_theme_font_size_override("font_size", 18)
-		for n in ["normal", "hover", "pressed", "disabled"]:
-			var st0 := (mk.get_theme_stylebox(n) as StyleBoxFlat).duplicate() as StyleBoxFlat
-			st0.content_margin_left = 0
-			st0.content_margin_right = 0
-			mk.add_theme_stylebox_override(n, st0)
-		mk.set_meta("pad_skip", true)
-		mk.pressed.connect(_pick_buy.bind(id, ""))
-		var cmp := Game.compare_item(c, id) if usable else {"ok": false}
-		if bool(cmp.get("ok", false)):
-			var m := cmp_mark(int(cmp["da"]), int(cmp["dd"]))
-			mk.text = String(m[0])
-			for n in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-				mk.add_theme_color_override(n, m[1])
-			b.tooltip_text = cmp_text(cmp)
-		row.add_child(mk)
 		row.add_child(b)
 		var st := Game.stock_of(id)
 		if fixed and int(st["u"]) > 0:
@@ -566,23 +542,6 @@ func _cell(text: String, col: Color, sel: bool, align: int, bold: bool) -> Butto
 var _bold: FontVariation
 
 
-## [tegn, farve] for en ændring i Att/Def.
-static func cmp_mark(da: int, dd: int) -> Array:
-	if da >= 0 and dd >= 0 and da + dd > 0:
-		return ["+", Color(0.0, 0.55, 0.0)]
-	if da <= 0 and dd <= 0 and da + dd < 0:
-		return ["−", Color(0.75, 0.0, 0.0)]
-	if da != 0 or dd != 0:
-		return ["±", Color(0.75, 0.55, 0.0)]
-	return ["=", UI.DIM]
-
-
-static func cmp_text(cmp: Dictionary) -> String:
-	var old := String(cmp.get("old", ""))
-	var vs: String = String(DB.ITEMS[old]["name"]) if old != "" and DB.ITEMS.has(old) else "(nothing)"
-	return "Att %+d  Def %+d  vs. %s" % [int(cmp["da"]), int(cmp["dd"]), vs]
-
-
 func _bold_font(c: Control) -> Font:
 	if _bold == null:
 		_bold = FontVariation.new()
@@ -595,11 +554,7 @@ func _update_buy_fields() -> void:
 	if selected_buy == "":
 		buy_item.text = ""
 		buy_cost.text = ""
-		buy_cmp.text = ""
 		return
-	var cmp := Game.compare_item(Game.active_char(), selected_buy) if Game.usable_by(Game.active_char(), selected_buy) else {"ok": false}
-	buy_cmp.text = cmp_text(cmp) if bool(cmp.get("ok", false)) else ""
-	buy_cmp.add_theme_color_override("font_color", cmp_mark(int(cmp.get("da", 0)), int(cmp.get("dd", 0)))[1] if bool(cmp.get("ok", false)) else UI.TEXT)
 	var n := Game.stock_count(selected_buy, selected_align)
 	buy_item.text = String(DB.ITEMS[selected_buy]["name"])
 	buy_cost.text = "%d(%s)   %s" % [n, selected_align, Game.fmt(Game.store_price(selected_buy, selected_align))]
