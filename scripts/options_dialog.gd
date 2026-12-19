@@ -74,6 +74,7 @@ func _ready() -> void:
 	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
 	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
 	bd.add_child(fx)
+	bd.add_child(Display.combat_speed_row())
 	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
 	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
 	bd.add_child(bo)

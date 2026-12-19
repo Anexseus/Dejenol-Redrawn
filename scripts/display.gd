@@ -43,6 +43,10 @@ static var modern := true
 static var touch_pad := OS.has_feature("mobile")
 ## Spørg GitHub om en ny version, når hovedmenuen vises (én gang pr. kørsel).
 static var check_updates := true
+## Kampfart: 1 = originalens tempo (én runde i sekundet), 2 = dobbelt så hurtigt osv.
+static var combat_speed := 1.0
+const COMBAT_SPEEDS := [[1.0, "Normal (original)", "Normal (originalen)"], [1.5, "Fast", "Hurtig"],
+	[2.0, "Faster", "Hurtigere"], [3.0, "Fastest", "Hurtigst"]]
 static var _loaded := false
 
 
@@ -81,12 +85,13 @@ static func load_settings() -> void:
 		hd = true
 		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
 		check_updates = bool(d.get("check_updates", true))
+		combat_speed = clampf(float(d.get("combat_speed", 1.0)), 1.0, 3.0)
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
 		f.close()
 
 
@@ -205,6 +210,33 @@ static func set_classic_icons(on: bool) -> void:
 ## Skal genstandslisterne vise ikoner? Altid i moderne, kun efter valg i klassisk.
 static func item_icons() -> bool:
 	return modern or classic_icons
+
+
+static func set_combat_speed(v: float) -> void:
+	combat_speed = clampf(v, 1.0, 3.0)
+	save_settings()
+
+
+## Sekunder pr. kamprunde med den valgte fart.
+static func combat_round_time(base: float) -> float:
+	return base / maxf(1.0, combat_speed)
+
+
+## Vælgeren til Options (både Game Options og hovedmenuens Options).
+static func combat_speed_row() -> Control:
+	var row := UI.hbox(6)
+	var da := Lang.lang() == "da"
+	row.add_child(UI.label("Kampfart" if da else "Combat Speed", 14))
+	var pick := OptionButton.new()
+	for i in COMBAT_SPEEDS.size():
+		pick.add_item(String(COMBAT_SPEEDS[i][2 if da else 1]))
+		if is_equal_approx(float(COMBAT_SPEEDS[i][0]), combat_speed):
+			pick.select(i)
+	pick.tooltip_text = ("Hvor hurtigt kamprunderne kommer. Originalen har én runde i sekundet." if da
+		else "How fast the combat rounds come. The original has one round per second.")
+	pick.item_selected.connect(func(i: int): set_combat_speed(float(COMBAT_SPEEDS[i][0])))
+	row.add_child(pick)
+	return row
 
 
 static func set_check_updates(on: bool) -> void:

@@ -141,7 +141,7 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("v_separation", 5)
 	footer.add_child(buttons)
 	timer = Timer.new()
-	timer.wait_time = ROUND_TIME
+	timer.wait_time = Display.combat_round_time(ROUND_TIME)
 	timer.timeout.connect(_on_tick)
 	add_child(timer)
 
@@ -235,7 +235,7 @@ func _begin_round() -> void:
 	menu_open = false
 	_show_actions()
 	_refresh_view()
-	timer.start()
+	timer.start(Display.combat_round_time(ROUND_TIME))
 
 
 func _on_tick() -> void:
