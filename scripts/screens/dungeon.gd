@@ -1174,7 +1174,21 @@ func _build_hud() -> void:
 	automap = Automap.new()
 	automap.set("dungeon", self)
 	automap.set("on_double", _open_big_map)
-	UI.window_body(map_win).add_child(UI.expand(automap))
+	# Pile øverst til at se de andre niveauer, gruppen har været på (som på det store kort).
+	var mbody := UI.vbox(2)
+	UI.window_body(map_win).add_child(mbody)
+	var mbar := UI.hbox(4)
+	mbar.alignment = BoxContainer.ALIGNMENT_CENTER
+	mbody.add_child(mbar)
+	mbar.add_child(UI.button(" ▲ ", func(): _mini_level(-1)))
+	mini_lbl = UI.button("", func(): _mini_show(Game.depth))
+	mini_lbl.flat = true
+	mini_lbl.tooltip_text = "Click to show the level you are on."
+	mini_lbl.custom_minimum_size.x = 90
+	mbar.add_child(mini_lbl)
+	mbar.add_child(UI.button(" ▼ ", func(): _mini_level(1)))
+	mbody.add_child(UI.expand(automap))
+	_mini_show(Game.depth)
 
 	# --- Party Information ---
 	var pw := UI.window("Party Information", UI.INFO_BG)
@@ -1201,6 +1215,30 @@ func _build_hud() -> void:
 
 
 var map_win: PanelContainer
+var mini_lbl: Button
+
+
+## Minimappets niveau: d = det niveau, der vises (det, man står på, følger med, når man skifter).
+func _mini_show(d: int) -> void:
+	automap.set("show_depth", 0 if d == Game.depth else d)
+	automap.set("plotted_level", -1)
+	automap.queue_redraw()
+	if mini_lbl != null:
+		mini_lbl.text = "Level %d" % d
+	UI.set_window_title(map_win, "Automap (Level %d)" % d)
+
+
+## ▲/▼: forrige/næste niveau blandt dem, gruppen har været på.
+func _mini_level(delta: int) -> void:
+	var levels := []
+	for d in range(1, DB.MAX_DEPTH + 1):
+		if d == Game.depth or not Game.explored_for(d).is_empty():
+			levels.append(d)
+	var cur := int(automap.get("show_depth"))
+	if cur <= 0:
+		cur = Game.depth
+	var i := clampi(levels.find(cur) + delta, 0, levels.size() - 1)
+	_mini_show(int(levels[i]))
 var map_big := false
 var desk: Control
 var view_win: PanelContainer
@@ -1725,6 +1763,8 @@ func _ask_exit() -> void:
 
 func _redraw_maps() -> void:
 	automap.queue_redraw()
+	if mini_lbl != null and int(automap.get("show_depth")) <= 0 and mini_lbl.text != "Level %d" % Game.depth:
+		_mini_show(Game.depth)
 	if big_am != null and is_instance_valid(big_am):
 		big_am.queue_redraw()
 		# Viser det store kort det niveau, man er på, følger det med, hvor man går.
