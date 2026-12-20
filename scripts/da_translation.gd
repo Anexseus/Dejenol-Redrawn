@@ -46,8 +46,6 @@ const EXACT := {
 	"Characters": "Karakterer",
 	"Charisma": "Karisma",
 	"Choose Portrait": "Vælg portræt",
-	"My Race & Sex": "Min race og køn",
-	"My Race": "Min race",
 	"Choose your Mordor II folder": "Vælg din Mordor II-mappe",
 	"Class": "Klasse",
 	"Click to see all portraits": "Klik for at se alle portrætter",

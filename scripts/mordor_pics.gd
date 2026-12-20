@@ -506,6 +506,34 @@ static func race_portraits(race: String, gender: String = "") -> Array:
 	return out
 
 
+## Portrætterne til vælgerens filtre. race og gender er "" for alle. Mordor II's 24 (uden race)
+## kommer kun med, når alle racer vises og de kan vælges.
+static func filter_portraits(race: String, gender: String) -> Array:
+	var out := []
+	for n in portrait_list():
+		if is_race_portrait(n):
+			var r: int = n - RACE_FIRST
+			if race != "" and RACE_KEYS[r / PER_RACE] != race_key(race):
+				continue
+			if gender != "" and (("f" if (r % PER_RACE) < 3 else "m") != gender):
+				continue
+		else:
+			if race != "":
+				continue
+			if gender != "" and (("f" if n <= 8 else "m") != gender):
+				continue
+		out.append(n)
+	return out
+
+
+## Racens navn som i spillet (fx "Dværg" på dansk), ellers nøglen med stort.
+static func race_label(key: String) -> String:
+	for id in DB.RACES:
+		if race_key(String(id)) == key and String(id).to_lower().trim_prefix("r_") == key:
+			return String(DB.RACES[id].get("name", key.capitalize()))
+	return key.capitalize()
+
+
 ## Tekst til portrættet, fx "Dwarf, Female 2".
 static func portrait_name(n: int) -> String:
 	if not is_race_portrait(n):

@@ -35,23 +35,31 @@ func _run() -> void:
 	_ok(P.portrait_of({"race": "r_gnome", "gender": "f", "portrait": 5}) == P.race_portrait("gnome", "f"), "gammel figur får racens portræt")
 	_ok(P.portrait_of({"race": "r_gnome", "gender": "f", "portrait": 70}) == 70, "valgt raceportræt beholdes, også fra en anden race")
 	_ok(P.portrait_of({"race": "r_osiri", "gender": "m"}) == P.race_portrait("osiri", "m"), "figur uden portræt")
-	# Vælgeren: race og køn først, så hele racen og alle.
+	# Vælgeren: dropdowns for race og køn, fra start figurens egne.
 	var PP = load("res://scripts/portrait_picker.gd")
 	var picked := [0]
 	var d = PP.open(root, 31, func(n: int): picked[0] = n, "r_gnome", "f")
 	await process_frame
 	_ok(d._buttons.size() == 3, "vælgeren viser først race og køn (3)")
-	d._set_show(PP.Show.RACE)
+	_ok(d._race_opt.selected == 4 and d._sex_opt.selected == 2, "dropdowns står på Gnome og Female")
+	d._sex_opt.select(0)
+	d._sex_opt.item_selected.emit(0)
 	await process_frame
-	_ok(d._buttons.size() == 6, "Min race viser 6")
-	d._set_show(PP.Show.ALL)
+	_ok(d._buttons.size() == 6, "race Gnome, køn All viser 6")
+	d._race_opt.select(0)
+	d._race_opt.item_selected.emit(0)
 	await process_frame
-	_ok(d._buttons.size() == 54, "Alle viser 54")
-	(d._buttons[5] as Button).pressed.emit()
-	_ok(picked[0] == 30, "klik vælger portrættet")
+	_ok(d._buttons.size() == 54, "race All, køn All viser 54")
+	d._sex_opt.select(1)
+	d._sex_opt.item_selected.emit(1)
+	await process_frame
+	_ok(d._buttons.size() == 27, "race All, køn Male viser 27")
+	(d._buttons[0] as Button).pressed.emit()
+	_ok(picked[0] == 28, "klik vælger portrættet")
 	var d2 = PP.open(root, 25, func(_n): pass)
 	await process_frame
-	_ok(d2._buttons.size() == 54, "uden race vises alle")
+	_ok(d2._buttons.size() == 54 and d2._race_opt.selected == 0, "uden race vises alle")
 	d2.close()
+	_ok(P.filter_portraits("", "f").size() == 27, "filter: alle kvinder")
 	print("FEJL: %d" % fails)
 	quit(1 if fails > 0 else 0)

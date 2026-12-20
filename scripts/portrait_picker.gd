@@ -6,38 +6,34 @@ extends CenterContainer
 
 ## To racer (12 portrætter) pr. række, når alle vises.
 const COLS := 12
-enum Show { RACE_SEX, RACE, ALL }
 
 var current := 1
 var on_pick: Callable
+## Filtrene: racens nøgle ("human" ...) og køn ("f"/"m"); "" = alle.
 var race := ""
 var gender := ""
-var show := Show.ALL
 var _buttons: Array = []
 var _body: VBoxContainer
 var _grid: GridContainer
 var _win: Control
+var _race_opt: OptionButton
+var _sex_opt: OptionButton
 
 
-## race og gender er figurens (fx "r_dwarf" og "f"). Uden dem vises alle portrætter.
+## race_id og sex er figurens (fx "r_dwarf" og "f"), som vælges i dropdownene fra start.
+## Uden dem vises alle portrætter.
 static func open(parent: Node, cur: int, cb: Callable, race_id: String = "", sex: String = "") -> PortraitPicker:
 	var d := PortraitPicker.new()
 	d.current = cur
 	d.on_pick = cb
-	d.race = race_id
+	d.race = MordorPics.race_key(race_id) if race_id != "" else ""
 	d.gender = sex
-	d.show = Show.RACE_SEX if race_id != "" and sex != "" else Show.ALL
 	parent.add_child(d)
 	return d
 
 
 func _list() -> Array:
-	match show:
-		Show.RACE_SEX:
-			return MordorPics.race_portraits(race, gender)
-		Show.RACE:
-			return MordorPics.race_portraits(race)
-	return MordorPics.portrait_list()
+	return MordorPics.filter_portraits(race, gender)
 
 
 func _ready() -> void:
@@ -62,17 +58,33 @@ func _ready() -> void:
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(row)
-	if race != "":
-		if gender != "":
-			row.add_child(UI.button("My Race & Sex", _set_show.bind(Show.RACE_SEX), 130))
-		row.add_child(UI.button("My Race", _set_show.bind(Show.RACE), 110))
-	row.add_child(UI.button("All", _set_show.bind(Show.ALL), 90))
+	# Race: hver race + All. Køn: Male, Female + All.
+	row.add_child(UI.label("Race", 15))
+	var ro := OptionButton.new()
+	ro.focus_mode = Control.FOCUS_NONE
+	ro.custom_minimum_size.x = 140
+	ro.add_item("All")
+	for k in MordorPics.RACE_KEYS:
+		ro.add_item(MordorPics.race_label(k))
+	ro.select(MordorPics.RACE_KEYS.find(race) + 1 if race != "" else 0)
+	ro.item_selected.connect(func(i: int):
+		race = "" if i == 0 else String(MordorPics.RACE_KEYS[i - 1])
+		_fill())
+	row.add_child(ro)
+	row.add_child(UI.label("Sex", 15))
+	var so := OptionButton.new()
+	so.focus_mode = Control.FOCUS_NONE
+	so.custom_minimum_size.x = 110
+	for it in ["All", "Male", "Female"]:
+		so.add_item(it)
+	so.select(["", "m", "f"].find(gender) if gender in ["", "m", "f"] else 0)
+	so.item_selected.connect(func(i: int):
+		gender = ["", "m", "f"][i]
+		_fill())
+	row.add_child(so)
 	row.add_child(UI.button("Cancel", close, 120))
-	_fill()
-
-
-func _set_show(s: Show) -> void:
-	show = s
+	_race_opt = ro
+	_sex_opt = so
 	_fill()
 
 
@@ -81,7 +93,7 @@ func _fill() -> void:
 		(b as Node).queue_free()
 	_buttons.clear()
 	var lst := _list()
-	var cols := mini(COLS, lst.size())
+	var cols := clampi(lst.size(), 1, COLS)
 	_grid.columns = cols
 	var rows := ceili(float(lst.size()) / cols)
 	var vp := get_viewport().get_visible_rect().size

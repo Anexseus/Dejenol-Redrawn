@@ -172,7 +172,7 @@ func _tab_stats(c: Dictionary) -> void:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.tooltip_text = "Click: choose from all portraits   Right-click: previous   Middle-click: next"
 	pic.mouse_filter = Control.MOUSE_FILTER_STOP
-	UI.add_frame(pic, "portrait")
+	# Ingen ramme: raceportrætterne har ingen baggrund og fader ud forneden.
 	pic.gui_input.connect(func(ev: InputEvent):
 		var mb := ev as InputEventMouseButton
 		if mb == null or not mb.pressed:
