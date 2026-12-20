@@ -195,6 +195,7 @@ var pad_mode := false
 var pad_party: HBoxContainer
 var pad_desc: Label
 var pad_sheet := false
+var pad_sheet_ui: PadSheet
 var pad_prompts: VBoxContainer
 
 const PAD_DESC := {
@@ -330,12 +331,10 @@ func _build_pad_town() -> void:
 	sheets.changed_fn = _refresh_rest
 	add_child(sheets)
 	sheets.build()
-	UI.place(sheets.char_win, 0.06, 0.05, 0.42, 0.95 - PAD_STRIP)
-	UI.place(sheets.obj_win, 0.42, 0.05, 0.94, 0.95 - PAD_STRIP)
-	desk.add_child(sheets.char_win)
-	desk.add_child(sheets.obj_win)
-	sheets.char_win.visible = false
-	sheets.obj_win.visible = false
+	pad_sheet_ui = PadSheet.new()
+	pad_sheet_ui.setup(sheets)
+	desk.add_child(pad_sheet_ui)
+	pad_sheet_ui.anchor_bottom = 1.0 - PAD_STRIP
 	_pad_prompts()
 
 
@@ -359,20 +358,15 @@ func _refresh_pad_party() -> void:
 ## L3: karakterark og taske frem/væk.
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
-	sheets.char_win.visible = pad_sheet
-	sheets.obj_win.visible = pad_sheet
 	city_grid.get_parent().visible = not pad_sheet
+	pad_prompts.visible = not pad_sheet
 	if pad_sheet:
-		sheets.refresh()
-		Pad.enable_focus(sheets.char_win)
-		Pad.enable_focus(sheets.obj_win)
-		var f := Pad.first_focusable(sheets.obj_win)
+		pad_sheet_ui.open()
+	else:
+		pad_sheet_ui.close()
+		var f := pad_first()
 		if f != null:
 			f.grab_focus()
-	else:
-		var fo := get_viewport().gui_get_focus_owner()
-		if fo != null:
-			fo.release_focus()
 	_pad_prompts()
 
 
@@ -392,13 +386,18 @@ func _pad_town_input(event: InputEvent) -> bool:
 		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		_switch_to(posmod(Game.active + step, Game.party.size()))
 		if pad_sheet:
-			sheets.refresh()
+			pad_sheet_ui.refresh()
+			pad_sheet_ui.focus_first()
 		return true
 	var b := event as InputEventJoypadButton
 	if b == null or not b.pressed or has_popup():
 		return false
+	if pad_sheet and pad_sheet_ui.busy():
+		return false
 	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B):
 		_pad_toggle_sheet()
+		return true
+	if pad_sheet and pad_sheet_ui.handle(event):
 		return true
 	if b.button_index == JOY_BUTTON_B and not pad_sheet:
 		_ask_quit()
@@ -424,7 +423,7 @@ func pad_first() -> Control:
 	if has_popup():
 		return Pad.first_focusable(_popup)
 	if pad_sheet:
-		return Pad.first_focusable(sheets.obj_win)
+		return pad_sheet_ui.first_focus()
 	return Pad.first_focusable(city_grid) if city_grid != null else null
 
 
@@ -674,6 +673,8 @@ func _refresh() -> void:
 
 
 func _refresh_rest() -> void:
+	if pad_sheet_ui != null:
+		pad_sheet_ui.update()
 	var c := _cur()
 	if not c.has("name"):
 		return

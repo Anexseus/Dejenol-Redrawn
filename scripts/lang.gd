@@ -53,6 +53,9 @@ static func t(s: String) -> String:
 
 
 const EN := {
+	"Den ting kan ikke lægges på en buffer.": "That item can't go on a buffer.",
+	"Detaljer": "Details",
+	"%s: vælg med pinden, slip X for at bruge": "%s: point with the stick, release X to use",
 	"[color=#a09070]Controller: venstre pind = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, L3 = karakter og taske.[/color]": "[color=#a09070]Controller: left stick = walk and turn, LB/RB = side step, A = action, X = spells, L3 = character and bag.[/color]",
 	"Y: saml op (%s)": "Y: pick up (%s)",
 	"A: gå op%s": "A: go up%s",

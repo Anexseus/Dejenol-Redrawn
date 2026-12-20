@@ -1040,7 +1040,8 @@ func _spell_cast() -> void:
 	_changed()
 
 
-func _spell_info() -> void:
+## quiet: kun karaktervinduet tegnes om (controller-arket viser info, mens listen beholder markeringen).
+func _spell_info(quiet := false) -> void:
 	var sid := _sel_spell()
 	if sid == "":
 		return
@@ -1053,6 +1054,9 @@ func _spell_info() -> void:
 		int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 	tab = "misc"
+	if quiet:
+		refresh_char()
+		return
 	_changed()
 
 

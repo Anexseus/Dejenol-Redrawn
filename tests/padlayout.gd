@@ -41,7 +41,42 @@ func _run() -> void:
 	await _wait(10)
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_sheet.png")
+	if d.pad_sheet_ui == null or not d.pad_sheet_ui.visible:
+		print("FEJL: controller-arket blev ikke vist")
+		ok = false
+	for t in d.pad_sheet_ui.TABS.size():
+		d.pad_sheet_ui.step_tab(1)
+		await _wait(2)
+		if t == 1:
+			await RenderingServer.frame_post_draw
+			root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_sheet2.png")
+	if d.pad_sheet_ui.cur != "items":
+		print("FEJL: fanerne går ikke rundt")
+		ok = false
 	d._pad_toggle_sheet()
+	await _wait(3)
+	# Buffer-hjulet: hold X.
+	var xb := InputEventJoypadButton.new()
+	xb.button_index = JOY_BUTTON_X
+	xb.pressed = true
+	d._pad_event(xb)
+	await create_timer(0.6).timeout
+	if d.wheel == null:
+		print("FEJL: buffer-hjulet åbnede ikke")
+		ok = false
+	else:
+		d.wheel.set_dir(Vector2(1, 0))
+		await _wait(3)
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_wheel.png")
+	var xr := InputEventJoypadButton.new()
+	xr.button_index = JOY_BUTTON_X
+	xr.pressed = false
+	d._pad_event(xr)
+	await _wait(3)
+	if d.wheel != null:
+		print("FEJL: buffer-hjulet lukkede ikke")
+		ok = false
 	# Tilbage til mus: en tydelig musebevægelse skifter layoutet.
 	var mm := InputEventMouseMotion.new()
 	mm.relative = Vector2(200, 0)

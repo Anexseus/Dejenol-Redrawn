@@ -1255,6 +1255,7 @@ var pad_party: HBoxContainer
 var pad_prompts: VBoxContainer
 var pad_hint: PanelContainer
 var pad_sheet := false
+var pad_sheet_ui: PadSheet
 var pad_mode := false   # denne skærm er bygget med controller-layoutet
 
 
@@ -1413,12 +1414,11 @@ func _build_pad_hud() -> void:
 	sheets.use_fn = _use_entry
 	add_child(sheets)
 	sheets.build()
-	UI.place(sheets.char_win, 0.06, 0.05, 0.42, 0.95 - PAD_STRIP)
-	UI.place(sheets.obj_win, 0.42, 0.05, 0.94, 0.95 - PAD_STRIP)
-	desk.add_child(sheets.char_win)
-	desk.add_child(sheets.obj_win)
-	sheets.char_win.visible = false
-	sheets.obj_win.visible = false
+	# Arket i controllerens eget design: faner, portrætkort, liste og detaljer (PadSheet).
+	pad_sheet_ui = PadSheet.new()
+	pad_sheet_ui.setup(sheets)
+	desk.add_child(pad_sheet_ui)
+	pad_sheet_ui.anchor_bottom = 1.0 - PAD_STRIP
 	_pad_update_prompts()
 
 
@@ -1430,9 +1430,9 @@ func _pad_update_prompts() -> void:
 	if pad_sheet:
 		list = [["B", "Close"], ["LT RT", "Other character"]]
 	elif in_combat:
-		list = [["A", "Fight"], ["X", "Cast / Use…"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
+		list = [["A", "Fight"], ["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
 	else:
-		list = [["X", "Cast / Use…"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
+		list = [["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["VIEW", "Big map"], ["MENU", "Game Options"]]
 	PadHud.fill_prompts(pad_prompts, list)
 
@@ -1493,30 +1493,91 @@ func _pad_order_text(i: int) -> String:
 ## L3: karakterark og taske frem/væk (controlleren styrer så vinduerne).
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
-	sheets.char_win.visible = pad_sheet
-	sheets.obj_win.visible = pad_sheet
 	pad_hint.visible = not pad_sheet and hint_label.text != "" and not in_combat
+	pad_prompts.visible = not pad_sheet
 	if pad_sheet:
-		sheets.refresh()
-		Pad.enable_focus(sheets.char_win)
-		Pad.enable_focus(sheets.obj_win)
-		var f := Pad.first_focusable(sheets.obj_win)
-		if f == null:
-			f = Pad.first_focusable(sheets.char_win)
-		if f != null:
-			f.grab_focus()
+		pad_sheet_ui.open()
 	else:
-		var fo := get_viewport().gui_get_focus_owner()
-		if fo != null:
-			fo.release_focus()
+		pad_sheet_ui.close()
 	_pad_update_prompts()
+
+
+# --- Buffer-hjulet (controller-layout) ------------------------------------------------
+## Hold X: hjulet med den valgte karakters buffers. Pinden peger, slip X bruger bufferen,
+## B fortryder. Et kort tryk på X åbner Cast/Use-menuen som før.
+
+const WHEEL_HOLD := 0.3
+var wheel: BufferWheel
+var _x_down := false
+var _x_time := 0.0
+
+
+func _wheel_tick(delta: float) -> void:
+	if not _x_down:
+		return
+	if wheel == null:
+		_x_time += delta
+		if _x_time >= WHEEL_HOLD and not Game.party.is_empty() and _overlay() == null:
+			_wheel_open()
+		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_Y))
+	if v.length() < 0.5:
+		v = Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
+	wheel.set_dir(v)
+
+
+func _wheel_open() -> void:
+	wheel = BufferWheel.new()
+	wheel.setup(Game.active_char(), Game.hotkeys())
+	add_child(wheel)
+
+
+func _wheel_close() -> void:
+	if wheel != null:
+		wheel.queue_free()
+		wheel = null
+
+
+## X sluppet, B, D-pad og pinde, mens hjulet er åbent. true = hændelsen er brugt.
+func _wheel_event(event: InputEvent) -> bool:
+	var b := event as InputEventJoypadButton
+	if b != null and b.button_index == JOY_BUTTON_X and not b.pressed and _x_down:
+		_x_down = false
+		if wheel == null:
+			if _overlay() == null:
+				_spell_button()
+			return true
+		var n := wheel.chosen()
+		_wheel_close()
+		if n >= 0:
+			_hotkey(n)
+		return true
+	if wheel == null:
+		return false
+	if b != null and b.pressed:
+		match b.button_index:
+			JOY_BUTTON_B:
+				_x_down = false
+				_wheel_close()
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP:
+				wheel.step(-1)
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN:
+				wheel.step(1)
+		return true
+	# Pindene styrer hjulet, ikke gruppen.
+	return event is InputEventJoypadMotion and (event as InputEventJoypadMotion).axis in \
+		[JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
 
 
 ## Med karakterarket åbent: B/L3 lukker, LT/RT skifter karakter. Resten styrer vinduerne.
 func _pad_sheet_event(event: InputEvent) -> bool:
+	if pad_sheet_ui.busy():
+		return false
 	var b := event as InputEventJoypadButton
-	if b != null and b.button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_STICK]:
+	if b != null and b.pressed and b.button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_STICK]:
 		_pad_toggle_sheet()
+		return true
+	if pad_sheet_ui.handle(event):
 		return true
 	var mo := event as InputEventJoypadMotion
 	if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
@@ -1527,7 +1588,8 @@ func _pad_sheet_event(event: InputEvent) -> bool:
 			_prev_char()
 		else:
 			_next_char()
-		sheets.refresh()
+		pad_sheet_ui.refresh()
+		pad_sheet_ui.focus_first()
 		return true
 	return false
 
@@ -1535,8 +1597,7 @@ func _pad_sheet_event(event: InputEvent) -> bool:
 ## main.gd: med arket åbent markeres tasken først.
 func pad_first() -> Control:
 	if pad_sheet:
-		var f := Pad.first_focusable(sheets.obj_win)
-		return f if f != null else Pad.first_focusable(sheets.char_win)
+		return pad_sheet_ui.first_focus()
 	return null
 
 
@@ -1777,6 +1838,8 @@ func _pick_char(i: int) -> void:
 
 
 func _sheet_changed() -> void:
+	if pad_sheet_ui != null:
+		pad_sheet_ui.update()
 	_refresh_party()
 	_update_hotkeys()
 
@@ -3449,7 +3512,7 @@ var _stick_dir := -1
 ## Er der et vindue åbent (Cast-menu, Options, stort kort)? Så styrer det controlleren.
 func _overlay() -> Control:
 	if pad_sheet:
-		return sheets.obj_win
+		return pad_sheet_ui
 	for ch in get_children():
 		if ch is CastMenu or ch is OptionsDialog:
 			return ch
@@ -3465,6 +3528,9 @@ func pad_owns_input() -> bool:
 
 
 func _pad_event(event: InputEvent) -> void:
+	if pad_mode and _wheel_event(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not Pad.is_pad(event):
 		# Aftrækkerne sluppet: klar til næste tryk.
 		var mo := event as InputEventJoypadMotion
@@ -3525,7 +3591,12 @@ func _pad_event(event: InputEvent) -> void:
 			elif in_combat:
 				act = func(): combat.call("set_mode", Game.active, "none")
 		JOY_BUTTON_X:
-			act = _spell_button
+			if pad_mode:
+				# Kort tryk = Cast/Use-menuen, holdt nede = buffer-hjulet (_wheel_event/_wheel_tick).
+				_x_down = true
+				_x_time = 0.0
+			else:
+				act = _spell_button
 		JOY_BUTTON_Y:
 			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pickup
 		JOY_BUTTON_LEFT_SHOULDER:
@@ -3551,7 +3622,8 @@ var _pad_group := -1
 
 ## D-pad og venstre pind holdes nede: gå/drej igen og igen, som når en tast holdes.
 func _pad_move(delta: float) -> void:
-	if not Pad.active or _overlay() != null:
+	_wheel_tick(delta)
+	if wheel != null or not Pad.active or _overlay() != null:
 		return
 	var dev := _pad_dev
 	var y := Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)

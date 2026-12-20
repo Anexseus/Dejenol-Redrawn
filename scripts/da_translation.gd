@@ -6,6 +6,12 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"Bag": "Taske",
+	"Tab": "Fane",
+	"Set buffer…": "Læg på buffer…",
+	"Give to…": "Giv til…",
+	"Use / Wear": "Brug / tag på",
+	"Hold: Buffers": "Hold: buffers",
 	"Controller Layout": "Controller-layout",
 	"Always": "Altid",
 	"Never": "Aldrig",
