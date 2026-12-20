@@ -4070,7 +4070,6 @@ func _do_open(c: Dictionary) -> void:
 	var ch := Game.chest_at(Game.depth, Game.pos)
 	if ch.is_empty() or not c.has("name") or not c["alive"]:
 		return
-	Sound.play("OPEN")
 	var res := Game.open_attempt(c, ch)
 	if String(res["text"]) != "":
 		msg(String(res["text"]))
