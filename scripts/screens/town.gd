@@ -378,8 +378,8 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["MENU", "Game Options"],
-			["B", "Quit to title"]])
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Join"],
+			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
 func _refresh_pad_party() -> void:
@@ -452,7 +452,30 @@ func _pad_town_input(event: InputEvent) -> bool:
 	if b.button_index == JOY_BUTTON_B and not pad_sheet:
 		_ask_quit()
 		return true
+	if b.button_index == JOY_BUTTON_Y and not pad_sheet:
+		_pad_join()
+		return true
 	return false
+
+
+## Y: Join med controller – listen over karakterer i byen, koden skrives på skærmtastaturet.
+func _pad_join() -> void:
+	if Game.party.size() >= Game.MAX_PARTY:
+		say(Lang.t("Gruppen er fuld."))
+		return
+	var names := Game.joinable()
+	if names.is_empty():
+		say(Lang.t("Der er ingen andre karakterer i byen, som kan slutte sig til."))
+		return
+	open_popup(PadJoin.make(names, _pad_join_one, close_popup.bind(""), false))
+
+
+func _pad_join_one(nm: String, pw: String) -> String:
+	var m := Game.join(nm, pw)
+	say(m)
+	if Game.in_party(nm):
+		_refresh()
+	return m
 
 
 ## main.gd: byg byen om i det andet layout; en åben bygning åbnes igen.

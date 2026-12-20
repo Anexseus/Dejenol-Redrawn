@@ -135,6 +135,31 @@ func _run() -> void:
 		if is_instance_valid(cm) and not cm.is_queued_for_deletion():
 			print("FEJL: B lukker ikke Cast/Use")
 			ok = false
+	# R3: Join med controller (Rowan venter på samme felt, uden kode).
+	var ro: Dictionary = Gm.party.pop_back()
+	ro["loc"] = [Gm.depth, Gm.pos.x, Gm.pos.y]
+	var r3 := InputEventJoypadButton.new()
+	r3.button_index = JOY_BUTTON_RIGHT_STICK
+	r3.pressed = true
+	d._pad_event(r3)
+	await _wait(8)
+	var jl = d._overlay()
+	if jl == null or not String(jl.get_script().resource_path).ends_with("pad_join.gd"):
+		print("FEJL: R3 åbnede ikke Join")
+		ok = false
+	else:
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_join.png")
+		var a2 := InputEventJoypadButton.new()
+		a2.button_index = JOY_BUTTON_A
+		a2.pressed = true
+		Input.parse_input_event(a2)
+		await _wait(8)
+		if not Gm.in_party("Rowan") or (is_instance_valid(jl) and not jl.is_queued_for_deletion()):
+			print("FEJL: A i Join tog ikke Rowan med")
+			ok = false
+	if not Gm.in_party("Rowan"):
+		Gm.party.append(ro)
 	# Det store kort med controller: VIEW åbner, LT zoomer, B lukker.
 	var vb := InputEventJoypadButton.new()
 	vb.button_index = JOY_BUTTON_BACK

@@ -41,6 +41,35 @@ func _run() -> void:
 	PadS.layout_pad = true
 	Gm.goto("town", {})
 	await _wait(20)
+	# Join med controller: Y åbner listen, A spørger om koden på tastaturet.
+	var bj: Dictionary = Gm.create_character("Bjorn", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
+	bj["pw"] = Gm.pw_hash("Q")
+	Gm.roster["Bjorn"] = bj
+	_key(JOY_BUTTON_Y)
+	await _wait(10)
+	if not main.current.has_popup():
+		print("FEJL: Y åbner ikke Join")
+		ok = false
+	_key(JOY_BUTTON_A)
+	await _wait(4)
+	_key(JOY_BUTTON_START)   # tom kode: forkert
+	await _wait(4)
+	if Gm.in_party("Bjorn") or not main.current.has_popup():
+		print("FEJL: forkert kode gav adgang eller lukkede listen")
+		ok = false
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/bld_join.png")
+	_key(JOY_BUTTON_A)
+	await _wait(4)
+	_key(JOY_BUTTON_A)   # Q
+	await _wait(2)
+	_key(JOY_BUTTON_START)
+	await _wait(6)
+	if not Gm.in_party("Bjorn") or main.current.has_popup():
+		print("FEJL: Join med kode virkede ikke")
+		ok = false
+	Gm.party.pop_back()
+	await _wait(5)
 	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(b, {})
 		await _wait(15)

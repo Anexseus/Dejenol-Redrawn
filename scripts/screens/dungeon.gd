@@ -1462,7 +1462,7 @@ func _pad_update_prompts() -> void:
 			list.push_front(["R3", "Accept join"])
 	else:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
-			["VIEW", "Big map"], ["MENU", "Game Options"]]
+			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
 	PadHud.fill_prompts(pad_prompts, list)
 
 
@@ -1993,6 +1993,31 @@ func _ask_join() -> void:
 		_join_named(nm, code))
 	dlg.canceled.connect(dlg.queue_free)
 	UI.popup_dialog(dlg)
+
+
+## R3 med controller: samme Ask to Join som en liste, og koden skrives på skærmtastaturet.
+func _pad_join() -> void:
+	if in_combat:
+		msg("[color=#c00000]Cannot do that while monsters are in the area![/color]")
+		return
+	if Game.party.size() >= Game.MAX_PARTY:
+		msg("Your party is too full!")
+		return
+	var names := Game.joinable_here(level)
+	if names.is_empty():
+		msg("There is nobody here to join.")
+		return
+	add_child(PadJoin.make(names, _pad_join_one, Callable(), true))
+
+
+func _pad_join_one(nm: String, pw: String) -> String:
+	if not Game.check_pw(Game.roster[nm], pw):
+		return Lang.t("Forkert kode!")
+	for ch in get_children():
+		if ch is PadJoin:
+			ch.queue_free()
+	_join_named(nm, pw)
+	return ""
 
 
 func _join_named(nm: String, code: String) -> void:
@@ -3632,7 +3657,7 @@ func _overlay() -> Control:
 	if pad_sheet:
 		return pad_sheet_ui
 	for ch in get_children():
-		if ch is CastMenu or ch is OptionsDialog:
+		if ch is CastMenu or ch is OptionsDialog or ch is PadJoin:
 			return ch
 		# En dialog (fx teleport): så går controlleren til dialogen.
 		if ch is Window and (ch as Window).visible:
@@ -3730,7 +3755,7 @@ func _pad_event(event: InputEvent) -> void:
 					combat.call("accept_join")
 					_pad_update_prompts()
 			else:
-				act = _next_char
+				act = _pad_join
 		JOY_BUTTON_LEFT_STICK:
 			if pad_mode:
 				act = _pad_toggle_sheet
