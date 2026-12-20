@@ -15,6 +15,11 @@ const CAM_BACK := 0.7
 
 var arrive := false
 var from_town := false
+## Sat ved et niveauskift (trapper, skakt, teleport til et andet niveau og fra byen): rummet,
+## man lander i, læses straks, så dets monstre står der med det samme. Originalens
+## mdrmazShowMaze kører efter hvert niveauskift (MAINMOD2.BAS:3968-3969, 3988-3989;
+## OpenDejenol DungeonWindow.ChangeLevel/SettleArea).
+var enter_room := false
 var start_msg := ""
 ## Beskederne overlever et niveauskift (skærmen bygges forfra); ny tur fra byen starter forfra.
 static var _log_hist: Array = []
@@ -53,6 +58,7 @@ var hint_label: Label
 func setup(args: Dictionary) -> void:
 	arrive = bool(args.get("arrive", false))
 	from_town = bool(args.get("from_town", false))
+	enter_room = bool(args.get("enter_room", false))
 	start_msg = String(args.get("msg", ""))
 	keep_log = bool(args.get("keep_log", false))
 	if not keep_log:
@@ -128,6 +134,10 @@ func _ready() -> void:
 		if compact:
 			_sync_compact()
 		_refresh_party()
+	elif enter_room and not level["areas"].is_empty():
+		# Trappefeltet hører til rummet: står der monstre, møder man dem med det samme.
+		# Uden dette kom de først, når man havde været ude af rummet og gik ind igen.
+		_check_room.call_deferred(Game.pos)
 
 
 # --- Opbygning af 3D-verdenen -------------------------------------------
@@ -2406,7 +2416,7 @@ func _special_square(p: Vector2i) -> bool:
 			Game.pos = dest if Levels.is_floor(other, dest) else Levels.random_floor(other, Game.rng)
 			_lost_if_unmapped(dest_depth, Game.pos)
 			Sound.play("TELEPORT")
-			Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("[color=#6000a0]Et teleportfelt river jer med til niveau %d![/color]") % dest_depth})
+			Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("[color=#6000a0]Et teleportfelt river jer med til niveau %d![/color]") % dest_depth})
 			return true
 		if not Levels.is_floor(level, dest):
 			dest = Levels.random_floor(level, Game.rng)
@@ -2516,7 +2526,7 @@ func _chute(fall: Array, taken: bool) -> void:
 	Game.depth = target
 	Game.pos = land
 	_lost_if_unmapped(target, Game.pos)
-	Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
+	Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
 		+ (" " + " ".join(lines) if not lines.is_empty() else "")})
 
 
@@ -2988,7 +2998,7 @@ func _go_up() -> void:
 	Game.depth -= 1
 	if not (upper["mordor"] and Levels.is_floor(upper, Game.pos)):
 		Game.pos = upper["down"][0] if not upper["down"].is_empty() else upper["up"][0]
-	Game.goto("dungeon", {"keep_log": true, "msg": Lang.t("I går op til niveau %d.") % Game.depth})
+	Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("I går op til niveau %d.") % Game.depth})
 
 
 func _go_down() -> void:
@@ -3001,7 +3011,7 @@ func _go_down() -> void:
 	var txt := Lang.t("I stiger ned til niveau %d. Luften bliver koldere.") % Game.depth
 	if Game.depth >= DB.MAX_DEPTH and not Game.boss_dead and Display.boss:
 		txt += Lang.t(" Et sted hernede venter Dybets Herre...")
-	Game.goto("dungeon", {"keep_log": true, "arrive": true, "msg": txt})
+	Game.goto("dungeon", {"keep_log": true, "arrive": true, "enter_room": true, "msg": txt})
 
 
 # --- Kister ---------------------------------------------------------------
