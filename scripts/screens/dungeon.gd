@@ -1262,12 +1262,16 @@ var pad_mode := false   # denne skærm er bygget med controller-layoutet
 
 ## Controller: et vindue (UI.window) i controllerens mørke ramme med guldtitel i stedet for
 ## originalens blå titelbjælke. Afløses af egne billeder, når ChatGPT har lavet dem.
-func _pad_frame(w: PanelContainer) -> void:
-	var pb := PadHud.box("panel_dark", 40, [14, 10, 14, 14])
+func _pad_frame(w: PanelContainer, big: bool = false) -> void:
+	# KortUI-grafikken: kortramme (stor/lille) og titelplade; ellers controllerens mørke panel.
+	var pb := PadHud.box("bigmap_frame", 48, [30, 26, 30, 30]) if big else PadHud.box("map_frame", 30, [18, 16, 18, 18])
+	if pb == null:
+		pb = PadHud.box("panel_dark", 40, [14, 10, 14, 14])
 	if pb != null:
 		w.add_theme_stylebox_override("panel", pb)
 	var bar := w.get_child(0).get_child(0) as PanelContainer
-	bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var tp := PadHud.box2("map_title", 18, 8, [18, 2, 18, 3])
+	bar.add_theme_stylebox_override("panel", tp if tp != null else StyleBoxEmpty.new())
 	var tl: Label = bar.get_node("Title")
 	tl.add_theme_color_override("font_color", Color(1.0, 0.83, 0.42))
 	tl.add_theme_font_size_override("font_size", 15)
@@ -1360,6 +1364,9 @@ func _build_pad_hud() -> void:
 
 	# Øverst til venstre: niveau, retning og felt.
 	var loc := PadHud.chip()
+	var lp := PadHud.box2("level_plaque", 22, 18, [22, 10, 24, 12])
+	if lp != null:
+		loc.add_theme_stylebox_override("panel", lp)
 	loc.position = Vector2(16, 14)
 	view_frame.add_child(loc)
 	var lv := UI.vbox(0)
@@ -1382,6 +1389,7 @@ func _build_pad_hud() -> void:
 	view_frame.add_child(map_win)
 	automap = Automap.new()
 	automap.set("dungeon", self)
+	automap.set("pad_style", true)
 	automap.set("on_double", _open_big_map)
 	UI.window_body(map_win).add_child(UI.expand(automap))
 	mini_shown = Game.depth
@@ -2333,7 +2341,7 @@ func _open_big_map() -> void:
 	if pad_mode:
 		# Controller: stort kort midt på billedet i controllerens ramme; knapperne er LB/RB osv.
 		UI.place(win, 0.2, 0.02, 0.8, 1.0 - PAD_STRIP - 0.02)
-		_pad_frame(win)
+		_pad_frame(win, true)
 		add_child(win)
 	else:
 		UI.place(win, 0.50, 0.0, 1.0, 0.72)
@@ -2355,6 +2363,7 @@ func _open_big_map() -> void:
 	am.set("dungeon", self)
 	am.set("show_depth", Game.depth)
 	am.set("cell", 22.0)
+	am.set("pad_style", pad_mode)
 	am.set("on_cell", _map_cell_menu)
 	big_am = am
 	am.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -2418,7 +2427,7 @@ func _open_big_map() -> void:
 			row.add_child(l)
 			pr.add_child(row)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.5, 0.5, 0.5)
+	bg.bg_color = Color(0.13, 0.08, 0.05) if pad_mode else Color(0.5, 0.5, 0.5)
 	scroll.add_theme_stylebox_override("panel", bg)
 	scroll.add_child(am)
 	show.call(Game.depth)

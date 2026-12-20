@@ -536,14 +536,17 @@ static func style_dialog(d: AcceptDialog) -> void:
 		b.add_theme_font_size_override("font_size", 16)
 		b.custom_minimum_size = Vector2(120, 40)
 		var g := glyph(String(e[1]), 13)
-		g.position = Vector2(10, 7)
+		var gh := g.custom_minimum_size.y
+		g.anchor_top = 0.5
+		g.anchor_bottom = 0.5
+		g.offset_left = 12
+		g.offset_right = 12 + gh
+		g.offset_top = -gh / 2.0
+		g.offset_bottom = gh / 2.0
 		g.set_meta("pad_glyph", true)
 		b.add_child(g)
 		if not custom:
 			b.focus_mode = Control.FOCUS_NONE
 	if not custom:
-		d.window_input.connect(func(ev: InputEvent):
-			var jb := ev as InputEventJoypadButton
-			if jb != null and jb.pressed and jb.button_index == JOY_BUTTON_A and d.visible:
-				d.set_input_as_handled()
-				d.get_ok_button().pressed.emit())
+		d.set_meta("pad_simple", true)
+	PadDialogShade.attach(d)

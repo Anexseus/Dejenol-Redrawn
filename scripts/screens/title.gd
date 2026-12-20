@@ -1476,14 +1476,59 @@ func _pad_glow() -> void:
 		var b: Button = e["btn"]
 		b.focus_mode = Control.FOCUS_ALL
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.draw.connect(_draw_glow.bind(b))
-		b.focus_entered.connect(_glow_changed.bind(b))
-		b.focus_exited.connect(_glow_changed.bind(b))
+		var sel_tex := PadHud.tex("menu_button_selected")
+		var glow_tex := PadHud.tex("menu_button_glow")
+		if sel_tex != null and glow_tex != null:
+			_glow_art(b, sel_tex, glow_tex)
+		else:
+			b.draw.connect(_draw_glow.bind(b))
+			b.focus_entered.connect(_glow_changed.bind(b))
+			b.focus_exited.connect(_glow_changed.bind(b))
 		b.pressed.connect(func(): _last_btn = b)
 	for e in _entries:
 		if not (e["btn"] as Button).disabled:
 			(e["btn"] as Button).call_deferred("grab_focus")
 			break
+
+
+## ChatGPT-grafikken (KortUI): den valgte knap tegnes med menu_button_selected (skaleret ned til
+## knappens højde) og en glød (menu_button_glow, sort gjort gennemsigtig), der højst går GLOW px ud.
+func _glow_art(b: Button, sel_tex: Texture2D, glow_tex: Texture2D) -> void:
+	var k := b.size.y / 128.0
+	var sel := NinePatchRect.new()
+	sel.texture = sel_tex
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sel.set_patch_margin(side, 48)
+	sel.scale = Vector2(k, k)
+	sel.size = b.size / k
+	sel.show_behind_parent = true
+	sel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sel.visible = false
+	b.add_child(sel)
+	var kg := float(GLOW) / 32.0
+	var glow := NinePatchRect.new()
+	glow.texture = glow_tex
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		glow.set_patch_margin(side, 64)
+	glow.scale = Vector2(kg, kg)
+	glow.position = -Vector2(GLOW, GLOW)
+	glow.size = (b.size + Vector2(GLOW, GLOW) * 2.0) / kg
+	glow.self_modulate = Color(1, 1, 1, 1)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.visible = false
+	b.add_child(glow)
+	var empty := StyleBoxEmpty.new()
+	var upd := func() -> void:
+		var on := b.has_focus()
+		sel.visible = on
+		glow.visible = on
+		for st in ["normal", "hover", "pressed", "hover_pressed"]:
+			if on:
+				b.add_theme_stylebox_override(st, empty)
+			else:
+				b.remove_theme_stylebox_override(st)
+	b.focus_entered.connect(upd)
+	b.focus_exited.connect(upd)
 
 
 func _glow_changed(b: Button) -> void:

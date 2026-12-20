@@ -15,6 +15,15 @@ var cell := 0.0
 var on_double: Callable
 ## Venstreklik på et felt (det store kort): menu med Gå hertil, note og Seer-markør.
 var on_cell: Callable
+## Controller-layoutet: mørkt pergament, varme vægge og KortUI-mærkerne (trapper, kister, pil).
+var pad_style := false
+var _pad_tex := {}
+
+
+func _ptex(n: String) -> Texture2D:
+	if not _pad_tex.has(n):
+		_pad_tex[n] = PadHud.tex(n)
+	return _pad_tex[n]
 var _other := {}
 const MARGIN := 26.0
 
@@ -195,7 +204,11 @@ func _notification(what: int) -> void:
 
 func _draw_map() -> void:
 	# Som originalen: det ukendte er gråt, det udforskede sort, væggene hvide.
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.5, 0.5))
+	var parch := _ptex("map_parchment") if pad_style else null
+	if parch != null:
+		draw_texture_rect(parch, Rect2(Vector2.ZERO, size), true, Color(0.75, 0.68, 0.6))
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.5, 0.5))
 	if dungeon == null:
 		return
 	var L: Dictionary = _level()
@@ -219,8 +232,8 @@ func _draw_map() -> void:
 		plotted = Game.explored_for(d0).duplicate()
 		plotted_level = d0
 	var ex: Dictionary = Game.explored_for(d0)
-	var wall_col := Color(1, 1, 1)
-	var door_col := Color(1, 1, 1)
+	var wall_col := Color(0.96, 0.84, 0.6) if pad_style else Color(1, 1, 1)
+	var door_col := wall_col
 	var lw := maxf(1.0, cs * 0.14)
 
 	for y in h:
@@ -235,6 +248,8 @@ func _draw_map() -> void:
 			var known = ex[Levels.key(p)]
 			var fogged := typeof(known) != TYPE_BOOL
 			var fill := Color(0.18, 0.18, 0.18) if fogged else Color(0, 0, 0)
+			if pad_style:
+				fill = Color(0.2, 0.13, 0.08) if fogged else Color(0.07, 0.04, 0.025)
 			if plotted.has(Levels.key(p)):
 				draw_rect(Rect2(tl, Vector2(cs, cs)).grow(0.5), fill)
 			else:
@@ -278,7 +293,8 @@ func _draw_map() -> void:
 				else:
 					draw_line(a, b, wall_col, lw)
 
-	if _atlas() == null:
+	var stairs_art := pad_style and _ptex("map_stairs_up") != null
+	if _atlas() == null and not stairs_art:
 		var marks := [[L["up"], Color(0.4, 0.9, 0.4)], [L["down"], Color(0.95, 0.35, 0.3)]]
 		for pair in marks:
 			for p in pair[0]:
@@ -297,7 +313,11 @@ func _draw_map() -> void:
 			# Kun kister på felter, denne karakter selv har set.
 			if not ex.has(Levels.key(cp)):
 				continue
-			draw_circle(origin + (Vector2(cp) + Vector2(0.5, 0.5)) * cs, cs * 0.28, Color(0.85, 0.6, 0.1))
+			var chest := _ptex("map_chest") if pad_style else null
+			if chest != null:
+				draw_texture_rect(chest, Rect2(origin + Vector2(cp) * cs, Vector2(cs, cs)).grow(-cs * 0.08), false)
+			else:
+				draw_circle(origin + (Vector2(cp) + Vector2(0.5, 0.5)) * cs, cs * 0.28, Color(0.85, 0.6, 0.1))
 
 	_draw_marks(d0, origin, cs)
 
@@ -305,6 +325,15 @@ func _draw_map() -> void:
 	# ikke afslører hvor man står eller hvilken vej man vender.
 	if not here or (not Game.party.is_empty() and Game.is_lost(Game.lost_leader())):
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
+		return
+	var frame_col := Color(0.79, 0.64, 0.35) if pad_style else Color(1, 1, 1)
+	var pl := _ptex("map_player") if pad_style else null
+	if pl != null:
+		var c0 := origin + (Vector2(Game.pos) + Vector2(0.5, 0.5)) * cs
+		draw_set_transform(c0, Game.facing * PI / 2.0, Vector2.ONE)
+		draw_texture_rect(pl, Rect2(-Vector2(cs, cs) * 0.5, Vector2(cs, cs)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_rect(Rect2(Vector2.ZERO, size), frame_col, false, 2.0)
 		return
 	# Originalens magenta pil (PICS-cellerne 23-26: op, højre, ned, venstre).
 	var ct := _cursor_tex(Game.facing)
@@ -411,6 +440,10 @@ func _cell(n: int, tl: Vector2, cs: float) -> void:
 
 
 func _stairs_icon(p: Vector2i, tl: Vector2, cs: float, up: bool) -> void:
+	var st := _ptex("map_stairs_up" if up else "map_stairs_down") if pad_style else null
+	if st != null:
+		draw_texture_rect(st, Rect2(tl, Vector2(cs, cs)).grow(-cs * 0.06), false)
+		return
 	if _atlas() != null:
 		_cell(12 if up else 13, tl, cs)
 
