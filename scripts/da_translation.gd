@@ -18,6 +18,7 @@ const EXACT := {
 	"Buy": "Køb",
 	"Your companions": "Jeres ledsagere",
 	"Letter": "Bogstav",
+	"Scroll text": "Rul i teksten",
 	"Change": "Skift",
 	"Party": "Gruppen",
 	"Bank items": "Ting i banken",

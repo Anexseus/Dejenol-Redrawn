@@ -23,6 +23,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	get_tree().paused = true
+	if UI.pad_ui:
+		_build_pad()
+		return
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.35)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -146,6 +149,27 @@ func _ready() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
 	row.add_child(UI.access(UI.button("OK", close, 110), "o"))
+
+
+## Controller-udgaven: faner og lister (PadOptions) over hele skærmen.
+func _build_pad() -> void:
+	var po := PadOptions.make({
+		"close": close,
+		"lang": _set_language if allow_lang else Callable(),
+		"modern": func(on: bool):
+			if on_ui.is_valid():
+				close()
+				on_ui.call(on)
+				return
+			Display.set_modern(on)
+			if on_lang.is_valid():
+				close()
+				on_lang.call(),
+		"redraw": _redraw_lists,
+		"reset_windows": true,
+	})
+	po.custom_minimum_size = get_viewport().get_visible_rect().size
+	add_child(po)
 
 
 func close() -> void:

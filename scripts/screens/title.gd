@@ -39,6 +39,12 @@ var ex_a := ""
 var ex_b := ""
 
 
+## Hovedmenuens knapper i rækkefølge (til controller-menuen): {text, cb, btn}.
+var _entries: Array = []
+## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
+var pad_menu: PadBuilding
+var pad_opts: PadOptions
+var pad_bg: Control
 var reopen_options := false
 var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
 
@@ -136,13 +142,17 @@ func _ready() -> void:
 	overlay.add_child(dialog)
 	dbox = UI.vbox(6)
 	UI.window_body(dialog).add_child(dbox)
+	if UI.pad_ui:
+		_build_pad_menu(cc, bl)
 
 	_start_update_check()
 	if reopen_options:
 		_show_options()
 	elif not DB.mordor_loaded or start_msg != "":
 		_show_options()
-		if start_msg != "":
+		if start_msg != "" and pad_opts != null:
+			pad_opts._msg = start_msg
+		elif start_msg != "" and is_instance_valid(mordor_status):
 			mordor_status.text = start_msg
 			mordor_status.add_theme_color_override("font_color", UI.GOOD)
 
@@ -160,6 +170,7 @@ func _mb(stage: Control, text: String, x: float, y: float, w: float, cb: Callabl
 	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(cn, col)
 	stage.add_child(b)
+	_entries.append({"text": text, "cb": cb, "btn": b})
 	return b
 
 
@@ -172,6 +183,9 @@ func _open_dialog(title: String, width: int = 460) -> void:
 	dbox.custom_minimum_size.x = width
 	menu.visible = false
 	overlay.visible = true
+	if pad_menu != null:
+		pad_menu.visible = false
+		pad_bg.visible = false
 	confirm_delete = false
 	dlg_msg = UI.wrap_label("", 14, UI.BAD)
 	dialog.reset_size()
@@ -179,8 +193,12 @@ func _open_dialog(title: String, width: int = 460) -> void:
 
 func _close() -> void:
 	overlay.visible = false
-	menu.visible = true
+	menu.visible = pad_menu == null
 	dlg_name = ""
+	if pad_menu != null:
+		pad_menu.visible = true
+		pad_bg.visible = true
+		pad_menu.refresh()
 
 
 ## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
@@ -423,7 +441,10 @@ func _show_about() -> void:
 
 # --- Options ---------------------------------------------------------------
 
-func _show_options() -> void:
+func _show_options(classic: bool = false) -> void:
+	if UI.pad_ui and not classic:
+		_show_pad_options()
+		return
 	_open_dialog("Options", 1120)
 	var cols := UI.hbox(12)
 	dbox.add_child(cols)
@@ -1438,3 +1459,167 @@ func _on_update_finished(ok: bool, msg: String) -> void:
 	upd_msg.add_theme_color_override("font_color", UI.GOOD if ok else UI.BAD)
 	if not ok:
 		upd_bar.visible = false
+
+
+# --- Controller (UI.pad_ui): hovedmenuen som liste og Options som faner ---------------
+
+## Skift mellem controller- og muselayout (main.gd): menuen bygges om, men ikke midt i en dialog,
+## så intet indtastet går tabt.
+func can_relayout() -> bool:
+	return not overlay.visible
+
+
+func relayout() -> void:
+	Game.goto.call_deferred("title", {"options": pad_opts != null})
+
+
+func _build_pad_menu(cc: Control, bl: Control) -> void:
+	cc.visible = false
+	for n in [cc, bl]:
+		n.set_meta("pad_hidden", true)
+	for ch in get_children():
+		if ch != overlay:
+			ch.set_meta("pad_hidden", true)
+	pad_bg = Control.new()
+	pad_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad_bg.set_meta("pad_hidden", true)
+	var art := MordorPics.ui_texture("menu")
+	if art != null:
+		var tr := TextureRect.new()
+		tr.texture = art
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.modulate = Color(0.5, 0.5, 0.5)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pad_bg.add_child(tr)
+	add_child(pad_bg)
+	move_child(pad_bg, overlay.get_index())
+	pad_menu = PadBuilding.new()
+	pad_menu.set_meta("pad_hidden", true)
+	add_child(pad_menu)
+	move_child(pad_menu, overlay.get_index())
+	pad_menu.setup(self, "Dejenol Redrawn", "")
+	pad_menu.offset_bottom = -14
+
+
+func pad_gold() -> bool:
+	return false
+
+
+func pad_no_chars() -> void:
+	pass
+
+
+func pad_back() -> bool:
+	return true
+
+
+func pad_back_text() -> String:
+	return "-"
+
+
+func pad_tabs() -> Array:
+	return [["menu", Lang.t("Hovedmenu")]]
+
+
+func pad_rows(_tab: String) -> Array:
+	var out := []
+	if Updater.last_info.get("newer", false):
+		out.append({"text": Updater._t("Update available: %s", "Ny version: %s") % String(Updater.last_info["tag"]),
+			"key": "update", "col": UI.GOOD.lightened(0.3), "cb": _show_update.bind(Updater.last_info)})
+	for e in _entries:
+		var b: Button = e["btn"]
+		out.append({"text": tr(String(e["text"])), "key": String(e["text"]), "cb": e["cb"], "dim": b.disabled})
+	return out
+
+
+func pad_detail(_tab: String, r: Dictionary) -> Variant:
+	var key := String(r.get("key", ""))
+	if key.begins_with("Run "):
+		var c: Dictionary = Game.roster.get(Game.loaded, {})
+		var v := UI.vbox(10)
+		var pic := TextureRect.new()
+		pic.texture = MordorPics.portrait(MordorPics.portrait_of(c)) if not c.is_empty() else null
+		pic.custom_minimum_size = Vector2(150, 150)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(pic)
+		var t := RichTextLabel.new()
+		t.bbcode_enabled = true
+		t.fit_content = true
+		t.add_theme_color_override("default_color", PadHud.TEXT)
+		t.add_theme_font_size_override("normal_font_size", 17)
+		t.add_theme_font_size_override("bold_font_size", 22)
+		var b := "[b]%s[/b]\n" % Game.loaded
+		if not c.is_empty():
+			b += "%s %s, level %d\n%s" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"],
+				int(c["level"]), Game.where_text(c)]
+		b += "\n\n" + Lang.t("Tryk A for at gå ned i byen med karakteren.")
+		t.text = b
+		v.add_child(t)
+		return v
+	return Lang.t(String(PAD_INFO.get(key, "")))
+
+
+const PAD_INFO := {
+	"Create a Character": "Lav en ny karakter: race, køn, alignment, portræt og stat points.",
+	"Load Character": "Vælg en af dine karakterer, så den kan spilles.",
+	"Unload Character": "Læg karakteren fra dig og vælg en anden.",
+	"Exchange Items": "Flyt guld og ting mellem to af dine karakterer.",
+	"Change Password": "Skift karakterens kode.",
+	"Delete Character": "Slet en karakter for altid.",
+	"Character List": "Se alle dine karakterer, deres level og hvor de er.",
+	"Hall of Records": "De bedste karakterer og de største bedrifter.",
+	"Manual": "Spillets manual. Vælg et emne med pinden, og rul i teksten med højre pind.",
+	"HelpLesson": "Kort hjælp til at komme i gang.\n\nMed controller: venstre pind går og drejer, A handler, X kaster besværgelser og bruger ting (hold X for buffers), Y samler op, L3 åbner karakter og taske, LB/RB træder til siden, Start åbner Game Options.",
+	"Options...": "Lyd, skærm, spil og rettelser af fejl i originalen.",
+	"Exit": "Afslut spillet.",
+	"About...": "Om Dejenol Redrawn.",
+}
+
+
+func pad_actions(_tab: String, r: Dictionary) -> Array:
+	if r.is_empty() or bool(r.get("dim", false)):
+		return []
+	var cb: Callable = r.get("cb", Callable())
+	return [["A", "Choose", cb]]
+
+
+func _show_pad_options() -> void:
+	if pad_opts != null:
+		return
+	pad_opts = PadOptions.make({
+		"title": true,
+		"close": _close_pad_options,
+		"lang": _set_language,
+		"modern": func(on: bool):
+			Display.set_modern(on)
+			Game.goto.call_deferred("title", {"options": true}),
+		"check_now": _check_now,
+		"upd_status": func() -> String:
+			var info := Updater.last_info
+			return Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION if info.is_empty() else String(info["msg"]),
+		"data_status": func() -> String:
+			if DB.mordor_loaded:
+				return Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+			return Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ") \
+				+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."),
+		"classic": func():
+			_close_pad_options()
+			_show_options(true),
+	})
+	add_child(pad_opts)
+	if pad_menu != null:
+		pad_menu.visible = false
+
+
+func _close_pad_options() -> void:
+	if pad_opts != null:
+		pad_opts.queue_free()
+		pad_opts = null
+	if pad_menu != null and not overlay.visible:
+		pad_menu.visible = true
+		pad_menu.refresh()

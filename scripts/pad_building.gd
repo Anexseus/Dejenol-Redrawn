@@ -9,6 +9,9 @@ extends Control
 ##   pad_actions(tab, row) -> [[knap, tekst, Callable], ...]   (knap: "A", "X", "Y", "R3")
 ##   pad_back() -> bool   (valgfri: B fortryder noget i bygningen i stedet for at gå ud)
 ##   pad_message() -> String  (valgfri: bygningens seneste besked)
+##   pad_gold() -> bool  (valgfri: false skjuler guldet i skiltet, fx i Options og manualen)
+##   pad_no_alpha()  (valgfri: listen er ikke alfabetisk, så ◀▶ springer ikke til næste bogstav)
+##   pad_no_chars()  (valgfri: findes den, vises "LT RT Other character" ikke)
 ## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
 
 const ROW_H := 46
@@ -72,7 +75,8 @@ func setup(h: Node, title: String, pic: String) -> void:
 	title_lbl.add_theme_constant_override("outline_size", 6)
 	title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hrow.add_child(UI.expand(title_lbl))
-	var coin := PadHud.tex("coin")
+	var show_gold := not host.has_method("pad_gold") or bool(host.call("pad_gold"))
+	var coin := PadHud.tex("coin") if show_gold else null
 	if coin != null:
 		var ct := TextureRect.new()
 		ct.texture = coin
@@ -84,6 +88,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	gold_lbl = UI.label("", 18, PadHud.TEXT)
 	gold_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	gold_lbl.visible = show_gold
 	hrow.add_child(gold_lbl)
 	# Fanerne.
 	tab_row = UI.hbox(8)
@@ -336,10 +341,13 @@ func _fill_prompts() -> void:
 		list.append(["◀▶", "Letter"])
 	if tabs.size() > 1:
 		list.append(["LB RB", "Tab"])
-	if Game.party.size() > 1:
+	if Game.party.size() > 1 and not host.has_method("pad_no_chars"):
 		list.append(["LT RT", "Other character"])
+	if detail.visible and detail.get_v_scroll_bar().max_value > detail.size.y + 4.0:
+		list.append(["RS", "Scroll text"])
 	var back := String(host.call("pad_back_text")) if host.has_method("pad_back_text") else ""
-	list.append(["B", back if back != "" else "Leave"])
+	if back != "-":
+		list.append(["B", back if back != "" else "Leave"])
 	for e in list:
 		var row := UI.hbox(5)
 		for k in String(e[0]).split(" "):
@@ -352,7 +360,7 @@ func _fill_prompts() -> void:
 
 ## Lange, alfabetiske lister: venstre/højre springer til forrige/næste forbogstav.
 func _alpha() -> bool:
-	return rows.size() > 14
+	return rows.size() > 14 and not host.has_method("pad_no_alpha")
 
 
 func _select(i: int) -> void:
@@ -464,7 +472,8 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_B:
 				if not (host.has_method("pad_back") and bool(host.call("pad_back"))):
 					Game.goto("town", {})
-				else:
+				elif is_instance_valid(self) and not is_queued_for_deletion() \
+						and is_instance_valid(host) and not host.is_queued_for_deletion():
 					refresh()
 			_:
 				used = false
@@ -504,6 +513,10 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_load_icons()
+	# Højre pind ruller teksten til højre (lange forklaringer, manualen).
+	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(ry) > 0.25 and detail.visible and not _dialog_open():
+		detail.get_v_scroll_bar().value += ry * 900.0 * delta
 	var y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
 	var x := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
 	var d := 0

@@ -214,8 +214,22 @@ static func level_state(c: Dictionary) -> Array:
 	return ["%d%%" % int(floor(f * 100.0)), f, Color(0.95, 0.78, 0.35)]
 
 
-## Tynd erfaringslinje under HP/MP.
+## Erfaringsbaren under HP/MP: ChatGPT's grønne bar i den samme ramme, lidt lavere.
+## Pinned farves lilla. Uden billederne en tynd, tegnet linje.
 static func xp_bar(frac: float, col: Color) -> Control:
+	var pb := PadBar.make("purple" if col.b > col.g else "green", frac, true)   # pinned: lilla
+	if pb != null:
+		return pb
+	if tex("bar_fill_green") != null and tex("bar_frame") != null:
+		var b := _bar(maxf(frac, 0.0), col, "bar_fill_green")
+		b.custom_minimum_size.y = 11
+		if col.b > col.g:
+			b.get_child(1).modulate = Color(1.3, 0.55, 1.6)   # fyldet (renden ligger først)
+		return b
+	return _xp_line(frac, col)
+
+
+static func _xp_line(frac: float, col: Color) -> Control:
 	var bg := ColorRect.new()
 	bg.color = Color(0.08, 0.04, 0.02, 0.85)
 	bg.custom_minimum_size.y = 5
@@ -231,13 +245,16 @@ static func xp_bar(frac: float, col: Color) -> Control:
 
 
 static func bar(frac: float, col: Color, text: String = "") -> Control:
-	var b := _bar(frac, col)
+	# ChatGPT's messing-/læderbjælker (card_bar_*), ellers de ældre (bar_frame + bar_fill_*).
+	var b: Control = PadBar.make("red" if col.r > col.b else "blue", frac)
+	if b == null:
+		b = _bar(frac, col)
 	if text == "":
 		return b
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 18)
 	var l := UI.label(text, 11, Color(1, 0.97, 0.9))
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color(0.1, 0.03, 0.0, 0.9))
+	l.add_theme_constant_override("outline_size", 3)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -248,9 +265,9 @@ static func bar(frac: float, col: Color, text: String = "") -> Control:
 	return b
 
 
-static func _bar(frac: float, col: Color) -> Control:
-	# Egne billeder (bar_frame + bar_fill_red/blue), når de findes.
-	var fill_name := "bar_fill_red" if col.r > col.b else "bar_fill_blue"
+static func _bar(frac: float, col: Color, fill: String = "") -> Control:
+	# Egne billeder (bar_frame + bar_fill_red/blue/green), når de findes.
+	var fill_name := fill if fill != "" else ("bar_fill_red" if col.r > col.b else "bar_fill_blue")
 	var frame_t := tex("bar_frame")
 	var fill_t := tex(fill_name)
 	if frame_t != null and fill_t != null:
