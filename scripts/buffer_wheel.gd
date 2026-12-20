@@ -11,6 +11,8 @@ var sel := -1
 # Holdes her: en tekstur, der kun lever i _draw, frigives, før den tegnes (så bliver den hvid).
 var _wheel_tex := PadHud.tex("wheel")
 var _lit_tex := PadHud.tex("wheel_slice_lit")
+var _gem := PadHud.tex("gem_blue")
+var _icons := {}
 
 
 func _init() -> void:
@@ -73,17 +75,28 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var font := get_theme_default_font()
 	var fs := int(clampf(d / 26.0, 11.0, 20.0))
+	var isz := d * 0.12
 	for i in SLICES:
 		var a := -PI / 2.0 + i * TAU / SLICES
-		var p := c + Vector2(cos(a), sin(a)) * d * 0.33
+		var dir := Vector2(cos(a), sin(a))
 		var e: Dictionary = entries[i] if i < entries.size() else {}
-		var num := str((i + 1) % 10 if i < 9 else 10)
-		var txt := String(e.get("label", "")) if not e.is_empty() else "-"
-		if txt.length() > 13:
-			txt = txt.substr(0, 12) + "…"
-		var col := Color(1.0, 0.92, 0.7) if i == sel else (Color(0.95, 0.9, 0.8) if not e.is_empty() else Color(0.6, 0.55, 0.45))
-		_text(font, p - Vector2(0, fs * 0.7), num, fs + 2, Color(1.0, 0.83, 0.42))
-		_text(font, p + Vector2(0, fs * 0.6), txt, fs, col)
+		var num := str(i + 1)
+		var numcol := Color(1.0, 0.83, 0.42) if not e.is_empty() else Color(0.55, 0.45, 0.32)
+		_text(font, c + dir * d * 0.405, num, fs, numcol)
+		if e.is_empty():
+			continue
+		# Et ikon i feltet (tingens billede; en besværgelse får en blå sten med forbogstaverne).
+		var ic := c + dir * d * 0.27
+		var r2 := Rect2(ic - Vector2(isz, isz) / 2.0, Vector2(isz, isz))
+		var tex: Texture2D = _icon(e)
+		if tex != null:
+			draw_texture_rect(tex, r2, false, Color(1, 1, 1) if i == sel or sel < 0 else Color(0.85, 0.85, 0.85))
+		else:
+			if _gem != null:
+				draw_texture_rect(_gem, r2, false)
+			else:
+				draw_circle(ic, isz / 2.0, Color(0.18, 0.44, 0.75))
+			_text(font, ic, _initials(String(e.get("label", ""))), int(isz * 0.36), Color.WHITE)
 	# Under hjulet: hvem og hvad.
 	var line := Lang.t("%s: vælg med pinden, slip X for at bruge") % who
 	var ch := chosen()
@@ -97,3 +110,23 @@ func _text(font: Font, at: Vector2, t: String, fs: int, col: Color) -> void:
 	var pos := at - Vector2(w / 2.0, -fs * 0.35)
 	draw_string_outline(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+## Tingens ikon (holdes i _icons, så det lever, til det er tegnet). null for besværgelser.
+func _icon(e: Dictionary) -> Texture2D:
+	if String(e.get("kind", "")) == "spell":
+		return null
+	var id := String(e.get("id", ""))
+	if not _icons.has(id):
+		_icons[id] = MordorPics.item_icon(id) if DB.ITEMS.has(id) else null
+	return _icons[id]
+
+
+## "Minor Heal (2 MP)" -> "MH".
+static func _initials(t: String) -> String:
+	var name := t.split(" (")[0]
+	var out := ""
+	for w in name.split(" ", false):
+		if w.length() > 2 or out == "":
+			out += w.substr(0, 1).to_upper()
+	return out.substr(0, 3)

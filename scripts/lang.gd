@@ -53,6 +53,7 @@ static func t(s: String) -> String:
 
 
 const EN := {
+	"Vælg et bogstav.": "Choose a letter.",
 	"Den ting kan ikke lægges på en buffer.": "That item can't go on a buffer.",
 	"Detaljer": "Details",
 	"%s: vælg med pinden, slip X for at bruge": "%s: point with the stick, release X to use",

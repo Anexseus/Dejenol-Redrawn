@@ -6,6 +6,9 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"Choose": "Vælg",
+	"Creatures": "Væsner",
+	"Category": "Kategori",
 	"Bag": "Taske",
 	"Tab": "Fane",
 	"Set buffer…": "Læg på buffer…",

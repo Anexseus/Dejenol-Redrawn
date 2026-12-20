@@ -353,6 +353,7 @@ func _refresh_pad_party() -> void:
 	for i in Game.party.size():
 		var c: Dictionary = Game.party[i]
 		pad_party.add_child(PadHud.card(c, i == Game.active, PadHud.hp_line(c), PadHud.DIM, _switch_to.bind(i)))
+	PadHud.center_cards(pad_party)
 
 
 ## L3: karakterark og taske frem/væk.
@@ -380,16 +381,26 @@ func _pad_town_input(event: InputEvent) -> bool:
 		if absf(mo.axis_value) < 0.5:
 			_trig[mo.axis] = false
 			return false
-		if bool(_trig.get(mo.axis, false)) or has_popup() or Game.party.size() < 2:
+		if bool(_trig.get(mo.axis, false)) or Game.party.size() < 2:
 			return true
 		_trig[mo.axis] = true
 		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		_switch_to(posmod(Game.active + step, Game.party.size()))
+		if has_popup():
+			if _popup.has_method("_refresh"):
+				_popup.call("_refresh")
+			elif _popup.has_method("_draw"):
+				_popup.call("_draw")
+			return true
 		if pad_sheet:
 			pad_sheet_ui.refresh()
 			pad_sheet_ui.focus_first()
 		return true
 	var b := event as InputEventJoypadButton
+	if b != null and b.pressed and has_popup() and b.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] \
+			and _popup.has_method("pad_tab"):
+		_popup.call("pad_tab", -1 if b.button_index == JOY_BUTTON_LEFT_SHOULDER else 1)
+		return true
 	if b == null or not b.pressed or has_popup():
 		return false
 	if pad_sheet and pad_sheet_ui.busy():
@@ -468,6 +479,8 @@ func open_popup(p: Control) -> void:
 func close_popup(msg: String = "") -> void:
 	if has_popup():
 		_popup_holder.queue_free()
+	if pad_mode and pad_prompts != null:
+		pad_prompts.visible = not pad_sheet
 	_popup_holder = null
 	_popup = null
 	_lock_town_focus(false)
@@ -511,6 +524,9 @@ func _collect_focus(n: Node) -> void:
 
 
 func _popupify(p: Control) -> void:
+	if pad_mode:
+		_pad_popup(p)
+		return
 	var name_key := String(p.get_meta("popup", "bld"))
 	for ch in p.get_children():
 		if ch is Control and (ch as Control).has_meta("desktop"):
@@ -534,6 +550,85 @@ func _popupify(p: Control) -> void:
 		if ch is CenterContainer and ch.get_child_count() > 0 and ch.get_child(0) is PanelContainer:
 			_uncenter.call_deferred(p, ch, name_key)
 			return
+
+
+## Controller-layoutet: bygningen fylder skærmen over gruppens bånd, med sin egen baggrund
+## (own_art/ui/pad/bld_<navn>.png, ellers byen nedtonet), uden de små karaktervinduer, og med
+## controllerens knapper nederst. Bygningen kan selv tilføje knapper med pad_prompts().
+const PAD_BLD_PIC := {"shop": "bld_store"}
+var _pad_bld_prompts: HBoxContainer
+
+
+func _pad_popup(p: Control) -> void:
+	var name_key := String(p.get_meta("popup", "bld"))
+	var holder := _popup_holder
+	var shade: ColorRect = holder.get_child(0)
+	shade.anchor_bottom = 1.0 - PAD_STRIP
+	shade.color = Color(0, 0, 0, 0.82)
+	var bg := PadHud.tex(String(PAD_BLD_PIC.get(name_key, "bld_" + name_key)))
+	if bg != null:
+		var tr := TextureRect.new()
+		tr.texture = bg
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.modulate = Color(0.7, 0.7, 0.7)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shade.add_child(tr)
+	p.offset_top = 0
+	p.anchor_bottom = 1.0 - PAD_STRIP - 0.075
+	pad_prompts.visible = false
+	for ch in p.get_children():
+		if ch is Control and (ch as Control).has_meta("desktop"):
+			ch.queue_free()
+	var ps = p.get("sheets")
+	if ps != null:
+		for w in [ps.char_win, ps.obj_win]:
+			if w != null and is_instance_valid(w):
+				(w as Control).visible = false
+	var main_w: Control = null
+	for prop in ["win", "store_win"]:
+		var w = p.get(prop)
+		if w is PanelContainer:
+			main_w = w
+	if main_w != null:
+		UI.place(main_w, 0.05, 0.03, 0.95, 1.0)
+	else:
+		for ch in p.get_children():
+			if ch is CenterContainer:
+				(ch as Control).anchor_left = 0.0
+				(ch as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Knapperne nederst, lige over båndet.
+	var chip := PadHud.chip()
+	chip.anchor_left = 0.5
+	chip.anchor_right = 0.5
+	chip.anchor_top = 1.0 - PAD_STRIP - 0.065
+	chip.anchor_bottom = 1.0 - PAD_STRIP - 0.01
+	chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	holder.add_child(chip)
+	_pad_bld_prompts = UI.hbox(18)
+	chip.add_child(_pad_bld_prompts)
+	_pad_popup_prompts()
+
+
+func _pad_popup_prompts() -> void:
+	if _pad_bld_prompts == null or not is_instance_valid(_pad_bld_prompts) or not has_popup():
+		return
+	var list := [["A", "Choose"]]
+	if _popup.has_method("pad_prompts"):
+		list += _popup.call("pad_prompts")
+	if Game.party.size() > 1:
+		list.append(["LT RT", "Other character"])
+	list.append(["B", "Leave"])
+	UI.clear(_pad_bld_prompts)
+	for e in list:
+		var row := UI.hbox(5)
+		for k in String(e[0]).split(" "):
+			row.add_child(PadHud.glyph(k, 14))
+		var l := UI.label(String(e[1]), 14, PadHud.TEXT)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
+		_pad_bld_prompts.add_child(row)
 
 
 ## Et centreret vindue løftes ud af sin CenterContainer, så det kan flyttes og trækkes.

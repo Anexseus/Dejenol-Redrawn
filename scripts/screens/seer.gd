@@ -27,6 +27,9 @@ func _ready() -> void:
 	outer.add_child(offer_box)
 	var row := UI.hbox(6)
 	outer.add_child(row)
+	if UI.pad_ui:
+		_build_pad(outer)
+		row.visible = false
 	row.add_child(UI.label("Name:", 16))
 	filter = LineEdit.new()
 	filter.custom_minimum_size.x = 220
@@ -56,6 +59,9 @@ func _refresh() -> void:
 	UI.clear(box)
 	if DB.MAPS.is_empty():
 		box.add_child(UI.wrap_label(Lang.t("Seeren ser kun tåge. (Hun kan kun se i Mordors egne kort – indlæs dem på titelskærmen.)"), 15, UI.DIM))
+		return
+	if UI.pad_ui:
+		_pad_refresh()
 		return
 	var f := filter.text.strip_edges().to_lower()
 	# Personer i dybet.
@@ -99,6 +105,130 @@ func _refresh() -> void:
 		line.add_child(UI.button("Search", _offer_item.bind(String(iid))))
 
 
+# --- Controller: kategorier og bogstaver i stedet for at skrive -------------------------
+
+const PAD_CATS := [["creatures", "Creatures"], ["items", "Items"], ["chars", "Characters"]]
+var pad_cat := "creatures"
+var pad_letter := ""
+var cat_row: HBoxContainer
+var letter_grid: GridContainer
+
+
+func _build_pad(outer: VBoxContainer) -> void:
+	var sc := content.get_parent() as ScrollContainer
+	if sc != null:
+		sc.follow_focus = true
+	cat_row = UI.hbox(8)
+	outer.add_child(cat_row)
+	letter_grid = GridContainer.new()
+	letter_grid.columns = 13
+	letter_grid.add_theme_constant_override("h_separation", 4)
+	letter_grid.add_theme_constant_override("v_separation", 4)
+	outer.add_child(letter_grid)
+
+
+## LB/RB i byen: næste eller forrige kategori.
+func pad_tab(d: int) -> void:
+	var i := 0
+	for k in PAD_CATS.size():
+		if PAD_CATS[k][0] == pad_cat:
+			i = k
+	pad_cat = String(PAD_CATS[posmod(i + d, PAD_CATS.size())][0])
+	pad_letter = ""
+	_refresh()
+	_pad_focus_letters()
+
+
+func pad_prompts() -> Array:
+	return [["LB RB", "Category"]]
+
+
+func _pad_focus_letters() -> void:
+	if letter_grid == null:
+		return
+	for b in letter_grid.get_children():
+		if b is Button and not (b as Button).disabled:
+			(b as Button).grab_focus()
+			return
+
+
+## Navnene i kategorien, alfabetisk: [[navn, Callable], ...].
+func _pad_entries() -> Array:
+	var out := []
+	match pad_cat:
+		"chars":
+			for nm in Game.roster:
+				out.append([String(nm), _locate_char.bind(String(nm))])
+		"creatures":
+			for m in _monsters():
+				out.append([String(m["name"]), _offer_monster.bind(m)])
+		_:
+			var seen := {}
+			for iid in Game._items_in_order():
+				var nm := String(DB.ITEMS[iid]["name"])
+				if seen.has(nm):
+					continue
+				seen[nm] = true
+				out.append([nm, _offer_item.bind(String(iid))])
+	out.sort_custom(func(a, b): return String(a[0]).naturalnocasecmp_to(String(b[0])) < 0)
+	return out
+
+
+func _pad_refresh() -> void:
+	UI.clear(cat_row)
+	for e in PAD_CATS:
+		var on := String(e[0]) == pad_cat
+		var bt := UI.tab_button(String(e[1]), on, func():
+			pad_cat = String(e[0])
+			pad_letter = ""
+			_refresh()
+			_pad_focus_letters())
+		var ic := PadHud.tex("cat_" + ("characters" if e[0] == "chars" else String(e[0])))
+		if ic != null:
+			bt.icon = ic
+			bt.expand_icon = true
+			bt.custom_minimum_size = Vector2(150, 40)
+		bt.focus_mode = Control.FOCUS_ALL
+		cat_row.add_child(bt)
+	var all := _pad_entries()
+	# Bogstaver: kun dem, der har navne, kan vælges.
+	var have := {}
+	for e in all:
+		have[String(e[0]).substr(0, 1).to_upper()] = true
+	UI.clear(letter_grid)
+	for code in range(65, 91):
+		var ch := String.chr(code)
+		var lb := UI.button(ch, func():
+			pad_letter = ch
+			_refresh()
+			_pad_focus_list(), 40)
+		lb.disabled = not have.has(ch)
+		lb.focus_mode = Control.FOCUS_ALL
+		if ch == pad_letter:
+			lb.add_theme_color_override("font_color", UI.GOLD)
+		letter_grid.add_child(lb)
+	if pad_cat == "chars":
+		pad_letter = ""   # få navne: alle vises
+	elif pad_letter == "":
+		box.add_child(UI.label(Lang.t("Vælg et bogstav."), 15, UI.DIM))
+		return
+	for e in all:
+		if pad_letter != "" and not String(e[0]).to_upper().begins_with(pad_letter):
+			continue
+		var b := UI.button(String(e[0]), e[1])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_ALL
+		box.add_child(b)
+
+
+func _pad_focus_list() -> void:
+	for b in box.get_children():
+		if b is Button:
+			(b as Button).grab_focus()
+			return
+
+
 func _clear_offer() -> void:
 	UI.clear(offer_box)
 
@@ -107,14 +237,18 @@ func _offer(text: String, fee: int, on_yes: Callable) -> void:
 	_clear_offer()
 	answer.text = text
 	answer.add_theme_color_override("font_color", UI.TEXT)
-	offer_box.add_child(UI.button("Yes", func():
+	var yes := UI.button("Yes", func():
 		_clear_offer()
 		if not Game.pay(Game.active_char(), fee):
 			_tell("Not enough gold!")
 			return
 		update_gold()
 		on_yes.call()
-		Game.save_game()))
+		Game.save_game())
+	offer_box.add_child(yes)
+	if UI.pad_ui:
+		yes.focus_mode = Control.FOCUS_ALL
+		yes.grab_focus.call_deferred()
 	offer_box.add_child(UI.button("No", func():
 		_clear_offer()
 		answer.text = ""))

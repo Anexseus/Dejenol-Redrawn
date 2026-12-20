@@ -159,6 +159,40 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 
 
 static func bar(frac: float, col: Color) -> Control:
+	# Egne billeder (bar_frame + bar_fill_red/blue), når de findes.
+	var fill_name := "bar_fill_red" if col.r > col.b else "bar_fill_blue"
+	var frame_t := tex("bar_frame")
+	var fill_t := tex(fill_name)
+	if frame_t != null and fill_t != null:
+		var fr := PanelContainer.new()
+		var fs := StyleBoxTexture.new()
+		fs.texture = frame_t
+		fs.texture_margin_left = 48
+		fs.texture_margin_right = 48
+		fr.add_theme_stylebox_override("panel", fs)
+		fr.custom_minimum_size.y = 14
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var clip := Control.new()
+		clip.clip_contents = true
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.anchor_left = 0.02
+		clip.anchor_right = 0.02 + 0.96 * clampf(frac, 0.0, 1.0)
+		clip.anchor_top = 0.22
+		clip.anchor_bottom = 0.78
+		fr.add_child(clip)
+		var ft := TextureRect.new()
+		ft.texture = fill_t
+		ft.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ft.stretch_mode = TextureRect.STRETCH_SCALE
+		ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ft.set_anchors_preset(Control.PRESET_FULL_RECT)
+		clip.add_child(ft)
+		var holder := Control.new()
+		holder.custom_minimum_size.y = 14
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		holder.add_child(fr)
+		return holder
 	var bg := ColorRect.new()
 	bg.color = col.darkened(0.7)
 	bg.custom_minimum_size.y = 8
@@ -191,12 +225,21 @@ static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 ## Gruppens bånd nederst (andel af skærmens højde). Kortene lægges i den returnerede HBox.
 static func strip(parent: Control, frac: float) -> HBoxContainer:
 	var s := PanelContainer.new()
-	var ss := StyleBoxFlat.new()
-	ss.bg_color = Color(0.03, 0.02, 0.016, 0.96)
-	ss.border_color = Color(0.42, 0.31, 0.16)
-	ss.border_width_top = 2
-	ss.set_content_margin_all(10)
-	s.add_theme_stylebox_override("panel", ss)
+	var st := tex("strip_bg")
+	if st != null:
+		# Eget billede (træ og sten), gentaget vandret.
+		var tb := StyleBoxTexture.new()
+		tb.texture = st
+		tb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		tb.set_content_margin_all(10)
+		s.add_theme_stylebox_override("panel", tb)
+	else:
+		var ss := StyleBoxFlat.new()
+		ss.bg_color = Color(0.03, 0.02, 0.016, 0.96)
+		ss.border_color = Color(0.42, 0.31, 0.16)
+		ss.border_width_top = 2
+		ss.set_content_margin_all(10)
+		s.add_theme_stylebox_override("panel", ss)
 	s.anchor_top = 1.0 - frac
 	s.anchor_right = 1.0
 	s.anchor_bottom = 1.0
@@ -209,6 +252,23 @@ static func strip(parent: Control, frac: float) -> HBoxContainer:
 	srow.add_child(cards)
 	srow.add_child(side("RT", "Next"))
 	return cards
+
+
+## Færre end fire i gruppen: kortene får samme bredde som med fire og står i midten.
+static func center_cards(cards: HBoxContainer) -> void:
+	var n := cards.get_child_count()
+	if n == 0 or n >= 4:
+		return
+	for k in 2:
+		var f := Control.new()
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		f.size_flags_stretch_ratio = (4 - n) / 2.0
+		if k == 0:
+			cards.add_child(f)
+			cards.move_child(f, 0)
+		else:
+			cards.add_child(f)
 
 
 ## Kortets linje uden for kamp: livspoint og magi.

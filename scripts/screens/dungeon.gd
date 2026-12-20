@@ -118,7 +118,7 @@ func _ready() -> void:
 	# Niveauskift: de tidligere beskeder vises igen.
 	if keep_log and not _log_hist.is_empty():
 		for t in _log_hist:
-			log_label.append_text(String(t) + "\n")
+			log_label.append_text(_log_look(String(t)) + "\n")
 	if start_msg != "":
 		msg(start_msg)
 	if pad_mode and (not keep_log or _log_hist.size() <= 1):
@@ -1470,6 +1470,7 @@ func _refresh_pad_party() -> void:
 			line = _pad_order_text(i)
 			lc = Color(1.0, 0.48, 0.36) if line == Lang.t("Ingen ordre!") else Color(0.62, 0.85, 0.54)
 		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, _pick_char.bind(i)))
+	PadHud.center_cards(pad_party)
 	_pad_update_prompts()
 
 
@@ -1530,12 +1531,14 @@ func _wheel_open() -> void:
 	wheel = BufferWheel.new()
 	wheel.setup(Game.active_char(), Game.hotkeys())
 	add_child(wheel)
+	pad_hint.visible = false
 
 
 func _wheel_close() -> void:
 	if wheel != null:
 		wheel.queue_free()
 		wheel = null
+		pad_hint.visible = hint_label.text != "" and not in_combat
 
 
 ## X sluppet, B, D-pad og pinde, mens hjulet er åbent. true = hændelsen er brugt.
@@ -1730,8 +1733,21 @@ func msg_quiet(text: String) -> void:
 	_log_add(Lang.msg(text))
 
 
+## Controller-layoutet har loggen direkte på 3D-billedet: de mørke farver (lavet til det lyse
+## vindue) bliver lyse, så de kan læses.
+func _log_look(t: String) -> String:
+	if pad_mode:
+		for k in PAD_LOG_COLS:
+			t = t.replace(k, String(PAD_LOG_COLS[k]))
+	return t
+
+
+const PAD_LOG_COLS := {"#000080": "#9fc0ff", "#0000a0": "#9fc0ff", "#0000c0": "#ffd75e", "#606060": "#c8b89a",
+	"#808000": "#e8d060", "#008000": "#8fe08f", "#800000": "#ff8a7a"}
+
+
 func _log_add(t: String) -> void:
-	log_label.append_text(t + "\n")
+	log_label.append_text(_log_look(t) + "\n")
 	_log_hist.append(t)
 	if _log_hist.size() > LOG_KEEP:
 		_log_hist = _log_hist.slice(_log_hist.size() - LOG_KEEP)
