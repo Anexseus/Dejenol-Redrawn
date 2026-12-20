@@ -280,9 +280,9 @@ func _build_pad_town() -> void:
 		var gs := StyleBoxFlat.new()
 		gs.bg_color = Color(1.0, 0.78, 0.3, 0.55)
 		gs.shadow_color = Color(1.0, 0.72, 0.22, 0.75)
-		gs.shadow_size = 26
+		gs.shadow_size = 9
 		gs.set_corner_radius_all(6)
-		gs.set_expand_margin_all(4)
+		gs.set_expand_margin_all(2)
 		glow.add_theme_stylebox_override("panel", gs)
 		glow.show_behind_parent = true
 		var edge := Panel.new()

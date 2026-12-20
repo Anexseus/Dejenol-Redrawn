@@ -33,9 +33,9 @@ static func make(kind: String, f: float, xp: bool = false) -> PadBar:
 		b.open_r = 9.0
 		b.open_t = 6.0
 		b.open_b = 6.5
-		b.custom_minimum_size.y = 11
+		b.custom_minimum_size.y = 9
 	else:
-		b.custom_minimum_size.y = 22
+		b.custom_minimum_size.y = 20
 	return b
 
 

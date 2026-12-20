@@ -119,7 +119,7 @@ static func side(key: String, text: String) -> Control:
 ## (ordren i kamp, ellers livspoint). on_pick kaldes ved klik.
 static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pick: Callable) -> Control:
 	var card := PanelContainer.new()
-	var tb := box("frame_card_selected" if sel else "frame_card", 26, [12, 10, 12, 10])
+	var tb := box("frame_card_selected" if sel else "frame_card", 26, [12, 7, 12, 14])
 	if tb != null:
 		# Rammen er gennemsigtig indeni; en varm læderbund tegnes under den.
 		var bgt := tex("card_bg_selected" if sel else "card_bg")
@@ -160,8 +160,9 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	if not c["alive"]:
 		pic.modulate = Color(0.4, 0.4, 0.4)
 	row.add_child(pic)
-	var col := UI.vbox(2)
+	var col := UI.vbox(1)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
 	var top := UI.hbox(6)
@@ -178,9 +179,15 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 		tg.add_theme_constant_override("outline_size", 4)
 		tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(tg)
+	# Anden linje: race/gilde/level, en status (fx Poisoned) eller kampordren. Kun én linje,
+	# så kortet kan rumme bjælkerne uden at ramme guldkanten.
 	var st := Game.status_text(c)
 	var sub_t := st if st != "OK" else "%s %s %d" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])]
-	var sl := UI.label(sub_t, 12, Color(1.0, 0.5, 0.4) if st != "OK" else DIM)
+	var sub_c: Color = Color(1.0, 0.5, 0.4) if st != "OK" else DIM
+	if line != "" and line != hp_line(c) and st == "OK":
+		sub_t = line
+		sub_c = line_col
+	var sl := UI.label(sub_t, 12, sub_c)
 	sl.clip_text = true
 	col.add_child(sl)
 	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17),
@@ -191,11 +198,6 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 			"MP %d / %d" % [int(c["mp"]), mmax]))
 	if c["alive"]:
 		col.add_child(xp_bar(float(lv[1]), lv[2]))
-	# Tallene står nu i barerne; linjen under bruges kun til andet (fx kampordrer).
-	if line != "" and line != hp_line(c):
-		var ll := UI.label(line, 12, line_col)
-		ll.clip_text = true
-		col.add_child(ll)
 	return card
 
 

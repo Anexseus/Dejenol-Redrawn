@@ -63,6 +63,11 @@ func setup(h: Node, title: String, pic: String) -> void:
 	var hrow := UI.hbox(14)
 	head.add_child(hrow)
 	var tex := MordorPics.ui_texture(pic) if pic != "" else null
+	if hb != null:
+		# Uden billede skal navnet fri af skiltets pyntede venstre ende.
+		hb.content_margin_left = 64 if tex != null else 120
+		hb.content_margin_top = 10
+		hb.content_margin_bottom = 18
 	if tex != null:
 		var tr := TextureRect.new()
 		tr.texture = tex
@@ -423,11 +428,27 @@ func _do(key: String) -> bool:
 		if String(a[0]) == key:
 			var cb: Callable = a[2]
 			if cb.is_valid():
-				cb.call()
-				if is_instance_valid(self) and is_inside_tree():
-					refresh()
+				# Udsat til efter input-behandlingen: handlingen kan skifte skærm (fx Unload
+				# Character), og så må denne skærm ikke køre videre midt i sin egen _input.
+				_run_action.call_deferred(cb)
 			return true
 	return false
+
+
+func _run_action(cb: Callable) -> void:
+	if not cb.is_valid():
+		return
+	cb.call()
+	if is_instance_valid(self) and is_inside_tree() and not is_queued_for_deletion():
+		refresh()
+
+
+func _back() -> void:
+	if not (host.has_method("pad_back") and bool(host.call("pad_back"))):
+		Game.goto("town", {})
+	elif is_instance_valid(self) and not is_queued_for_deletion() \
+			and is_instance_valid(host) and not host.is_queued_for_deletion():
+		refresh()
 
 
 ## Er en dialog fra bygningen åben (fx gildets spørgsmål)? Så styrer den knapperne.
@@ -470,11 +491,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_STICK:
 				_do("R3")
 			JOY_BUTTON_B:
-				if not (host.has_method("pad_back") and bool(host.call("pad_back"))):
-					Game.goto("town", {})
-				elif is_instance_valid(self) and not is_queued_for_deletion() \
-						and is_instance_valid(host) and not host.is_queued_for_deletion():
-					refresh()
+				_back.call_deferred()
 			_:
 				used = false
 		if used:

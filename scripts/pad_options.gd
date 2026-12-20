@@ -36,6 +36,7 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_meta("pad_hidden", true)
 	add_child(shade)
+	ManualDialog._pad_backdrop(self)
 	pad = PadBuilding.new()
 	add_child(pad)
 	pad.setup(self, tr("Game Options") if not bool(ctx.get("title", false)) else tr("Options"), "")

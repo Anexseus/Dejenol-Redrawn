@@ -123,6 +123,26 @@ func _run() -> void:
 		print("FEJL: B lukker ikke Game Options")
 		ok = false
 	root.get_tree().paused = false
+	# Unload Character fra controller-menuen (skifter skærm midt i et knaptryk).
+	Gm.loaded = "Aldric"
+	Gm.loaded_verified = true
+	Gm.goto("title", {})
+	await _wait(20)
+	var t2 = main.current
+	if t2.pad_opts != null:
+		t2._close_pad_options()
+		await _wait(3)
+	var ui := -1
+	for i in t2.pad_menu.rows.size():
+		if String(t2.pad_menu.rows[i]["key"]) == "Unload Character":
+			ui = i
+	t2.pad_menu._select(ui)
+	await _wait(2)
+	_key(JOY_BUTTON_A)
+	await _wait(10)
+	if Gm.loaded != "" or main.current == t2 or not is_instance_valid(main.current):
+		print("FEJL: Unload Character med A virkede ikke")
+		ok = false
 	if ok:
 		print("OK padmenus")
 	quit(0 if ok else 1)

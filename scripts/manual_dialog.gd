@@ -112,8 +112,10 @@ func _build_pad() -> void:
 	shade.set_meta("pad_hidden", true)
 	add_child(shade)
 	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_pad_backdrop(self)
 	pad = PadBuilding.new()
-	pad.custom_minimum_size = get_viewport().get_visible_rect().size
+	# Lidt lavere end skærmen: CenterContainer midter den, så knapperne nederst ikke skæres af.
+	pad.custom_minimum_size = get_viewport().get_visible_rect().size - Vector2(0, 30)
 	add_child(pad)
 	pad.setup(self, tr("Manual"), "")
 	pad.offset_bottom = -14
@@ -528,3 +530,20 @@ static func _guild_spells_text() -> String:
 			lines.append("- %s %d: %s" % [Lang.t("Niveau"), int(l), ", ".join(names)])
 		lines.append("")
 	return "\n".join(lines)
+
+
+## Baggrund bag controller-skærmen: byens billede, dæmpet (i stedet for helt sort).
+static func _pad_backdrop(parent: Control) -> void:
+	var path := "res://own_art/ui/bg/title_bg.png"
+	if not ResourceLoader.exists(path):
+		return
+	var tr := TextureRect.new()
+	tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.modulate = Color(0.3, 0.28, 0.27)
+	tr.custom_minimum_size = parent.get_viewport().get_visible_rect().size
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.set_meta("pad_hidden", true)
+	parent.add_child(tr)
