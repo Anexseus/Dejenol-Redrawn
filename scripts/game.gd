@@ -4502,12 +4502,23 @@ func cast_outside(e: Dictionary) -> String:
 	if not kind in ["heal_one", "heal_all", "revive", "cure_poison", "cure_disease", "levitate",
 			"levitate_all", "protect", "set_sanctuary", "sanctuary", "cure_par", "cure", "resist",
 			"passwall", "detect_rock", "depth", "direction", "invisible", "see_invisible", "invisible_all",
-			"fate", "bind", "bind_life"]:
+			"fate", "bind", "bind_life", "unlock"]:
 		return Lang.t("%s kan kun bruges i kamp.") % sp["name"]
 	if int(c["mp"]) < spell_cost(c, sp):
 		return Lang.t("%s har ikke nok magi.") % c["name"]
 	var power := maxi(0, mod(int(c[caster_stat(c)])))
 	match kind:
+		"unlock":
+			# Charm of Opening virker kun på en magisk låst kiste, der står her (samme som
+			# kistens knap). Uden en sådan kiste bruges der ingen magi.
+			var ch := chest_at(depth, pos) if depth > 0 else {}
+			if ch.is_empty() or not bool(ch.get("locked", false)):
+				return Lang.t("%s bruges på en magisk låst kiste. Her er ingen.") % sp["name"]
+			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
+			ch["locked"] = false
+			ch["unlocked"] = true
+			Sound.play("MAGIC")
+			return Lang.t("%s kaster %s – låsen springer op.") % [c["name"], sp["name"]]
 		"heal_one":
 			var t := most_hurt()
 			var who: Dictionary = party[t]

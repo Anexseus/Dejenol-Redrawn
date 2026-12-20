@@ -1493,6 +1493,9 @@ func _after_cast(t: String) -> void:
 	if t != "":
 		msg(t)
 	Game.save_game()
+	# Charm of Opening kan have låst kisten op: vis kisten igen med den nye tilstand.
+	if chest_panel.visible:
+		_show_chest()
 	sheets.refresh()
 	_refresh_party()
 	_update_hotkeys()
