@@ -480,7 +480,8 @@ func _update_idle_warn(delta: float) -> void:
 	var offer: Array = combat.get("join_offer")
 	var jshow := combat.visible and not offer.is_empty() and not idle_warn.visible
 	if jshow:
-		var txt := Lang.t("%s tilbyder at slutte sig til jer!\nTryk J for at tage imod.") % String(combat.get("join_name"))
+		var txt := Lang.t("%s tilbyder at slutte sig til jer!\nTryk R3 for at tage imod." if pad_mode
+			else "%s tilbyder at slutte sig til jer!\nTryk J for at tage imod.") % String(combat.get("join_name"))
 		if join_note.text != txt:
 			join_note.text = txt
 	join_note.visible = jshow
@@ -1431,6 +1432,8 @@ func _pad_update_prompts() -> void:
 		list = [["B", "Close"], ["LT RT", "Other character"]]
 	elif in_combat:
 		list = [["A", "Fight"], ["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
+		if not (combat.get("join_offer") as Array).is_empty():
+			list.push_front(["R3", "Accept join"])
 	else:
 		list = [["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["VIEW", "Big map"], ["MENU", "Game Options"]]
@@ -3624,7 +3627,13 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_START:
 			act = func(): _open_options()
 		JOY_BUTTON_RIGHT_STICK:
-			act = _next_char
+			# R3: tag imod et tilbud om at slutte sig til jer (ellers næste karakter).
+			if in_combat and not (combat.get("join_offer") as Array).is_empty():
+				act = func():
+					combat.call("accept_join")
+					_pad_update_prompts()
+			else:
+				act = _next_char
 		JOY_BUTTON_LEFT_STICK:
 			if pad_mode:
 				act = _pad_toggle_sheet

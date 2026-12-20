@@ -188,3 +188,93 @@ func _done(text: String) -> void:
 	say(text)
 	_refresh()
 	Game.save_game()
+
+
+# --- Controller (PadBuilding) -----------------------------------------------------------
+
+const PAD_STEPS := [100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000]
+var _pad_amt := 2
+
+
+func pad_tabs() -> Array:
+	var t := [["gold", "Gold"], ["bag", "Deposit items"], ["bank", "Bank items"]]
+	if Game.party.size() > 1:
+		t.append(["party", "Party"])
+	return t
+
+
+func pad_rows(tab: String) -> Array:
+	var c := Game.active_char()
+	var out := []
+	match tab:
+		"gold":
+			out.append({"text": tr("Amount"), "sub": Game.fmt(PAD_STEPS[_pad_amt]), "key": "amt",
+				"adjust": func(d: int): _pad_amt = clampi(_pad_amt + d, 0, PAD_STEPS.size() - 1)})
+			out.append({"text": Lang.t("Indsæt alt"), "sub": Game.fmt(Game.gold), "key": "dall"})
+			out.append({"text": Lang.t("Hæv alt"), "sub": Game.fmt(Game.bank_gold), "key": "wall"})
+		"bag", "bank":
+			var where := "bag" if tab == "bag" else "bank_items"
+			for i in (c[where] as Array).size():
+				var lv := Game.id_level_at(c, i, where)
+				out.append({"text": Game.item_label_at(c, i, where), "i": i, "key": "%s%d" % [where, i],
+					"icon": MordorPics.item_icon(String(c[where][i]), lv < 2)})
+		"party":
+			out.append({"text": "Pool & Deposit", "cb": _pool_deposit})
+			out.append({"text": "Party Deposit", "cb": _party_deposit})
+			out.append({"text": "Party Pool & Deposit", "cb": _party_pool_deposit})
+	return out
+
+
+func pad_detail(tab: String, r: Dictionary) -> Variant:
+	var c := Game.active_char()
+	match tab:
+		"gold":
+			return Lang.t("Du bærer %s guld. I banken står %s guld og %d genstande.") % [
+				Game.fmt(Game.gold), Game.fmt(Game.bank_gold), Game.bank_items.size()]
+		"bag", "bank":
+			if r.is_empty():
+				return Lang.t("Tasken er tom.") if tab == "bag" else Lang.t("Ingen.")
+			var where := "bag" if tab == "bag" else "bank_items"
+			var i := int(r["i"])
+			var lv := Game.id_level_at(c, i, where)
+			return PadBuilding.item_card(String(c[where][i]), lv >= 3, lv)
+		"party":
+			return {"Pool & Deposit": Lang.t("Hele gruppens guld på hånden ind på din konto."),
+				"Party Deposit": Lang.t("Hver sætter sit eget guld ind på sin egen konto."),
+				"Party Pool & Deposit": Lang.t("Alle de andres guld, både på hånden og i banken, og dit eget på hånden, ind på din konto.")
+				}.get(String(r.get("text", "")), "")
+	return ""
+
+
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if r.is_empty():
+		return []
+	match tab:
+		"gold":
+			match String(r["key"]):
+				"amt":
+					var v := int(PAD_STEPS[_pad_amt])
+					return [["A", "Deposit", func(): _pad_gold(v, true)], ["X", "Withdraw", func(): _pad_gold(v, false)]]
+				"dall":
+					return [["A", "Deposit", func(): _pad_gold(Game.gold, true)]]
+				"wall":
+					return [["A", "Withdraw", func(): _pad_gold(Game.bank_gold, false)]]
+		"bag":
+			return [["A", "Deposit", _store_item.bind(int(r["i"]))]]
+		"bank":
+			return [["A", "Withdraw", _take_item.bind(int(r["i"]))]]
+		"party":
+			return [["A", "Choose", r["cb"]]]
+	return []
+
+
+func _pad_gold(v: int, deposit: bool) -> void:
+	amount.text = str(v)
+	if deposit:
+		_deposit()
+	else:
+		_withdraw()
+
+
+func pad_message() -> String:
+	return msg_label.text

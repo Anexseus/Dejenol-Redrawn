@@ -756,3 +756,153 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k != null and k.pressed and not k.echo and sheets != null and sheets.handle_key(k):
 		get_viewport().set_input_as_handled()
+
+
+# --- Controller (PadBuilding) -----------------------------------------------------------
+
+var _pad_al := {}   # vare -> valgt hylde (u/g/n/e) under Buy
+var _pad_ra := {}   # taskens plads -> ny tilbøjelighed under Realign
+
+
+func pad_tabs() -> Array:
+	return [["buy", "Buy"], ["sell", "Sell & Identify"], ["realign", "Realign"], ["uncurse", "Uncurse"]]
+
+
+func _pad_shelves(id: String) -> Array:
+	var st := Game.stock_of(id)
+	return ["u", "g", "n", "e"].filter(func(a): return int(st[a]) > 0)
+
+
+func _pad_shelf(id: String) -> String:
+	var sh := _pad_shelves(id)
+	var a := String(_pad_al.get(id, ""))
+	if sh.has(a):
+		return a
+	var me := String(Game.ALIGN_SHORT.get(String(Game.active_char().get("align", "neutral")), "n"))
+	for cand in ["u", me, "g", "n", "e"]:
+		if sh.has(cand):
+			return cand
+	return "u"
+
+
+func _pad_targets(id: String) -> Array:
+	return ["g", "n", "e"].filter(func(a): return Game.can_realign(id, a))
+
+
+func pad_rows(tab: String) -> Array:
+	var c := Game.active_char()
+	var out := []
+	match tab:
+		"buy":
+			var ids := _shop_items()
+			ids.sort_custom(func(a, b): return String(DB.ITEMS[a]["name"]).naturalnocasecmp_to(String(DB.ITEMS[b]["name"])) < 0)
+			for id in ids:
+				var a := _pad_shelf(id)
+				var r := {"text": String(DB.ITEMS[id]["name"]), "key": id, "id": id,
+					"icon": MordorPics.item_icon(String(id)), "dim": not (c.has("name") and Game.usable_by(c, id)),
+					"sub": "%s  %s" % [a.to_upper(), Game.fmt(Game.store_price(id, a))]}
+				if _pad_shelves(id).size() > 1:
+					var iid: String = id
+					r["adjust"] = func(d: int):
+						var sh := _pad_shelves(iid)
+						_pad_al[iid] = sh[posmod(sh.find(_pad_shelf(iid)) + d, sh.size())]
+				out.append(r)
+		"sell", "realign":
+			for k in Game.bag.size():
+				var id := String(Game.bag[k])
+				var lv := Game.id_level_at(c, k)
+				var r := {"text": Game.item_label_at(c, k), "k": k, "key": "%d%s" % [k, id],
+					"icon": MordorPics.item_icon(id, lv < 2)}
+				if tab == "sell":
+					r["sub"] = Game.fmt(Game.store_sell_price(id, lv, Game.charges_at(c, k)))
+				else:
+					var tg := _pad_targets(id)
+					if lv < 3 or tg.is_empty():
+						r["dim"] = true
+					else:
+						var to := String(_pad_ra.get(k, ""))
+						if not tg.has(to):
+							to = String(tg[0])
+						r["sub"] = "→ %s  %s" % [to.to_upper(), Game.fmt(Game.realign_cost(id, to))]
+						var kk := k
+						r["adjust"] = func(d: int):
+							var t2 := _pad_targets(String(Game.bag[kk]))
+							var cur := String(_pad_ra.get(kk, t2[0]))
+							_pad_ra[kk] = t2[posmod(t2.find(cur) + d, t2.size())]
+				out.append(r)
+		"uncurse":
+			for i in cursed_rows.size():
+				var slot := String(cursed_rows[i])
+				var id := String(c.get(slot, ""))
+				out.append({"text": Game.label_for_level(id, Game.worn_id_level(c, slot)), "i": i, "key": slot,
+					"icon": MordorPics.item_icon(id), "sub": Game.fmt(_uncurse_price(id))})
+	return out
+
+
+func pad_detail(tab: String, r: Dictionary) -> Variant:
+	var c := Game.active_char()
+	if r.is_empty():
+		return {"buy": "", "sell": Lang.t("(tasken er tom)"), "realign": Lang.t("(tasken er tom)"),
+			"uncurse": Lang.t("(ingen forbandede ting)")}.get(tab, "")
+	match tab:
+		"buy":
+			var id := String(r["id"])
+			var st := Game.stock_of(id)
+			var a := _pad_shelf(id)
+			var head := "[b]%s[/b]\n%s: %s   U %d  G %d  N %d  E %d" % [DB.ITEMS[id]["name"], tr("Cost"),
+				Game.fmt(Game.store_price(id, a)), int(st["u"]), int(st["g"]), int(st["n"]), int(st["e"])]
+			return PadBuilding.item_card(Game.variant_of(id, a), true, -1, head)
+		"sell", "realign":
+			var k := int(r["k"])
+			var id := String(Game.bag[k])
+			var lv := Game.id_level_at(c, k)
+			var head := "%s: %s" % [tr("Value"), Game.fmt(Game.store_sell_price(id, lv, Game.charges_at(c, k)))]
+			if lv < 3:
+				head += "   ID: %s" % Game.fmt(Game.identify_fee(id, lv))
+			return PadBuilding.item_card(id, lv >= 3, lv, head)
+		"uncurse":
+			var slot := String(cursed_rows[int(r["i"])])
+			return PadBuilding.item_card(String(c.get(slot, "")), true, -1,
+				"%s: %s" % [tr("Cost"), Game.fmt(_uncurse_price(String(c.get(slot, ""))))])
+	return ""
+
+
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if r.is_empty():
+		return []
+	match tab:
+		"buy":
+			var id := String(r["id"])
+			return [["A", "Buy", func():
+				selected_buy = id
+				selected_align = _pad_shelf(id)
+				_buy()]]
+		"sell":
+			var k := int(r["k"])
+			var out := [["A", "Sell", func(): _pad_pick(k); _sell()]]
+			if Game.id_level_at(Game.active_char(), k) < 3:
+				out.append(["X", "Identify", func(): _pad_pick(k); _identify()])
+			out.append(["Y", "Combine", func(): _pad_pick(k); _combine()])
+			return out
+		"realign":
+			if r.get("dim", false):
+				return []
+			var k := int(r["k"])
+			var tg := _pad_targets(String(Game.bag[k]))
+			var to := String(_pad_ra.get(k, tg[0]))
+			if not tg.has(to):
+				to = String(tg[0])
+			return [["A", "Realign", func(): _pad_pick(k); _realign(to)]]
+		"uncurse":
+			var i := int(r["i"])
+			return [["A", "Uncurse", func(): cursed_opt.select(i); _uncurse()]]
+	return []
+
+
+func _pad_pick(k: int) -> void:
+	sell_opt.select(k)
+	_sell_char = String(Game.active_char().get("name", ""))
+
+
+func pad_message() -> String:
+	return msg_label.text

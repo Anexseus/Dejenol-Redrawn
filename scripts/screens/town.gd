@@ -387,6 +387,11 @@ func _pad_town_input(event: InputEvent) -> bool:
 		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		_switch_to(posmod(Game.active + step, Game.party.size()))
 		if has_popup():
+			if _popup.has_meta("pad_building"):
+				if _popup.has_method("_refresh"):
+					_popup.call("_refresh")
+				(_popup.get_meta("pad_building") as PadBuilding).refresh()
+				return true
 			if _popup.has_method("_refresh"):
 				_popup.call("_refresh")
 			elif _popup.has_method("_draw"):
@@ -556,6 +561,9 @@ func _popupify(p: Control) -> void:
 ## (own_art/ui/pad/bld_<navn>.png, ellers byen nedtonet), uden de små karaktervinduer, og med
 ## controllerens knapper nederst. Bygningen kan selv tilføje knapper med pad_prompts().
 const PAD_BLD_PIC := {"shop": "bld_store"}
+const PAD_BLD_INFO := {"shop": ["General Store", "store"], "guild": ["Guilds", "guilds"], "bank": ["Bank", "bank"],
+	"confine": ["Confinement", "confine"], "seer": ["Seer", "seer"], "temple": ["Morgue", "morgue"],
+	"tavern": ["Tavern", "tavern"]}
 var _pad_bld_prompts: HBoxContainer
 
 
@@ -591,6 +599,19 @@ func _pad_popup(p: Control) -> void:
 		var w = p.get(prop)
 		if w is PanelContainer:
 			main_w = w
+	# Bygninger med eget controller-indhold (pad_tabs): den fælles controller-skærm.
+	if p.has_method("pad_tabs"):
+		for ch in p.get_children():
+			if ch is Control:
+				(ch as Control).visible = false
+				ch.set_meta("pad_hidden", true)
+		var info: Array = PAD_BLD_INFO.get(name_key, [name_key.capitalize(), ""])
+		var pb := PadBuilding.new()
+		p.add_child(pb)
+		pb.setup(p, String(info[0]), String(info[1]))
+		p.set_meta("pad_building", pb)
+		p.anchor_bottom = 1.0 - PAD_STRIP
+		return
 	if main_w != null:
 		UI.place(main_w, 0.05, 0.03, 0.95, 1.0)
 	else:

@@ -193,12 +193,16 @@ func start(mons: Array, boss: bool, room_chest: Dictionary = {}) -> void:
 	elif hostile:
 		log_fn.call(Lang.t("[color=#b05000]I bliver angrebet: %s![/color]") % ", ".join(parts))
 	else:
-		log_fn.call(Lang.t("[color=#006000]I møder %s. Tryk F for at angribe, eller gå videre.[/color]")
-			% ", ".join(parts))
+		log_fn.call(Lang.t("[color=#006000]I møder %s. Tryk A for at angribe, eller gå videre.[/color]" if UI.pad_ui
+			else "[color=#006000]I møder %s. Tryk F for at angribe, eller gå videre.[/color]") % ", ".join(parts))
 		if not join_offer.is_empty():
 			join_name = _join_label()
-			log_fn.call(Lang.t("[color=#006000]%s tilbyder at slutte sig til jer! Tryk J for at tage imod.[/color]")
-				% join_name)
+			if UI.pad_ui:
+				log_fn.call(Lang.t("[color=#006000]%s tilbyder at slutte sig til jer! Tryk R3 for at tage imod.[/color]")
+					% join_name)
+			else:
+				log_fn.call(Lang.t("[color=#006000]%s tilbyder at slutte sig til jer! Tryk J for at tage imod.[/color]")
+					% join_name)
 	_begin_round()
 
 

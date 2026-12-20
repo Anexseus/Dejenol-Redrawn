@@ -317,3 +317,81 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k != null and k.pressed and not k.echo and sheets != null and sheets.handle_key(k):
 		get_viewport().set_input_as_handled()
+
+
+# --- Controller (PadBuilding) -----------------------------------------------------------
+
+func pad_tabs() -> Array:
+	return [["guilds", "Guilds"]]
+
+
+func pad_rows(_tab: String) -> Array:
+	var c := Game.active_char()
+	var out := []
+	if not c.has("name"):
+		return out
+	var levels: Dictionary = c.get("guild_levels", {})
+	for gid in DB.GUILD_ORDER:
+		if not DB.GUILDS.has(gid):
+			continue
+		if DB.GUILDS[gid].has("racemask") and not Game.guild_allows_race(gid, String(c["race"])):
+			continue
+		if not Game.guild_allows_align(gid, String(c.get("align", "neutral"))):
+			continue
+		var r := {"text": String(DB.GUILDS[gid]["name"]), "key": String(gid), "g": String(gid)}
+		if levels.has(gid):
+			r["sub"] = str(int(c["level"] if gid == c["guild"] else levels[gid]))
+		if gid == c["guild"]:
+			r["col"] = UI.SKIN_TITLE
+		out.append(r)
+	return out
+
+
+func pad_detail(_tab: String, r: Dictionary) -> String:
+	var c := Game.active_char()
+	if r.is_empty() or not c.has("name"):
+		return Lang.t("Ingen karakter er valgt.")
+	visited = String(r["g"])
+	var g := visited
+	var greet := Game.guild_greeting(c, g)
+	var lines := ["[font_size=24][color=#ffd76a]Welcome to the %s's guild![/color][/font_size]" % DB.GUILDS[g]["name"], ""]
+	lines.append("[color=#c9a25a]GuildMaster[/color]   %s" % Game.guildmaster_text(g, c))
+	lines.append("")
+	lines.append("[color=#c9a25a]Stats Required[/color]")
+	var req := Game.guild_requirements(g)
+	var st := []
+	for k in DB.STATS:
+		var low := int(c[k]) < int(req[k])
+		st.append("%s [color=%s]%d[/color]" % [String(k).capitalize(), "#ff7a6a" if low else "#f2e6cc", int(req[k])])
+	lines.append("   ".join(st))
+	lines.append("")
+	lines.append(("[color=#ff7a6a]%s[/color]" if bool(greet[1]) else "%s") % String(greet[0]))
+	if g == String(c["guild"]):
+		lines.append("")
+		lines.append(Game.guild_info_text(c))
+		if Game.quest_text(c) != "":
+			lines.append("")
+			lines.append("[color=#c9a25a]Quest[/color]  " + Game.quest_text(c))
+	return "\n".join(lines)
+
+
+func pad_actions(_tab: String, r: Dictionary) -> Array:
+	var c := Game.active_char()
+	if r.is_empty() or not c.has("name"):
+		return []
+	visited = String(r["g"])
+	var out := []
+	var is_current := visited == String(c["guild"])
+	if is_current:
+		out.append(["A", "Make Level", _make_level])
+		out.append(["X", "Exp. Info", _exp_info])
+	elif not bool(Game.guild_greeting(c, visited)[1]):
+		var member: bool = c.get("guild_levels", {}).has(visited)
+		out.append(["A", "Re-Acquaint" if member else "Join", _join])
+	out.append(["Y", "Library", func(): LibraryDialog.open(self)])
+	out.append(["R3", "Read Guild Log", _read_log])
+	return out
+
+
+func pad_message() -> String:
+	return String(last_msg[0])

@@ -53,6 +53,13 @@ static func t(s: String) -> String:
 
 
 const EN := {
+	"Alle de andres guld, både på hånden og i banken, og dit eget på hånden, ind på din konto.": "All the others' gold, on hand and in the bank, and your own gold on hand, goes into your account.",
+	"Hver sætter sit eget guld ind på sin egen konto.": "Everyone deposits their own gold into their own account.",
+	"Hele gruppens guld på hånden ind på din konto.": "The whole party's gold on hand goes into your account.",
+	"(intet her)": "(nothing here)",
+	"[color=#006000]I møder %s. Tryk A for at angribe, eller gå videre.[/color]": "[color=#006000]You meet %s. Press A to attack, or walk on.[/color]",
+	"%s tilbyder at slutte sig til jer!\nTryk R3 for at tage imod.": "%s offer to join you!\nPress R3 to accept.",
+	"[color=#006000]%s tilbyder at slutte sig til jer! Tryk R3 for at tage imod.[/color]": "[color=#006000]%s offer to join you! Press R3 to accept.[/color]",
 	"Vælg et bogstav.": "Choose a letter.",
 	"Den ting kan ikke lægges på en buffer.": "That item can't go on a buffer.",
 	"Detaljer": "Details",

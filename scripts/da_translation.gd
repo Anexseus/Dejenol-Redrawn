@@ -6,6 +6,23 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"character": "personen",
+	"item": "tingen",
+	"creature": "væsenet",
+	"Ask the Seer to find the %s in the depths.": "Bed Seeren om at finde %s i dybet.",
+	"Bounties": "Dusører",
+	"Raise": "Genopliv",
+	"Sell & Identify": "Sælg og identificér",
+	"Release": "Slip fri",
+	"Identify": "Identificér",
+	"Buy": "Køb",
+	"Your companions": "Jeres ledsagere",
+	"Letter": "Bogstav",
+	"Change": "Skift",
+	"Party": "Gruppen",
+	"Bank items": "Ting i banken",
+	"Deposit items": "Indsæt ting",
+	"Accept join": "Tag imod",
 	"Choose": "Vælg",
 	"Creatures": "Væsner",
 	"Category": "Kategori",
