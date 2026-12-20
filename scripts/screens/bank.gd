@@ -3,10 +3,28 @@ extends BaseScreen
 
 var box: VBoxContainer
 var amount: LineEdit
+var sheets: Sheets
+var _quiet := false
 
 
 func _ready() -> void:
 	build("Bank", Lang.t("Guld og genstande i banken er sikre, også hvis gruppen falder i dybet."), "bank")
+	# Som i butikken: karaktervinduet til venstre (Info vises under Misc). Tasken (Objects &
+	# Spells) er ikke med, for man indsætter direkte fra banklisten.
+	sheets = Sheets.new()
+	sheets.say_fn = say
+	add_child(sheets)
+	sheets.build()
+	UI.place(sheets.char_win, 0.0, 0.0, 0.30, 0.75)
+	add_child(sheets.char_win)
+	add_child(sheets.obj_win)
+	sheets.obj_win.visible = false
+	# Ændres noget i karaktervinduet (fx tasken), bygges banken om; men ikke når man blot
+	# viser Info, så listen ikke hopper til toppen.
+	sheets.changed_fn = func():
+		if not _quiet:
+			_refresh()
+	UI.place(win, 0.32, 0.04, 0.98, 0.96)
 	var p := UI.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(p)
@@ -17,6 +35,8 @@ func _ready() -> void:
 
 func _refresh() -> void:
 	update_gold()
+	if sheets:
+		sheets.refresh()
 	UI.clear(box)
 	box.add_child(UI.label(Lang.t("Kontostatus"), 20, UI.GOLD))
 	box.add_child(UI.label(Lang.t("Du bærer %s guld. I banken står %s guld og %d genstande.") % [
@@ -53,10 +73,7 @@ func _refresh() -> void:
 	if Game.bag.is_empty():
 		box.add_child(UI.label(Lang.t("Tasken er tom."), 14, UI.DIM))
 	for i in Game.bag.size():
-		var id: String = Game.bag[i]
-		var line := UI.hbox(6)
-		box.add_child(line)
-		line.add_child(UI.expand(UI.label(Game.item_label_at(Game.active_char(), i, "bag"), 15)))
+		var line := _item_row(i, "bag")
 		line.add_child(UI.button(Lang.t("Indsæt"), _store_item.bind(i)))
 
 	box.add_child(HSeparator.new())
@@ -64,11 +81,42 @@ func _refresh() -> void:
 	if Game.bank_items.is_empty():
 		box.add_child(UI.label(Lang.t("Ingen."), 14, UI.DIM))
 	for i in Game.bank_items.size():
-		var id: String = Game.bank_items[i]
-		var line := UI.hbox(6)
-		box.add_child(line)
-		line.add_child(UI.expand(UI.label(Game.item_label_at(Game.active_char(), i, "bank_items"), 15)))
+		var line := _item_row(i, "bank_items")
 		line.add_child(UI.button(Lang.t("Hæv"), _take_item.bind(i)))
+
+
+## En række med genstandens ikon (typeikonet, indtil den er identificeret til niveau 2), navn
+## og en Info-knap. Knappen til at indsætte eller hæve lægges bagefter i rækken.
+func _item_row(i: int, where: String) -> HBoxContainer:
+	var c := Game.active_char()
+	var id := String(c[where][i])
+	var lv := Game.id_level_at(c, i, where)
+	var line := UI.hbox(8)
+	box.add_child(line)
+	if Display.item_icons():
+		var ic := TextureRect.new()
+		ic.texture = MordorPics.item_icon(id, lv < 2)
+		ic.custom_minimum_size = Vector2(32, 32)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		line.add_child(ic)
+	var lbl := UI.label(Game.item_label_at(c, i, where), 15)
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.add_child(UI.expand(lbl))
+	line.add_child(UI.button("Info", _item_info.bind(i, where)))
+	return line
+
+
+## Info om en genstand i tasken eller banken: vises under Misc i karaktervinduet, som i
+## butikken og under Items.
+func _item_info(i: int, where: String) -> void:
+	var c := Game.active_char()
+	if i >= c[where].size():
+		return
+	var lv := Game.id_level_at(c, i, where)
+	_quiet = true
+	sheets.show_item(String(c[where][i]), lv >= 3, lv)
+	_quiet = false
 
 
 func _value() -> int:

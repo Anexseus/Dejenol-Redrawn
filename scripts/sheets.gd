@@ -430,7 +430,7 @@ func _obj_items(c: Dictionary) -> void:
 		var lv := Game.id_level_at(c, k)
 		var nm := String(DB.ITEMS[pack[k]]["name"]) if lv >= 3 else Game.label_for_level(String(pack[k]), lv)
 		item_list.add_item(" %2d  %s%s" % [item_rows.size(), nm, Game.charge_suffix(c, k)],
-			MordorPics.item_icon(String(pack[k]), lv < 3) if Display.item_icons() else null)
+			MordorPics.item_icon(String(pack[k]), lv < 2) if Display.item_icons() else null)
 	# Dobbeltklik: noget, man har på, tages af; noget i tasken bruges (som Use).
 	item_list.item_activated.connect(func(i: int):
 		if i < item_rows.size() and String(item_rows[i]["kind"]) == "slot":
