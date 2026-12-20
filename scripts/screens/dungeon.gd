@@ -106,6 +106,7 @@ func _ready() -> void:
 	var here := Levels.flags(level, Game.pos)
 	_set_fog(here & Levels.FOG != 0)
 	_set_floor_overlay(here)
+	_was_anti = (here & (Levels.ANTI_MAGIC | Levels.EXTINGUISH)) != 0
 	_reveal()
 	_refresh_party()
 	_update_labels()
@@ -1506,12 +1507,14 @@ func _use_item(e: Dictionary) -> void:
 	var c: Dictionary = Game.party[int(e["m"])]
 	var id := String(e["id"])
 	var slot := String(e.get("slot", ""))
-	var prob := Game.item_use_problem(c, id, slot)
+	# k: pladsen i tasken for netop det eksemplar, der blev valgt (dets ladninger bruges).
+	var k := int(e.get("k", -1))
+	var prob := Game.item_use_problem(c, id, slot, k)
 	if prob != "":
 		msg(prob)
 		return
 	var sid := Game.item_spell(id)
-	var e2 := {"m": int(e["m"]), "kind": "spell", "id": sid, "item": id, "slot": slot,
+	var e2 := {"m": int(e["m"]), "kind": "spell", "id": sid, "item": id, "slot": slot, "k": k,
 		"lvl": Game.item_cast_level(c, id)}
 	var t := String(DB.SPELLS[sid].get("type", ""))
 	if t in ["teleport", "displace"]:
@@ -2200,14 +2203,17 @@ func _step(offset: int) -> void:
 		var a0 := Levels.area(level, Game.pos) if not level["areas"].is_empty() else -1
 		if not moving and a0 > 0 and Levels.can_move(level, Game.pos, dir0) and Levels.area(level, to0) == a0 \
 				and not Game.is_paralyzed(Game.active_char()):
+			var from0 := Game.pos
 			Game.pos = to0
+			# Kampens kiste hører til rummet og følger med gruppen rundt i det.
+			_move_combat_chest(from0, to0)
 			moving = true
 			var tw0 := create_tween()
 			tw0.tween_property(rig, "position", _cell_center(to0), MOVE_TIME)
-			tw0.tween_callback(func():
-				moving = false
-				_reveal()
-				_update_labels())
+			# Et skridt under kamp er et skridt som alle andre (originalens StepForward skelner
+			# ikke): feltet virker (grube, teleportfelt, faldskakt, Extinguish, tåge, anti-magi,
+			# drejefelt), og turen tæller. Før blev alt det sprunget over.
+			tw0.tween_callback(_after_step)
 			return
 		_flee_step(offset)
 		return
@@ -2258,11 +2264,18 @@ func _after_step() -> void:
 			msg(t)
 	_reveal()
 	_update_labels()
+	_arrive()
+
+
+## Gruppen står på et nyt felt: efter et skridt (også under kamp), et teleportfelt eller en
+## teleportfælde. Feltet virker, turen tæller, og rummets monstre mødes. hops tæller
+## teleportfelter i kæde (originalen har ingen spærre; her stopper kæden efter otte).
+func _arrive(hops: int = 0) -> void:
 	var p := Game.pos
-	if p == level["boss"] and not Game.boss_dead and Display.boss:
+	if not in_combat and p == level["boss"] and not Game.boss_dead and Display.boss:
 		_start_combat(Game.boss_encounter(), true)
 		return
-	if _special_square(p):
+	if _special_square(p, hops):
 		return
 	steps_since_fight += 1
 	Game.turn += 1
@@ -2280,6 +2293,9 @@ func _after_step() -> void:
 		return
 	_left_behind()
 	_refresh_party()
+	if in_combat:
+		# Kampen går videre i samme rum (kisten vises i kampvinduet).
+		return
 	_show_chest()
 	# Trappefelter hører til rummet som alle andre felter (originalen spørger ikke om trapper).
 	if not level["areas"].is_empty():
@@ -2418,7 +2434,7 @@ func _check_room(p: Vector2i) -> void:
 
 
 ## Teleportere, faldskakte og drejefelter fra Mordors kort.
-func _special_square(p: Vector2i) -> bool:
+func _special_square(p: Vector2i, hops: int = 0) -> bool:
 	var v := Levels.flags(level, p)
 	var k := Levels.key(p)
 	if v & Levels.TELEPORT and not level["tele"].has(k):
@@ -2433,6 +2449,8 @@ func _special_square(p: Vector2i) -> bool:
 		var dest_depth := int(t[2])
 		var dest := Vector2i(int(t[0]), int(t[1]))
 		if dest_depth > 0 and dest_depth != Game.depth and dest_depth <= DB.MAX_DEPTH:
+			# Under en kamp: gruppen forlader rummet, og monstrene bliver.
+			_leave_fight()
 			Game.depth = dest_depth
 			var other := Levels.get_level(dest_depth, DB.MAPS, Game.level_seed(dest_depth), DB.MAX_DEPTH)
 			Game.pos = dest if Levels.is_floor(other, dest) else Levels.random_floor(other, Game.rng)
@@ -2442,6 +2460,13 @@ func _special_square(p: Vector2i) -> bool:
 			return true
 		if not Levels.is_floor(level, dest):
 			dest = Levels.random_floor(level, Game.rng)
+		# Under en kamp: lander gruppen i samme rum, går kampen videre (og kisten følger med);
+		# ellers forlader gruppen rummet, og monstrene bliver.
+		if in_combat:
+			if not level["areas"].is_empty() and Levels.area(level, dest) == Levels.area(level, p):
+				_move_combat_chest(p, dest)
+			else:
+				_leave_fight()
 		Game.pos = dest
 		_lost_if_unmapped(Game.depth, dest)
 		rig.position = _cell_center(dest)
@@ -2449,6 +2474,11 @@ func _special_square(p: Vector2i) -> bool:
 		msg(Lang.t("[color=#6000a0]Luften flimrer – et teleportfelt flytter jer![/color]"))
 		_reveal()
 		_update_labels()
+		# Feltet, gruppen lander på, virker i sin tur, og bagefter mødes rummets monstre: hele
+		# felt-rutinen køres igen på det nye felt, og så mdrmazShowMaze (MAZEMOD.BAS:1891-1896,
+		# OpenDejenol TeleporterSquare: RerunSquare + SettleArea). Før skete ingen af delene.
+		if hops < 8:
+			_arrive(hops + 1)
 		return true
 	if v & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
 		# Faldskakt (MAZEMOD.BAS:1839-1876, Chute.cs): én ad gangen, føreren først. Svævende kan
@@ -2456,6 +2486,9 @@ func _special_square(p: Vector2i) -> bool:
 		var falls := []
 		for cm in Game.party:
 			falls.append(cm["alive"] and not Game.chute_floats(cm))
+		# Falder føreren under en kamp, forlader gruppen rummet: kampen slutter, og monstrene bliver.
+		if bool(falls[0]):
+			_leave_fight()
 		if bool(falls[0]) and Game.party.size() > 1:
 			var d := ConfirmationDialog.new()
 			d.title = "Follow Leader?"
@@ -2525,7 +2558,9 @@ func _chute(fall: Array, taken: bool) -> void:
 				cm["killed_by"] = "a fall down a chute"
 	if not taken:
 		Sound.play("FALL")
-	# Dem, der ender et andet sted end føreren, forsvinder ud af gruppen.
+	# Dem, der ender et andet sted end føreren, forsvinder ud af gruppen. Går kampen videre (føreren
+	# svæver), beholder de tilbageblevne deres ordrer, selv om gruppens numre flytter sig.
+	var orders_before: Array = combat.call("orders_snapshot") if in_combat else []
 	for i in range(members.size() - 1, 0, -1):
 		if bool(fall[i]) == leader_falls:
 			continue
@@ -2534,6 +2569,8 @@ func _chute(fall: Array, taken: bool) -> void:
 		Game.leave(Game.party.find(cm))
 		if bool(fall[i]):
 			cm["loc"] = [target, land.x, land.y, Game.facing]
+	if in_combat:
+		combat.call("orders_restore", orders_before)
 	Game.save_game()
 	if not leader_falls:
 		for l in lines:
@@ -2560,6 +2597,10 @@ func _perc(bit: int) -> void:
 		_update_surfaces()
 
 
+## Stod gruppen i anti-magi på det forrige felt? (Kun til beskeden i _terrain.)
+var _was_anti := false
+
+
 ## Originalens øvrige felter: Face-felter, grube, vand, kviksand, anti-magi,
 ## extinguish og tåge. Levitation (Feather Essence) beskytter mod de fleste.
 func _terrain(v: int) -> void:
@@ -2567,11 +2608,13 @@ func _terrain(v: int) -> void:
 	for bit in [6, 7, 8, 9, 10, 17, 18, 22]:
 		if v & (1 << bit):
 			_perc(bit)
-	var was_anti := Game.anti_magic
-	Game.anti_magic = (v & (Levels.ANTI_MAGIC | Levels.EXTINGUISH)) != 0
+	# Game.anti_magic og Game.in_fog læses nu direkte fra kortet; her huskes kun, om gruppen
+	# allerede stod i anti-magi, så beskeden kommer én gang, når man træder ind.
+	var now_anti := (v & (Levels.ANTI_MAGIC | Levels.EXTINGUISH)) != 0
 	# Beskeden kun, hvis feltet er opdaget; ellers opdager man det først, når en besværgelse afvises.
-	if Game.anti_magic and not was_anti and Game.noted_features(Game.depth, Game.pos) & (Levels.ANTI_MAGIC | Levels.EXTINGUISH):
+	if now_anti and not _was_anti and Game.noted_features(Game.depth, Game.pos) & (Levels.ANTI_MAGIC | Levels.EXTINGUISH):
 		msg("[color=#6000a0]Anti-Magic area![/color]")
+	_was_anti = now_anti
 	# At træde ud i vand eller kviksand er bare en lyd (MAZEMOD.BAS:1703-1707).
 	if v & (Levels.WATER | Levels.QUICKSAND) and not Game.has_state(Game.active_char(), "levitate"):
 		Sound.play("WADE")
@@ -2589,7 +2632,6 @@ func _terrain(v: int) -> void:
 			_update_labels()
 	_set_fog(v & Levels.FOG != 0)
 	_set_floor_overlay(v)
-	Game.in_fog = v & Levels.FOG != 0
 	for c in Game.alive_members():
 		# Grube (MAZEMOD.BAS:1750-1757). Vand og kviksand virker på ailment-uret.
 		if v & Levels.PIT:
@@ -3313,11 +3355,12 @@ func _lost_if_unmapped(d: int, p: Vector2i) -> void:
 
 
 func _left_behind() -> void:
-	var before: Dictionary = combat.call("_modes_by_name") if in_combat else {}
+	var before: Array = combat.call("orders_snapshot") if in_combat else []
 	var fallen := Game.drop_dead()
 	if in_combat and not fallen.is_empty():
-		# Gruppens numre flytter sig: de overlevende beholder deres kampordre.
-		combat.call("_restore_modes", before)
+		# Gruppens numre flytter sig: de overlevende beholder deres kampordre (også en stående
+		# besværgelse).
+		combat.call("orders_restore", before)
 	if not fallen.is_empty():
 		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
 		_refresh_party()
@@ -3497,13 +3540,43 @@ func _do_open(c: Dictionary) -> void:
 	_after_chest_action()
 
 
+## Teleportfælden i en kiste sætter en enlig åbner ned et tilfældigt sted på niveauet. Feltet
+## virker, og rummets monstre mødes, som efter et teleportfelt. Før blev rummet bare noteret
+## som det nuværende, så dets monstre først viste sig, når man havde været ude og kom ind igen.
 func _teleport_within(p: Vector2i) -> void:
+	_leave_fight()
 	Game.pos = p
 	rig.position = _cell_center(p)
-	current_area = Levels.area(level, p) if not level["areas"].is_empty() else -1
 	_reveal()
-	_show_chest()
 	_update_labels()
+	_arrive(1)
+
+
+## Kampens kiste hører til rummet (monstrene vogter den) og følger gruppen, når den går rundt i
+## rummet under kampen. Før blev den stående på feltet, hvor kampen begyndte: sejren gav så kun
+## mødets guld uden kiste, og kisten stod glemt tilbage.
+func _move_combat_chest(from: Vector2i, to: Vector2i) -> void:
+	var ch := Game.chest_at(Game.depth, from)
+	if ch.is_empty() or not is_same(ch, combat.get("chest")):
+		return
+	if not Game.chest_at(Game.depth, to).is_empty():
+		return
+	Game.remove_chest(Game.depth, from)
+	# Uden om place_chest: kistens alder ("time") er den samme.
+	Game.chests[Game.chest_key(Game.depth, to)] = ch
+	var fk := "%d,%d" % [from.x, from.y]
+	if chest_nodes.has(fk):
+		var node: Node3D = chest_nodes[fk]
+		chest_nodes.erase(fk)
+		node.position = Vector3((to.x + 0.5) * CELL, 0, (to.y + 0.5) * CELL)
+		chest_nodes["%d,%d" % [to.x, to.y]] = node
+
+
+## Gruppen føres væk fra rummet midt i en kamp (teleportfelt, faldskakt, teleportfælde): kampen
+## slutter, og monstrene bliver i deres rum, som når man går fra dem.
+func _leave_fight() -> void:
+	if in_combat:
+		combat.call("carried_off")
 
 
 func _unlock_caster() -> Dictionary:

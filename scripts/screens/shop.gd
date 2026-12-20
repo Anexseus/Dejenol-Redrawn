@@ -277,7 +277,8 @@ func _refresh() -> void:
 	for slot in DB.SLOTS:
 		if c.get("cursed", {}).get(slot, false):
 			cursed_rows.append(slot)
-			cursed_opt.add_item(Game.item_label(String(c.get(slot, ""))))
+			# Under det navn, karakteren kender netop det eksemplar ved.
+			cursed_opt.add_item(Game.label_for_level(String(c.get(slot, "")), Game.worn_id_level(c, slot)))
 	if cursed_rows.is_empty():
 		cursed_opt.add_item(Lang.t("(ingen forbandede ting)"))
 	cursed_opt.select(clampi(keep_c, 0, cursed_opt.item_count - 1))
@@ -376,7 +377,7 @@ func uncurse_dragged(d: Dictionary) -> void:
 	cursed_opt.select(at)
 	_update_left()
 	cursed_opt.grab_focus()
-	say(Lang.t("%s er valgt. Tryk Uncurse.") % Game.item_label(String(d["id"])).get_slice(" (", 0))
+	say(Lang.t("%s er valgt. Tryk Uncurse.") % Game.label_for_level(String(d["id"]), Game.worn_id_level(c, slot)).get_slice(" (", 0))
 
 
 func sell_dragged(d: Dictionary) -> void:
@@ -663,8 +664,15 @@ func _uncurse() -> void:
 		return
 	c["cursed"].erase(slot)
 	if id != "":
-		Game.bag.append(id)
-		Game.known_items[id] = true
+		# FRMCTYS.BAS:310-319: tingen kommer tilbage i tasken fuldt identificeret og føres ind i
+		# biblioteket, og den beholder de ladninger, den havde (før kom den tilbage fuldt opladet).
+		if not c.has("eqidl"):
+			c["eqidl"] = {}
+		c["eqidl"][slot] = 3
+		Game.unwear(c, slot)
+		Game.learn_item(id, 3)
+		Game.lib_file_item(c, id, 3)
+		c["mp"] = mini(int(c["mp"]), Game.max_mp_total(c))
 	c[slot] = ""
 	Sound.play("MAGIC2")
 	say("Item has been separated from you.")

@@ -428,7 +428,8 @@ func _show_options() -> void:
 	var cols := UI.hbox(12)
 	dbox.add_child(cols)
 	# Tre kolonner, så vinduet ikke bliver højere end skærmen (OK-knappen skal kunne nås):
-	# musik, opdatering og sprog | visning og originalens fejl | Mordor-data og Mordor II-billeder.
+	# musik, opdatering og sprog | visning | Mordor-data og Mordor II-billeder. Under dem
+	# originalens fejl i fuld bredde.
 	var leftc := UI.vbox(8)
 	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(leftc)
@@ -527,16 +528,6 @@ func _show_options() -> void:
 	lang_pick.custom_minimum_size.x = 150
 	lang_pick.item_selected.connect(_set_language)
 	b0.add_child(lang_pick)
-	# Rettelser af fejl i originalen, i deres egen gruppe, så Display-kolonnen ikke bliver for høj.
-	var gf := UI.group("Original Bugs")
-	side.add_child(gf)
-	var bf := UI.group_body(gf)
-	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
-	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
-	bf.add_child(fx)
-	var ft := _check("Fix: Chest Trap Resistance", Display.fix_traps, func(on: bool): Display.set_fix_traps(on))
-	ft.tooltip_text = "The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat."
-	bf.add_child(ft)
 	var third := UI.vbox(8)
 	cols.add_child(third)
 	var g2 := UI.group("Mordor Data")
@@ -584,6 +575,12 @@ func _show_options() -> void:
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
 	_update_m2()
+	# Rettelser af fejl i originalen (alle fra som standard), i deres egen gruppe i fuld bredde
+	# under de tre kolonner: fire ved siden af hinanden, så vinduet hverken bliver højere eller
+	# bredere end skærmen (heller ikke med de længere danske navne).
+	var gf := UI.group("Original Bugs")
+	dbox.add_child(gf)
+	UI.group_body(gf).add_child(Display.bug_fix_checks(4))
 	_buttons([["OK", _close]])
 
 
@@ -1053,6 +1050,11 @@ func _update_status() -> void:
 		mordor_status.text = (Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ")
 			+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."))
 		mordor_status.add_theme_color_override("font_color", UI.DIM)
+		# Karakterer lavet med Mordor-data er parkeret (Game.parked): sig det tydeligt.
+		if not Game.parked.is_empty():
+			mordor_status.text = Lang.t("Karakterer lavet med Mordor-data er skjult (%d), indtil dataene er indlæst igen. Intet er slettet.") % Game.parked.size() \
+				+ "\n" + mordor_status.text
+			mordor_status.add_theme_color_override("font_color", UI.BAD)
 	remove_btn.disabled = not DB.mordor_loaded
 
 
@@ -1214,9 +1216,30 @@ func _setup_done(kind: String, r: Dictionary, dest: String) -> void:
 
 
 func _remove() -> void:
+	# Karakterer lavet med Mordor-data kan ikke bruges uden dataene. Sig det, før der skiftes.
+	var n := 0
+	for nm in Game.roster:
+		if Game.uses_mordor(Game.roster[nm]):
+			n += 1
+	if n == 0:
+		_do_remove()
+		return
+	var dlg := ConfirmationDialog.new()
+	dlg.title = Lang.t("Brug spillets egne data")
+	dlg.dialog_text = Lang.t("%d karakterer er lavet med Mordor-data. De bliver skjult, indtil Mordor-data er indlæst igen.\nIntet bliver slettet. Vil du fortsætte?") % n
+	dlg.ok_button_text = Lang.t("Fortsæt")
+	dlg.cancel_button_text = "Cancel"
+	dlg.confirmed.connect(_do_remove)
+	add_child(dlg)
+	UI.popup_dialog(dlg)
+
+
+func _do_remove() -> void:
 	MordorImport.clear_cache()
 	DB.use_base()
-	_update_status()
+	# Tegn hovedmenuen igen: karaktererne læses forfra, og dem, der kræver Mordor-data, parkeres
+	# urørt (Game.load_roster). Uden dette kunne en indlæst Mordor-karakter stadig køres.
+	Game.goto.call_deferred("title", {"options": true})
 
 
 func _fmt(n: int) -> String:

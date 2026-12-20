@@ -217,28 +217,42 @@ static func turn_in(b: Dictionary) -> String:
 	var c := Game.active_char()
 	if not c.has("name"):
 		return ""
+	var item_reward: bool = b.has("item") and DB.ITEMS.has(String(b["item"]))
 	if String(b["kind"]) == "kill":
 		if not bool(b["done"]):
 			return "The %s still lives. Come back when the deed is done." % b["name"]
+		# Er belønningen en ting, skal der være plads til den (før blev tasken overfyldt).
+		if item_reward and Game.pack_full(c):
+			return "%s has no free slot for the reward. Make room and come back." % c["name"]
 	else:
-		var found := false
+		# En levende ledsager: en falden, der bæres med til Morguen (hp 0), tæller ikke.
+		var owner: Dictionary = {}
+		var at := -1
 		for p in Game.party:
 			var comps: Array = p.get("companions", [])
 			for i in comps.size():
 				var comp: Dictionary = comps[i]
-				if int(comp.get("ref", -1)) == int(b["ref"]) and bool(comp.get("alive", true)):
-					comps.remove_at(i)
-					found = true
+				if int(comp.get("ref", -1)) == int(b["ref"]) and int(comp.get("hp", 1)) > 0:
+					owner = p
+					at = i
 					break
-			if found:
+			if at >= 0:
 				break
-		if not found:
+		if at < 0:
 			return "You must bring a live %s with you to claim this bounty." % b["name"]
+		# Først når der er plads til belønningen, gives ledsageren fra sig.
+		if item_reward and Game.pack_full(c):
+			return "%s has no free slot for the reward. Make room and come back." % c["name"]
+		(owner["companions"] as Array).remove_at(at)
 	var got := ""
-	if b.has("item") and DB.ITEMS.has(String(b["item"])):
+	if item_reward:
 		var id := String(b["item"])
-		c["bag"].append(id)
+		# Ladninger og identifikation skrives FØR tingen lægges i tasken (ellers fik den en
+		# standardpost, og belønningen kunne stå som uidentificeret).
 		Game.add_charges(c, id, Game.full_charges(id), 3)
+		c["bag"].append(id)
+		Game.learn_item(id, 3)
+		Game.lib_file_item(c, id, 3)
 		got = DB.ITEMS[id]["name"]
 	else:
 		c["gold"] = int(c["gold"]) + int(b.get("gold", 0))

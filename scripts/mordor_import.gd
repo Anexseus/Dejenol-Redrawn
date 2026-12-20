@@ -13,6 +13,10 @@ const CACHE_VERSION := 35
 const ITEM_RECORD := 125
 const MONSTER_RECORD := 160
 const CACHE_PATH := "user://mordor_data.json"
+## De fem datafiler, spillet læser, og en kopi af dem i brugermappen. Kopien bruges kun, når
+## cachen er forældet (efter en opdatering), og den mappe, dataene blev læst fra, er væk.
+const DATA_FILES := ["MDATA1.MDR", "MDATA2.MDR", "MDATA3.MDR", "MDATA5.MDR", "MDATA11.MDR"]
+const KEEP_DIR := "user://mordor_kopi"
 
 # Mordors gilder i bitmasken: 0 Nomad, 1 Warrior, 2 Paladin, 3 Ninja, 4 Villain,
 # 5 Seeker, 6 Thief, 7 Scavenger, 8 Mage, 9 Sorcerer, 10 Wizard, 11 Healer
@@ -663,29 +667,6 @@ static func convert_item(raw: Dictionary) -> Dictionary:
 	return it
 
 
-static func _convert_potion(it: Dictionary, raw_name: String) -> void:
-	it["guilds"] = []
-	var n := raw_name.to_lower()
-	var stats := {"might": "str", "intelligence": "int", "insight": "wis", "fitness": "con",
-		"agility": "dex"}
-	for key in stats:
-		if n.contains(key):
-			it["type"] = "stat"
-			it["stat"] = stats[key]
-			return
-	if n.contains("healing") or n.contains("restoration") or n.contains("blood"):
-		it["type"] = "potion"
-		it["heal"] = [3, 8, 6]
-	elif n.contains("health") or n.contains("curing") or n.contains("wine"):
-		it["type"] = "potion"
-		it["heal"] = [2, 8, 4]
-	elif n.contains("water") or n.contains("elven"):
-		it["type"] = "mana"
-		it["mana"] = [2, 4, 2]
-	else:
-		it["type"] = "misc"
-
-
 static func convert_monster(raw: Dictionary) -> Dictionary:
 	var t := int(raw["type"])
 	var look: Array = MONSTER_TYPES.get(t, MONSTER_TYPES[0])
@@ -776,7 +757,7 @@ static func depth_for_level(lv: int) -> int:
 ## Læs en Mordor-mappe. Returnerer {"ok", "msg", "data"}.
 static func import_folder(folder: String) -> Dictionary:
 	var paths := {}
-	for f in ["MDATA1.MDR", "MDATA2.MDR", "MDATA3.MDR", "MDATA5.MDR", "MDATA11.MDR"]:
+	for f in DATA_FILES:
 		paths[f] = find_file(folder, f)
 	if paths["MDATA3.MDR"] == "" or paths["MDATA5.MDR"] == "":
 		return {"ok": false, "msg": Lang.t("Fandt ikke MDATA3.MDR og MDATA5.MDR i %s eller dens DATA-mappe.") % folder}
@@ -822,6 +803,37 @@ static func save_cache(data: Dictionary) -> void:
 	if f:
 		f.store_string(JSON.stringify(_to_json(data)))
 		f.close()
+	keep_copy(String(data.get("source", "")))
+
+
+## Læg en kopi af datafilerne i brugermappen, så dataene kan læses igen efter en opdatering,
+## selv om den oprindelige mappe er flyttet eller slettet. Kopien bliver på spillerens egen
+## maskine. Gør intet, hvis mappen ikke findes, eller filerne allerede er kopieret.
+static func keep_copy(folder: String) -> void:
+	if folder == "":
+		return
+	var dest := ProjectSettings.globalize_path(KEEP_DIR).path_join("DATA")
+	for fname in DATA_FILES:
+		var src := find_file(folder, fname)
+		if src == "":
+			continue
+		var to := dest.path_join(fname)
+		if src.simplify_path() == to.simplify_path():
+			continue
+		if FileAccess.file_exists(to) and FileAccess.get_modified_time(to) >= FileAccess.get_modified_time(src) \
+				and _file_size(to) == _file_size(src):
+			continue
+		DirAccess.make_dir_recursive_absolute(dest)
+		DirAccess.copy_absolute(src, to)
+
+
+static func _file_size(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return -1
+	var n := f.get_length()
+	f.close()
+	return n
 
 
 static func load_cache() -> Dictionary:
@@ -831,14 +843,25 @@ static func load_cache() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	var out := _from_json(parsed)
-	if out.is_empty() and String(parsed.get("source", "")) != "":
-		# Gammel cache fra en tidligere version: indlæs Mordor-mappen igen af sig selv.
-		var result := import_folder(String(parsed["source"]))
-		if result.get("ok", false):
-			save_cache(result["data"])
-			var again = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
-			if typeof(again) == TYPE_DICTIONARY:
-				out = _from_json(again)
+	var source := String(parsed.get("source", ""))
+	if not out.is_empty():
+		# Ældre installationer har ingen kopi endnu: lav den, mens mappen stadig findes.
+		keep_copy(source)
+		return out
+	# Gammel cache fra en tidligere version: indlæs Mordor-mappen igen af sig selv. Er mappen
+	# væk, bruges kopien i brugermappen (kilden står stadig som den oprindelige mappe).
+	var result := {}
+	if source != "":
+		result = import_folder(source)
+	if not result.get("ok", false):
+		result = import_folder(ProjectSettings.globalize_path(KEEP_DIR))
+		if result.get("ok", false) and source != "":
+			result["data"]["source"] = source
+	if result.get("ok", false):
+		save_cache(result["data"])
+		var again = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
+		if typeof(again) == TYPE_DICTIONARY:
+			out = _from_json(again)
 	return out
 
 

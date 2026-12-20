@@ -21,7 +21,7 @@ func _run() -> void:
 	Gm.roster = {"Ann": a}
 	Gm.gold = 2500
 	Gm.bank_gold = 1463936
-	for scr in ["bank", "inn", "temple"]:
+	for scr in ["bank", "temple"]:
 		Gm.goto(scr, {})
 		await _wait(8)
 		var s = main.get_child(main.get_child_count() - 1)

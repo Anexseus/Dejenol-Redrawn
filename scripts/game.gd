@@ -27,8 +27,13 @@ var library: Dictionary = {}
 ## Kister der ligger i dybet: "dybde:x,y" -> kiste. De bliver liggende, til de åbnes
 ## eller rummet bliver befolket igen.
 var chests: Dictionary = {}
-## Står gruppen på et Anti-Magic- eller Extinguish-felt?
-var anti_magic := false
+## Står gruppen på et Anti-Magic- eller Extinguish-felt? Læses fra kortet på det felt, gruppen
+## står på lige nu (MAINMOD2.BAS:520-526 spørger feltet ved hvert kast). Før var det et flag,
+## som kun blev sat ved et almindeligt skridt, så det kunne være forældet efter et skridt under
+## kamp, en teleportering eller turen op til byen.
+var anti_magic: bool:
+	get:
+		return (square_flags() & (Levels.ANTI_MAGIC | Levels.EXTINGUISH)) != 0
 ## Beholderen fra den seneste sejr; dungeonen lægger den på feltet.
 var pending_chest: Dictionary = {}
 
@@ -37,8 +42,14 @@ var pending_chest: Dictionary = {}
 ## bankboks. Den karakter man spiller ("aktiv") er den, butik og bank handler med.
 const ROSTER_PATH := "user://characters.json"
 const WORLD_PATH := "user://dybet_world.json"
+## Verdenen til spillets egne data, når hovedverdenen hører til Mordor-data (se world_path).
+const WORLD_BASE_PATH := "user://dybet_world_egne.json"
 const START_GOLD := 1500  # som i originalen
 var roster: Dictionary = {}
+## Karakterer lavet med Mordor-data, mens Mordor-data ikke er indlæst (fx efter "Brug spillets
+## egne data", eller hvis cachen er forældet og mappen er væk). De kan ikke bruges uden dataene,
+## så de står urørt her og skrives uændret tilbage ved hvert gem. Intet fjernes fra dem.
+var parked: Dictionary = {}
 ## Den karakter, der er indlæst i hovedmenuen (originalens Load/Run/Unload).
 var loaded := ""
 ## Er koden til den indlæste karakter tastet i denne session? (Den huskede karakter fra sidst
@@ -1027,20 +1038,25 @@ func _after_hit_ailments(m: Dictionary, c: Dictionary, out: Array, af: int, ml: 
 
 
 func _after_hit_items(m: Dictionary, c: Dictionary, dealt: int, out: Array, af: int, ml: int, found: int, lvl: int, watched_defends: bool) -> void:
-	# Ødelæg en ting (bit 12): en tilfældig af taskens 39 pladser
+	# Ødelæg en ting (bit 12): en tilfældig af pakkens 39 pladser. Originalen slår en plads og ser,
+	# hvad der ligger på den (MONSMOD.BAS:3288-3315), så også båret udstyr kan gå tabt
+	# (OpenDejenol MonsterAttack.cs: ingen Equipped-kontrol), som ved slimfælden.
 	if af & (1 << 12):
 		var slot := int(floorf(rng.randf() * 39)) + 1
-		var pack: Array = c.get("bag", [])
-		if slot <= pack.size() and destructible(String(pack[slot - 1])):
-			var id := String(pack[slot - 1])
-			var dex := int(c["dex"])
-			var chance3 := clampi((45 - found) + (dex + dex) * 2 - int(m.get("dex", 10)) * 2, 25, 90)
-			if is_paralyzed(c):
-				chance3 = clampi(round_even((45 - found) + (dex + dex) / 2.0 - int(m.get("dex", 10)) * 2), 25, 90)
-			if rng.randi_range(1, 100) > chance3 and int(DB.ITEMS[id].get("level", 0)) - 2 <= found:
-				Sound.play("SLIMETR")
-				out.append("%s: %s destroyed!." % [m.get("shown", m["name"]), DB.ITEMS[id]["name"]])
-				pack.remove_at(slot - 1)
+		var held := held_slots(c)
+		if slot <= held.size():
+			var h: Array = held[slot - 1]
+			var id := String(c[h[1]]) if String(h[0]) == "worn" else String(c["bag"][int(h[1])])
+			if DB.ITEMS.has(id) and destructible(id):
+				var dex := int(c["dex"])
+				var chance3 := clampi((45 - found) + (dex + dex) * 2 - int(m.get("dex", 10)) * 2, 25, 90)
+				if is_paralyzed(c):
+					chance3 = clampi(round_even((45 - found) + (dex + dex) / 2.0 - int(m.get("dex", 10)) * 2), 25, 90)
+				if rng.randi_range(1, 100) > chance3 and int(DB.ITEMS[id].get("level", 0)) - 2 <= found:
+					Sound.play("SLIMETR")
+					out.append("%s: %s destroyed!." % [m.get("shown", m["name"]), DB.ITEMS[id]["name"]])
+					# Netop det eksemplar, med sine egne ladninger og sin egen identifikation.
+					destroy_held(c, h)
 	# Tyveri (bit 13): guld
 	if af & (1 << 13):
 		# Tyveevnen er den valgte karakters, hvem der end bliver bestjålet (MONSMOD.BAS:3316ff).
@@ -1056,11 +1072,14 @@ func _after_hit_items(m: Dictionary, c: Dictionary, dealt: int, out: Array, af: 
 				c["gold"] = int(c["gold"]) - gold
 				out.append("%s had %s Gold Stolen!" % [c["name"], fmt(gold)])
 			var took := ""
-			# Lykkes det rigtig godt, tager tyven også en ting (MONSMOD.BAS:3351).
+			# Lykkes det rigtig godt, tager tyven også en ting (MONSMOD.BAS:3351). Originalen slår
+			# Int(Rnd * 39) + 2, så tingen på den første plads aldrig kan blive stjålet (OpenDejenol
+			# MonsterAttack.TheftSlot). Med "Fix: Thief's Reach" slås der over alle pladserne.
+			# Gildernes quest-ting kan ikke stjæles (ChestTraps.Destructible, MonsterAttack.cs:762).
 			if score - ml * 2 <= 10:
-				var k := rng.randi_range(1, 39)
+				var k := rng.randi_range(0, 38) if Display.fix_theft else rng.randi_range(1, 39)
 				var pack: Array = c["bag"]
-				if k < pack.size():
+				if k < pack.size() and destructible(String(pack[k])):
 					took = String(pack[k])
 					out.append("%s: \"Thanks for the %s, %s!\"" % [m.get("shown", m["name"]), DB.ITEMS[took]["name"], c["name"]])
 					remove_item_at(c, k)
@@ -1073,6 +1092,32 @@ func _after_hit_items(m: Dictionary, c: Dictionary, dealt: int, out: Array, af: 
 				m["thief_item"] = String(DB.ITEMS[took]["name"]) if took != "" else ""
 			else:
 				m["stolen_gold"] = int(m.get("stolen_gold", 0)) + gold
+
+
+## Pakkens pladser i rækkefølge, som originalen tæller dem: båret udstyr medregnet (det ligger
+## i samme pakke og er bare mærket som taget på). ["worn", plads] eller ["bag", nummer].
+func held_slots(c: Dictionary) -> Array:
+	var held := []
+	for sl in DB.SLOTS:
+		if String(c.get(sl, "")) != "":
+			held.append(["worn", sl])
+	for k in c.get("bag", []).size():
+		held.append(["bag", k])
+	return held
+
+
+## Tingen på en af pakkens pladser går tabt (slim, monstres ødelæggelse). Netop det eksemplar
+## fjernes, med sine egne ladninger og sin egen identifikation.
+func destroy_held(c: Dictionary, h: Array) -> void:
+	if String(h[0]) == "worn":
+		var sl := String(h[1])
+		c[sl] = ""
+		c.get("cursed", {}).erase(sl)
+		c.get("eqch", {}).erase(sl)
+		c.get("eqidl", {}).erase(sl)
+		c["mp"] = mini(int(c["mp"]), max_mp_total(c))
+	else:
+		remove_item_at(c, int(h[1]))
 
 
 ## ChestTraps.Destructible: quest-/gildeting (SpecialType 500 + gilde) kan ikke ødelægges.
@@ -1344,8 +1389,23 @@ var store_stock: Dictionary = {}
 var tavern: Dictionary = {}
 ## Confinement: "ref:a" -> antal (a = g/n/e). Tom, indtil butikken åbner første gang.
 var pens: Dictionary = {}
-## Står gruppen i tåge (fog)? Monstre ses da kun som deres klasse.
-var in_fog := false
+## Står gruppen i tåge (fog)? Monstre ses da kun som deres klasse. Læses fra kortet som anti_magic.
+var in_fog: bool:
+	get:
+		return (square_flags() & Levels.FOG) != 0
+var _sq_level: Dictionary = {}
+var _sq_key := ""
+
+
+## Kortets flag på det felt, gruppen står på. 0 i byen (depth 0): der er ingen særlige felter.
+func square_flags() -> int:
+	if depth <= 0:
+		return 0
+	var key := "%d|%d|%d|%s" % [depth, base_seed, DB.MAPS.size(), DB.mordor_source]
+	if key != _sq_key or _sq_level.is_empty():
+		_sq_level = Levels.get_level(depth, DB.MAPS, level_seed(depth), DB.MAX_DEPTH)
+		_sq_key = key
+	return Levels.flags(_sq_level, pos)
 ## Det store automap er åbent i stedet for minimappet (huskes mellem niveauer).
 var big_map_on := false
 
@@ -1637,8 +1697,11 @@ func give_xp(c: Dictionary, amount: int) -> String:
 	var was := is_pinned(c)
 	var cap := xp_for(c, int(c["level"]) + 1) - 1
 	var gain := mini(cap - int(c["xp"]), amount)
-	c["xp"] = int(c["xp"]) + maxi(0, gain)
-	c["total_xp"] = int(c.get("total_xp", c["xp"])) + maxi(0, gain)
+	# Total Exp. regnes fra erfaringen FØR gevinsten. Før blev den første gevinst talt to gange,
+	# når karakteren endnu ikke havde en total (den blev læst, efter xp var lagt til).
+	var before := int(c["xp"])
+	c["xp"] = before + maxi(0, gain)
+	c["total_xp"] = int(c.get("total_xp", before)) + maxi(0, gain)
 	if not was and is_pinned(c):
 		return "%s is now pinned." % c["name"]
 	return ""
@@ -1769,7 +1832,9 @@ func _quest_item(tier: int) -> String:
 		if not it.get("mordor", false) or it.get("variant", false):
 			continue
 		var l := int(it.get("level", 0))
-		if l < 1 or l > band or int(it.get("price", 0)) < 100 or int(it.get("cursed", 0)) != 0:
+		# Forbandede ting kan ikke blive en quest. Importen gemmer forbandelsen som "cursed_flag"
+		# (feltet "cursed" findes ikke på tingen, så filteret lod før alle forbandede ting slippe med).
+		if l < 1 or l > band or int(it.get("price", 0)) < 100 or bool(it.get("cursed_flag", false)):
 			continue
 		var k := String(it.get("type", ""))
 		if not by_kind.has(k):
@@ -1826,7 +1891,10 @@ func forfeit_quest(c: Dictionary) -> String:
 				mh -= int(t[2])
 		else:
 			if rng.randi_range(1, 3) <= 2:
-				mh -= int(rng.randf() * int(t[0]) / 5.0) - 1
+				# Et nyt niveau giver Int(Rnd × AH / 5) + 1 ekstra; originalen tager Int(...) - 1
+				# tilbage (FRMCTYG.BAS:862-885), altså to for lidt. Med "Fix: Forfeit Quest Hit
+				# Points" tages det samme tilbage, som niveauet gav.
+				mh -= int(rng.randf() * int(t[0]) / 5.0) + (1 if Display.fix_forfeit else -1)
 			mh -= int(t[0])
 		mh = maxi(15, mh)
 	c["max_hp"] = mh
@@ -2819,16 +2887,60 @@ func normalize_char(c: Dictionary) -> Dictionary:
 
 func load_roster() -> void:
 	roster = {}
+	parked = {}
+	_world_kind = ""
 	var d := _read_json(ROSTER_PATH)
 	if d.is_empty() and FileAccess.file_exists(SAVE_PATH):
 		_migrate_old_save()
 		return
 	for nm in d.get("chars", {}):
-		roster[nm] = normalize_char(d["chars"][nm])
+		var c: Dictionary = d["chars"][nm]
+		# Uden Mordor-data ville normalize_char fjerne alt, den ikke kan slå op (udstyr, taske,
+		# bankboks, gilde og race), og næste gem ville gøre tabet varigt. Parkér i stedet.
+		if needs_mordor(c):
+			parked[nm] = c
+		else:
+			roster[nm] = normalize_char(c)
 
 
 func save_roster() -> void:
-	_write_json(ROSTER_PATH, {"chars": roster})
+	var all := {}
+	for nm in parked:
+		all[nm] = parked[nm]
+	for nm in roster:
+		all[nm] = roster[nm]
+	_write_json(ROSTER_PATH, {"chars": all})
+
+
+## Mordors ting hedder "m<nummer>" (varianter "m12@g"); spillets egne har navne som "mace".
+func is_mordor_id(id: String) -> bool:
+	return id.length() >= 2 and id[0] == "m" and id.substr(1, 1).is_valid_int()
+
+
+## Er karakteren lavet med Mordor-data, som ikke er indlæst lige nu?
+func needs_mordor(c: Dictionary) -> bool:
+	return not DB.mordor_loaded and uses_mordor(c)
+
+
+## Bruger karakteren Mordor-data: et Mordor-gilde, en Mordor-race eller en ting fra Mordor?
+func uses_mordor(c: Dictionary) -> bool:
+	if String(c.get("guild", "")).begins_with("g_") or String(c.get("race", "")).begins_with("r_"):
+		return true
+	var gl = c.get("guild_levels", {})
+	if typeof(gl) == TYPE_DICTIONARY:
+		for g in gl:
+			if String(g).begins_with("g_"):
+				return true
+	for slot in DB.SLOTS:
+		if is_mordor_id(String(c.get(slot, ""))):
+			return true
+	for key in ["bag", "bank_items"]:
+		var lst = c.get(key, [])
+		if typeof(lst) == TYPE_ARRAY:
+			for it in lst:
+				if is_mordor_id(String(it)):
+					return true
+	return false
 
 
 ## Det gamle gruppe-gem bliver til karakterer (uden kode), så intet går tabt.
@@ -2853,8 +2965,46 @@ func _migrate_old_save() -> void:
 	save_world()
 
 
+## "" = ikke undersøgt endnu, ellers "mordor" eller "base": hvilke data hovedverdenen hører til.
+var _world_kind := ""
+
+
+## Verdenen (kort, kister, butikkens hylder, taverna osv.) hører til de data, den blev skabt
+## med. Med Mordor-data bruges hovedfilen altid. Med spillets egne data bruges hovedfilen kun,
+## hvis den ikke er en Mordor-verden; ellers får de egne data deres egen fil, så Mordor-verdenen
+## står urørt, til dataene er indlæst igen.
+func world_path() -> String:
+	if DB.mordor_loaded:
+		return WORLD_PATH
+	if _world_kind == "":
+		_world_kind = "mordor" if _is_mordor_world(_read_json(WORLD_PATH)) else "base"
+	return WORLD_BASE_PATH if _world_kind == "mordor" else WORLD_PATH
+
+
+func _is_mordor_world(d: Dictionary) -> bool:
+	if d.is_empty():
+		return false
+	if d.has("mordor"):
+		return bool(d["mordor"])
+	# Ældre gem uden mærke: parkerede karakterer eller Mordor-id'er i verdenen afgør det.
+	if not parked.is_empty():
+		return true
+	for key in ["stock", "known"]:
+		var part = d.get(key, {})
+		if typeof(part) == TYPE_DICTIONARY:
+			for k in part:
+				if is_mordor_id(String(k)):
+					return true
+	var gm = d.get("gmasters", {})
+	if typeof(gm) == TYPE_DICTIONARY:
+		for k in gm:
+			if String(k).begins_with("g_"):
+				return true
+	return false
+
+
 func load_world() -> void:
-	var d := _read_json(WORLD_PATH)
+	var d := _read_json(world_path())
 	if d.is_empty():
 		new_world()
 		return
@@ -2923,7 +3073,7 @@ func save_world() -> void:
 	if absorbed:
 		save_roster()
 	explored = world_map
-	_write_json(WORLD_PATH, {"seed": base_seed, "wmap": world_map, "chests": opened_chests,
+	_write_json(world_path(), {"mordor": DB.mordor_loaded, "seed": base_seed, "wmap": world_map, "chests": opened_chests,
 		"dchests": chests, "boss_dead": boss_dead, "turn": turn, "day": day, "known": known_items, "lib": library, "stock": store_stock, "pens": pens, "glogs": guild_logs, "gmasters": guildmasters, "tavern": tavern,
 		"rooms": rooms, "rtally": room_tally, "seer": seer_mark, "notes": map_notes})
 
@@ -2953,7 +3103,7 @@ func add_character(c: Dictionary, pw: String) -> String:
 	var nm := String(c["name"]).strip_edges()
 	if nm == "":
 		return Lang.t("Karakteren skal have et navn.")
-	if roster.has(nm):
+	if roster.has(nm) or parked.has(nm):
 		return Lang.t("Der findes allerede en karakter med det navn.")
 	c["pw"] = pw_hash(pw)
 	roster[nm] = c
@@ -2964,7 +3114,7 @@ func add_character(c: Dictionary, pw: String) -> String:
 func delete_character(nm: String) -> void:
 	roster.erase(nm)
 	save_roster()
-	if FileAccess.file_exists(WORLD_PATH):
+	if FileAccess.file_exists(world_path()):
 		load_world()
 		vacate_mastership(nm)
 		save_world()
@@ -3417,8 +3567,7 @@ func _apply_complications(c: Dictionary) -> String:
 		var req: Dictionary = DB.ITEMS[id].get("req", {})
 		for st in req:
 			if int(c[st]) < int(req[st]):
-				c["bag"].append(id)
-				c[slot] = ""
+				unwear(c, slot)
 				c.get("cursed", {}).erase(slot)
 				off = true
 				break
@@ -3937,24 +4086,13 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 				# Rammer en tilfældig af pakkens 39 pladser – båret udstyr medregnet, men ikke
 				# gildernes quest-ting. En let pakke slipper ofte.
 				var slot := rng.randi_range(1, PACK_SLOTS)
-				var held := []
-				for sl in DB.SLOTS:
-					if String(c.get(sl, "")) != "":
-						held.append(["worn", sl])
-				for k in c.get("bag", []).size():
-					held.append(["bag", k])
+				var held := held_slots(c)
 				if slot <= held.size():
 					var h: Array = held[slot - 1]
 					var hid := String(c[h[1]]) if h[0] == "worn" else String(c["bag"][int(h[1])])
 					if DB.ITEMS.has(hid) and destructible(hid):
 						lines.append("SLIME: %s Destroyed!" % DB.ITEMS[hid]["name"])
-						if h[0] == "worn":
-							c[h[1]] = ""
-							c.get("cursed", {}).erase(h[1])
-							c.get("eqch", {}).erase(h[1])
-						else:
-							take_charges(c, hid)
-							c["bag"].remove_at(int(h[1]))
+						destroy_held(c, h)
 		6:
 			Sound.play("MAGIC2")
 			c["hp"] = int(rng.randf() * int(c["max_hp"])) + 1
@@ -4147,7 +4285,7 @@ func loot_chest(ch: Dictionary, opener: Dictionary = {}) -> Array:
 		found.append("[color=#000080]%s[/color]" % (got if alive.size() == 1 else "\"%s\" - %s" % [taker["name"], got]))
 		# Forbandelse 2 (Ball and Chain m.fl.) tager sig selv på (MONSMOD.BAS:3850, Loot.AttachesItself).
 		if int(DB.ITEMS[item].get("cursed_type", 0)) == 2:
-			var put := equip_item(taker, item)
+			var put := equip_item(taker, item, taker["bag"].size() - 1)
 			if put != "":
 				found.append(put)
 	return found
@@ -4476,7 +4614,9 @@ func finish_warp(text: String) -> void:
 		depth = 0
 		goto("town", {"msg": text, "from_dungeon": true})
 	else:
-		goto("dungeon", {"keep_log": true, "msg": text})
+		# enter_room: lander gruppen i et rum med monstre, møder den dem med det samme (som efter
+		# et teleportfelt), ikke først efter det næste skridt.
+		goto("dungeon", {"keep_log": true, "enter_room": true, "msg": text})
 
 
 func cast_outside(e: Dictionary) -> String:
@@ -4744,11 +4884,42 @@ func magic_skill(c: Dictionary) -> int:
 	return n + (int(c["level"]) / 2 if n > 0 else 0)
 
 
-## Tag en ting fra karakterens taske på. Returnerer en besked.
-func equip_item(c: Dictionary, id: String) -> String:
+## Hvor godt man kender det, man har på (0..3), pr. plads i c["eqidl"], ligesom ladningerne i
+## c["eqch"]. At tage en ting på eller af lærer én intet om den: originalens sub0F74 rører ikke
+## pladsens Known (OpenDejenol DungeonWindow.EquipSelected). Mangler tallet (ældre gemte spil),
+## regnes tingen som helt identificeret, som før.
+func worn_id_level(c: Dictionary, slot: String) -> int:
+	var id := String(c.get(slot, ""))
+	if id == "" or not DB.ITEMS.has(id) or not DB.ITEMS[id].get("mordor", false):
+		return 3
+	return clampi(int(c.get("eqidl", {}).get(slot, 3)), 0, 3)
+
+
+## Navnet, som karakteren kender tingen under: det rigtige navn fra "Mostly identified".
+func known_name(id: String, lvl: int) -> String:
+	return String(DB.ITEMS[id]["name"]) if lvl >= 2 else label_for_level(id, lvl)
+
+
+## Læg det, der sidder på pladsen, tilbage i tasken med dets egne ladninger og den identifikation,
+## det havde, da det blev taget på. Tjekker ikke forbandelser; det gør den, der kalder.
+func unwear(c: Dictionary, slot: String) -> void:
+	var id := String(c.get(slot, ""))
+	if id == "":
+		return
+	if DB.ITEMS.has(id):
+		add_charges(c, id, int(c.get("eqch", {}).get(slot, full_charges(id))), worn_id_level(c, slot))
+		c["bag"].append(id)
+	c[slot] = ""
+	c.get("eqch", {}).erase(slot)
+	c.get("eqidl", {}).erase(slot)
+
+
+## Tag en ting fra karakterens taske på. Returnerer en besked. k er pladsen i tasken, når et
+## bestemt eksemplar er valgt; ellers tages det første af slagsen.
+func equip_item(c: Dictionary, id: String, k: int = -1) -> String:
 	var pack: Array = c["bag"]
 	var slot := item_slot(id)
-	var i := pack.find(id)
+	var i: int = k if k >= 0 and k < pack.size() and String(pack[k]) == id else pack.find(id)
 	if i < 0 or slot == "":
 		return Lang.t("Den kan ikke tages på.")
 	if slot == "misc":
@@ -4762,21 +4933,25 @@ func equip_item(c: Dictionary, id: String) -> String:
 	var why := wear_refusal(c, id, slot)
 	if why != "":
 		return why
-	var ch_new := take_charges(c, id)
-	pack.remove_at(i)
-	if String(c.get(slot, "")) != "":
-		add_charges(c, String(c[slot]), int(c.get("eqch", {}).get(slot, full_charges(String(c[slot])))), 3)
-		pack.append(c[slot])
+	# Netop dette eksemplars ladninger og identifikation følger med over på pladsen.
+	var took := remove_item_at(c, i)
+	unwear(c, slot)
 	c[slot] = id
 	if not c.has("eqch"):
 		c["eqch"] = {}
-	c["eqch"][slot] = ch_new
+	c["eqch"][slot] = int(took[0])
+	if not c.has("eqidl"):
+		c["eqidl"] = {}
+	c["eqidl"][slot] = int(took[1])
 	c["mp"] = mini(int(c["mp"]), max_mp_total(c))
+	var nm := known_name(id, int(took[1]))
 	if is_cursed(id) or align_opposite(c, id):
+		if not c.has("cursed"):
+			c["cursed"] = {}
 		c["cursed"][slot] = true
 		Sound.play("YEECH")
-		return Lang.t("%s er forbandet og sidder fast!") % DB.ITEMS[id]["name"]
-	return Lang.t("%s tager %s på.") % [c["name"], DB.ITEMS[id]["name"]]
+		return Lang.t("%s er forbandet og sidder fast!") % nm
+	return Lang.t("%s tager %s på.") % [c["name"], nm]
 
 
 func unequip_slot(c: Dictionary, slot: String) -> String:
@@ -4784,10 +4959,8 @@ func unequip_slot(c: Dictionary, slot: String) -> String:
 		return ""
 	if c.get("cursed", {}).get(slot, false):
 		return "Cannot unequip! Item is cursed!"
-	add_charges(c, String(c[slot]), int(c.get("eqch", {}).get(slot, full_charges(String(c[slot])))), 3)
-	c["bag"].append(c[slot])
-	var nm := String(DB.ITEMS[c[slot]]["name"])
-	c[slot] = ""
+	var nm := known_name(String(c[slot]), worn_id_level(c, slot))
+	unwear(c, slot)
 	c["mp"] = mini(int(c["mp"]), max_mp_total(c))
 	return Lang.t("%s tager %s af.") % [c["name"], nm]
 
@@ -5523,14 +5696,24 @@ func consumed_when_empty(id: String) -> bool:
 	return (t >= 23 and t <= 28) or t in [30, 31]
 
 
-## Kan tingen bruges? "" = ja. slot er udstyrspladsen, hvis den er taget på.
-func item_use_problem(c: Dictionary, id: String, slot: String) -> String:
+## Pladsen i tasken for det eksemplar, der er ment: k, hvis tingen stadig ligger dér, ellers det
+## første eksemplar (tasken kan have flyttet sig, siden ordren blev givet). -1 = findes ikke.
+func bag_index(c: Dictionary, id: String, k: int = -1) -> int:
+	var pack: Array = c.get("bag", [])
+	if k >= 0 and k < pack.size() and String(pack[k]) == id:
+		return k
+	return pack.find(id)
+
+
+## Kan tingen bruges? "" = ja. slot er udstyrspladsen, hvis den er taget på; k er pladsen i
+## tasken for netop det eksemplar (ellers det første).
+func item_use_problem(c: Dictionary, id: String, slot: String, k: int = -1) -> String:
 	var it: Dictionary = DB.ITEMS[id]
 	if int(it.get("special", 0)) < 0:
 		return "%s, the Item doesn't appear to do much of anything." % c["name"]
 	if full_charges(id) <= 0:
 		return "\"%s\", the Item doesn't appear to do much of anything." % c["name"]
-	var ch := int(c.get("eqch", {}).get(slot, 0)) if slot != "" else charges_at(c, c["bag"].find(id))
+	var ch := int(c.get("eqch", {}).get(slot, 0)) if slot != "" else charges_at(c, bag_index(c, id, k))
 	if ch <= 0:
 		return "\"%s\", the Item is out of charges!" % c["name"]
 	# fn11B6 uden hænder (ItemUse.cs:113): man kan drikke en drik med fulde hænder.
@@ -5546,18 +5729,19 @@ func item_use_problem(c: Dictionary, id: String, slot: String) -> String:
 	return ""
 
 
-func spend_charge(c: Dictionary, id: String, slot: String) -> String:
+## En ladning bruges på netop det eksemplar, der blev brugt (k = pladsen i tasken; ellers det
+## første). Før gik ladningen altid fra det første eksemplar af samme slags.
+func spend_charge(c: Dictionary, id: String, slot: String, k: int = -1) -> String:
 	if slot != "":
 		c["eqch"][slot] = maxi(0, int(c["eqch"].get(slot, full_charges(id))) - 1)
 		return ""
-	var lst := _chg_list(c, id)
-	if lst.is_empty():
+	var i := bag_index(c, id, k)
+	if i < 0:
 		return ""
-	lst[0] = int(lst[0]) - 1
-	if int(lst[0]) <= 0 and consumed_when_empty(id):
-		take_charges(c, id)
-		var pack: Array = c["bag"]
-		pack.remove_at(pack.find(id))
+	var left := charges_at(c, i) - 1
+	set_charges_at(c, i, left)
+	if left <= 0 and consumed_when_empty(id):
+		remove_item_at(c, i)
 		return " The %s is used up." % DB.ITEMS[id]["name"]
 	return ""
 
@@ -5580,12 +5764,12 @@ func item_cast(e: Dictionary, f: Callable) -> String:
 	item_level_override = 0
 	_item_casting = false
 	if spent and e.has("item"):
-		t += spend_charge(c, String(e["item"]), String(e.get("slot", "")))
+		t += spend_charge(c, String(e["item"]), String(e.get("slot", "")), int(e.get("k", -1)))
 	return t
 
 
 ## Særlige ting uden besværgelse: 1 evner, 11 +50 SP, 12 +200 SP, 13/14 yngre.
-func use_special(c: Dictionary, id: String, slot: String) -> String:
+func use_special(c: Dictionary, id: String, slot: String, k: int = -1) -> String:
 	var it: Dictionary = DB.ITEMS[id]
 	var sp := int(it.get("special", 0))
 	if sp <= 0 or sp >= 500:
@@ -5597,7 +5781,7 @@ func use_special(c: Dictionary, id: String, slot: String) -> String:
 		if a != mine:
 			if absi(["g", "n", "e"].find(a) - ["g", "n", "e"].find(mine)) == 1:
 				# Ladningen er allerede brugt (sub1149 kører først, ItemUse.ApplySpecial).
-				spend_charge(c, id, slot)
+				spend_charge(c, id, slot, k)
 				return "Nothing Happens."
 			reversed = true
 	Sound.play("MAGIC")
@@ -5634,7 +5818,7 @@ func use_special(c: Dictionary, id: String, slot: String) -> String:
 		if int(it.get("itype", -1)) == 25:
 			_age_days(c, 28)
 			lines.append(age_text(28))
-	lines.append(spend_charge(c, id, slot).strip_edges())
+	lines.append(spend_charge(c, id, slot, k).strip_edges())
 	return " ".join(lines).strip_edges()
 
 
@@ -5840,7 +6024,9 @@ func companion_spell_hits(sid: String, comp: Dictionary, target: Dictionary, kin
 	var se := float(sp.get("special", int(sp.get("power", 1)) - 1))
 	var dmg := spell_damage(d2, se + 1.0, lvl, res)
 	if kind == "monster":
-		if monster_has(comp, 2):
+		# Originalen prøver ledsagerens egen immunitet over for magi (MONSMOD.BAS:2556). Med
+		# "Fix: Companion Spells" er det monstrets, der bliver ramt.
+		if monster_has(target if Display.fix_comp_spell else comp, 2):
 			dmg = 0
 	elif kind == "comp" and monster_has(target, 2):
 		dmg = 0
@@ -5926,13 +6112,18 @@ func water_tick(c: Dictionary, flags: int) -> String:
 	if sand:
 		said = "You are Sinking!"
 		if rng.randi_range(0, 99) < lv / 25.0 * 100.0:
-			var k := rng.randi_range(0, 38)
-			var pack: Array = c["bag"]
-			if k < pack.size():
-				said += " QUICKSAND: %s Destroyed!" % item_label(String(pack[k]))
-				Sound.play("SLIMETR")
-				take_charges(c, String(pack[k]))
-				pack.remove_at(k)
+			# En plads i pakken, ikke en af de ting, man har: samme slag som slimfælden og et
+			# tyvagtigt monster (FRMDUNM.BAS:500-531, OpenDejenol DungeonWindow.WaterAndQuicksand).
+			# Båret udstyr er ikke skånet; kun gildernes quest-ting.
+			var slot := rng.randi_range(1, PACK_SLOTS)
+			var held := held_slots(c)
+			if slot <= held.size():
+				var h: Array = held[slot - 1]
+				var hid := String(c[h[1]]) if String(h[0]) == "worn" else String(c["bag"][int(h[1])])
+				if DB.ITEMS.has(hid) and destructible(hid):
+					said += " QUICKSAND: %s Destroyed!" % DB.ITEMS[hid]["name"]
+					Sound.play("SLIMETR")
+					destroy_held(c, h)
 	c["hp"] = int(c["hp"]) - lv
 	if int(c["hp"]) <= 0:
 		c["hp"] = 0
@@ -6001,6 +6192,22 @@ func encounter_spread(lvl: int, stud: bool) -> int:
 	return mini(spread, lvl)
 
 
+## Hvilken klasse på listen et slag r (0 til 101) rammer, når klasserne vejer v[k] ud af w.
+## Originalen lægger den klasse til, den lige er gået forbi: v(0) tæller to gange, og hver
+## senere klasse prøves mod vægten af klassen før (MONSMOD.BAS:1542-1552). fixed er indstillingen
+## "Fix: Monster Class Odds": hver klasse får sin egen vægt. -1 = slaget gik over dem alle.
+func class_pick(v: Array, w: float, r: float, fixed: bool) -> int:
+	var acc := float(v[0])
+	for k in v.size():
+		if r <= acc / w * 100.0:
+			return k
+		if fixed:
+			acc += float(v[k + 1]) if k + 1 < v.size() else 0.0
+		else:
+			acc += float(v[k])
+	return -1
+
+
 ## Rummets monstre: [[id, antal], ...] og om de angriber med det samme.
 func generate_groups(lvl: int, area_id: int, mask: int, lair_mid: int, stud: bool) -> Dictionary:
 	var out := {"groups": [], "engaged": true}
@@ -6051,15 +6258,8 @@ func generate_groups(lvl: int, area_id: int, mask: int, lair_mid: int, stud: boo
 			if w == 0.0:
 				cls = int(lst[clampi(round_even(rng.randf() * (MONSTER_CLASSES - 2)), 0, lst.size() - 1)])
 			else:
-				var r := rng.randf() * 101.0
-				var acc := float(v[0])
-				for k in lst.size():
-					if r <= acc / w * 100.0:
-						cls = int(lst[k])
-						break
-					acc += float(v[k])
-				if cls == -1:
-					cls = int(lst[lst.size() - 1])
+				var hit := class_pick(v, w, rng.randf() * 101.0, Display.fix_class_odds)
+				cls = int(lst[hit]) if hit >= 0 else int(lst[lst.size() - 1])
 		if cls < 0 or int(rng_cls[cls][0]) < 0:
 			continue
 		# Vælg et monster i klassen, vægtet efter Chance, fra niveau floor0 - spread til floor0.

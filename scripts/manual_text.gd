@@ -102,7 +102,15 @@ Options i hovedmenuen og Game Options i byen og dybet åbner samme vindue.
 - Tavern (Mordor II): tænd eller sluk for tavernaen med dusører.
 - Final Boss (Lord of the Deep): tænd eller sluk for slutbossen på nederste niveau. Slået fra spiller du som i originalen, uden slutboss.
 - Equipment Counts for Item Stats: bonusser fra båret udstyr tæller med, når en ting kræver bestemte evner (fx en tomes Int og Wis 10). I originalen tæller kun dine naturlige evner. Fra som standard.
-- Fix: Monster Defense: i originalen tæller monstrenes forsvar ikke, når du rammer dem. Slå det til for sværere kampe.
+- Original Bugs: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Hold musen over en indstilling for at se, hvad den ændrer.
+  - Fix: Monster Defense: i originalen tæller monstrenes forsvar ikke, når du rammer dem. Slå det til for sværere kampe.
+  - Fix: Chest Trap Resistance: originalens giftgas- og sporefælde virker bagvendt, så høj modstand gør det mere sandsynligt at blive ramt.
+  - Fix: Monster Spell Damage: når flere monstre angriber, og et af dem kaster en besværgelse, smider originalen skaden fra slagene før besværgelsen væk.
+  - Fix: Thief's Reach: i originalen kan en tyv aldrig tage tingen på den første plads i tasken.
+  - Fix: Companion Spells: i originalen prøves en ledsagers besværgelse mod ledsagerens egen immunitet over for magi i stedet for monstrets.
+  - Fix: Companion Stoning: når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen Constitution i stedet for monstrets.
+  - Fix: Monster Class Odds: når originalen vælger, hvilken slags monster et rum får, tæller den første slags dobbelt, og resten får chancen fra slagsen før.
+  - Fix: Forfeit Quest Hit Points: en opgivet quest tager i originalen to hits for lidt tilbage af den tilfældige del for hvert tabt niveau.
 - Language / Sprog: dansk eller engelsk.
 - Reset Windows: sætter vinduerne i byen og dybet tilbage, hvis du har flyttet dem. Klassisk og Modern UI husker hver sine vinduespositioner, og Reset Windows nulstiller kun det udseende, du bruger nu.
 
@@ -436,7 +444,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Confinement eller lade f
 Denne udgave følger originalens regler så tæt som muligt, men har nogle bevidste ændringer:
 - En pauseknap i kampen.
 - S går baglæns, og Q/E går til siden.
-- Fix: Monster Defense under Options (fra som standard).
+- Rettelserne under Original Bugs i Options (alle fra som standard).
 - Equipment Counts for Item Stats under Options (fra som standard): udstyrets bonusser tæller med i tingenes evnekrav.
 - Dybets Herre: en ekstra slutboss på niveau 15. Besejrer du ham, får du en sejrsskærm. Originalen har ingen slutboss, så han kan slås fra under Game Options.
 - Tavernaen fra Mordor II.
@@ -545,7 +553,15 @@ Options in the main menu and Game Options in the city and the dungeon open the s
 - Tavern (Mordor II): turn the tavern with bounties on or off.
 - Final Boss (Lord of the Deep): turn the final boss on the deepest level on or off. Turned off, you play as in the original, with no final boss.
 - Equipment Counts for Item Stats: bonuses from worn equipment count when an item needs certain stats (such as a tome's Int and Wis 10). In the original only your natural stats count. Off by default.
-- Fix: Monster Defense: in the original a monster's defense does not count when you hit it. Turn this on for harder fights.
+- Original Bugs: fixes for bugs in the original itself. Each fix is a setting, and all are off by default, so the game plays as the original. Point at a setting to see what it changes.
+  - Fix: Monster Defense: in the original a monster's defense does not count when you hit it. Turn this on for harder fights.
+  - Fix: Chest Trap Resistance: the original's poison gas and disease spore traps work backwards, so high resistance makes it more likely that you are hit.
+  - Fix: Monster Spell Damage: when several monsters attack and one of them casts a spell, the original throws away the damage of the blows before the spell.
+  - Fix: Thief's Reach: in the original a thief can never take the item in the first slot of your pack.
+  - Fix: Companion Spells: in the original a companion's spell tests the companion's own immunity to magic instead of the monster's.
+  - Fix: Companion Stoning: when a companion tries to turn a monster to stone, the original uses the companion's own Constitution instead of the monster's.
+  - Fix: Monster Class Odds: when the original picks the kind of monster for a room, the first kind counts twice and the rest get the odds of the kind before them.
+  - Fix: Forfeit Quest Hit Points: giving up a quest takes back two hit points too few of the random part for each lost level in the original.
 - Language / Sprog: Danish or English.
 - Reset Windows: puts the windows in the city and the dungeon back if you have moved them. The classic and the modern look each remember their own window positions, and Reset Windows only resets the look you are using.
 
@@ -879,7 +895,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 This version follows the original's rules as closely as possible, but has a few deliberate changes:
 - A pause button in combat.
 - S steps back, and Q/E step sideways.
-- Fix: Monster Defense under Options (off by default).
+- The fixes under Original Bugs in Options (all off by default).
 - Equipment Counts for Item Stats under Options (off by default): worn equipment's bonuses count toward items' stat requirements.
 - The Lord of the Deep: an extra final boss on level 15. Defeat him and you get a victory screen. The original has no final boss, so he can be turned off under Game Options.
 - The tavern from Mordor II.

@@ -52,16 +52,10 @@ func _ready() -> void:
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
 
-	# Rettelser af fejl i originalen, i deres egen gruppe, så Display-kolonnen ikke bliver for høj.
+	# Rettelser af fejl i originalen (alle fra som standard), i deres egen gruppe under musikken.
 	var gf := UI.group("Original Bugs")
 	left.add_child(gf)
-	var bf := UI.group_body(gf)
-	var fx := _check("Fix: Monster Defense", Display.fix_mdef, func(on: bool): Display.set_fix_mdef(on))
-	fx.tooltip_text = "The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."
-	bf.add_child(fx)
-	var ft := _check("Fix: Chest Trap Resistance", Display.fix_traps, func(on: bool): Display.set_fix_traps(on))
-	ft.tooltip_text = "The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat."
-	bf.add_child(ft)
+	UI.group_body(gf).add_child(Display.bug_fix_checks(1))
 	var side := UI.vbox(8)
 	cols.add_child(side)
 	var gd := UI.group("Display")

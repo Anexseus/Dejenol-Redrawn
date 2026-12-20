@@ -45,7 +45,7 @@ func _run() -> void:
 	var town = main.current
 	for tab in ["items", "spells", "companions"]:
 		town.sheets._set_otab(tab); await _wait(2); _collect(root)
-	for p in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern", "inn"]:
+	for p in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(p, {}); await _wait(15); _collect(root)
 	Gm.goto("dungeon", {}); await _wait(15); _collect(root)
 	var keys := seen.keys(); keys.sort()

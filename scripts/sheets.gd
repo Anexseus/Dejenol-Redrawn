@@ -454,6 +454,7 @@ func _items_signature(c: Dictionary) -> String:
 		if id != "":
 			parts.append(str(c.get("cursed", {}).get(slot, false)))
 			parts.append(str(c.get("eqch", {}).get(slot, -1)))
+			parts.append(str(Game.worn_id_level(c, slot)))
 	var pack: Array = c["bag"]
 	for k in pack.size():
 		parts.append("%s|%d|%s" % [String(pack[k]), Game.id_level_at(c, k), Game.charge_suffix(c, k)])
@@ -499,11 +500,15 @@ func _obj_items(c: Dictionary) -> void:
 		if id != "":
 			item_rows.append({"kind": "slot", "slot": slot, "id": id})
 			var cursed := " (cursed)" if c.get("cursed", {}).get(slot, false) else ""
+			# Også det, man har på, vises efter hvor godt netop det eksemplar er identificeret
+			# (at tage en ting på identificerer den ikke; ladningerne ses først, når den er kendt).
+			var wl := Game.worn_id_level(c, slot)
+			var wnm := String(DB.ITEMS[id]["name"]) if wl >= 3 else Game.label_for_level(id, wl)
 			var chs := ""
-			if Game.full_charges(id) > 0:
+			if Game.full_charges(id) > 0 and wl >= 3:
 				chs = " [%d]" % int(c.get("eqch", {}).get(slot, Game.full_charges(id)))
-			item_list.add_item("¤%2d  %s%s%s" % [item_rows.size(), DB.ITEMS[id]["name"], chs, cursed],
-				MordorPics.item_icon(id) if Display.item_icons() else null)
+			item_list.add_item("¤%2d  %s%s%s" % [item_rows.size(), wnm, chs, cursed],
+				MordorPics.item_icon(id, wl < 2) if Display.item_icons() else null)
 	var pack: Array = c["bag"]
 	for k in pack.size():
 		item_rows.append({"kind": "bag", "id": String(pack[k]), "k": k})
@@ -634,15 +639,28 @@ func _sel_item() -> Dictionary:
 	return item_rows[sel[0]]
 
 
+## En lammet karakter kan ikke røre sine ting: Equip, Use og Drop gør ingenting (cmdCommand_Click,
+## FRMCHAR3.BAS:203: "If Ailments(2) = False"; OpenDejenol OnSheetEquip/OnSheetUse/OnSheetDrop).
+## En ting på en genvejstast (buffer) har ikke den kontrol og kan stadig bruges.
+func _held_fast(c: Dictionary) -> bool:
+	if not Game.is_paralyzed(c):
+		return false
+	say_fn.call(Lang.t("%s er lammet og kan ikke røre sine ting.") % c["name"])
+	return true
+
+
 func _item_equip() -> void:
 	var r := _sel_item()
 	var c := _cur()
 	if r.is_empty() or String(r["kind"]) == "hands":
 		return
+	if _held_fast(c):
+		return
 	if String(r["kind"]) == "slot":
 		say_fn.call(Game.unequip_slot(c, String(r["slot"])))
 	else:
-		say_fn.call(Game.equip_item(c, String(r["id"])))
+		# Netop det valgte eksemplar (før blev det første af samme slags taget på).
+		say_fn.call(Game.equip_item(c, String(r["id"]), int(r.get("k", -1))))
 	Game.save_game()
 	_changed()
 
@@ -652,17 +670,21 @@ func _item_use() -> void:
 	var c := _cur()
 	if r.is_empty() or String(r["kind"]) == "hands":
 		return
+	if _held_fast(c):
+		return
 	var id := String(r["id"])
 	var it: Dictionary = DB.ITEMS[id]
 	var slot := String(r.get("slot", "")) if String(r["kind"]) == "slot" else ""
+	# Pladsen i tasken: det er det valgte eksemplars ladninger, der tælles og bruges.
+	var k := int(r.get("k", -1)) if slot == "" else -1
 	if Game.item_spell(id) != "" or (int(it.get("special", 0)) > 0 and it["type"] != "stat") or slot != "":
-		var prob := Game.item_use_problem(c, id, slot)
+		var prob := Game.item_use_problem(c, id, slot, k)
 		if prob != "":
 			say_fn.call(prob)
 		elif Game.item_spell(id) == "":
-			say_fn.call(Game.use_special(c, id, slot))
+			say_fn.call(Game.use_special(c, id, slot, k))
 		elif use_fn.is_valid():
-			use_fn.call({"m": Game.active, "kind": "item", "id": id, "slot": slot})
+			use_fn.call({"m": Game.active, "kind": "item", "id": id, "slot": slot, "k": k})
 		else:
 			say_fn.call("Must be in Dungeon to Use items.")
 		Game.save_game()
@@ -676,7 +698,7 @@ func _item_use() -> void:
 		else:
 			say_fn.call("Must be in Dungeon to Use items.")
 	elif Game.item_slot(id) != "":
-		say_fn.call(Game.equip_item(c, id))
+		say_fn.call(Game.equip_item(c, id, k))
 	else:
 		say_fn.call("%s, the Item doesn't appear to do much of anything." % c["name"])
 	Game.save_game()
@@ -686,6 +708,8 @@ func _item_use() -> void:
 func _item_drop() -> void:
 	var r := _sel_item()
 	if r.is_empty() or String(r["kind"]) != "bag":
+		return
+	if _held_fast(_cur()):
 		return
 	var pack: Array = _cur()["bag"]
 	var i := int(r.get("k", pack.find(String(r["id"]))))
@@ -757,7 +781,9 @@ func _item_info() -> void:
 		var lv := Game.id_level_at(_cur(), int(r["k"]))
 		show_item(String(r["id"]), lv >= 3, lv)
 	else:
-		show_item(String(r["id"]), true, 3)
+		# Båret udstyr: efter hvor godt netop det eksemplar er identificeret.
+		var wl := Game.worn_id_level(_cur(), String(r.get("slot", "")))
+		show_item(String(r["id"]), wl >= 3, wl)
 
 
 ## Vis en genstand under Misc som i originalens Info-vindue.
@@ -1128,6 +1154,8 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 		c["companions"].erase(m)
 		if say_fn.is_valid():
 			say_fn.call("%s leaves the party." % Game.comp_name(m))
+		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
+		Game.save_game()
 		_close_companion()
 		_changed())
 	btns.add_child(rel)

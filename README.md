@@ -39,8 +39,11 @@ Open **Options** on the title screen and use the **Mordor Data** section:
   `MordorDemoSetup.exe`). The files are unpacked directly from it, and nothing is installed.
 
 The game uses `MDATA1`, `MDATA2`, `MDATA3`, `MDATA5` and `MDATA11.MDR`, plus `MORDOR.EXE`
-and `MG11.DLL`. The data is copied into the settings folder, so
-the original folder is not needed afterwards.
+and `MG11.DLL`. The data is read into the settings folder, together with a copy of the
+five data files, so your characters keep working if the original folder is moved or the
+game is updated. Sounds and help texts are still read from the Mordor folder itself.
+Characters made with Mordor data are only shown while that data is loaded: if you switch
+to the built-in data they are hidden, untouched, until the Mordor data is loaded again.
 
 ### Mordor II pictures (optional)
 
@@ -68,7 +71,11 @@ The rules are kept as close to the original as possible, with a few deliberate c
 - A pause button in combat, and sidestep keys.
 - The tavern with bounties from Mordor II (can be turned off).
 - An optional final boss, the Lord of the Deep, on level 15 (can be turned off).
-- *Fix: Monster Defense*: the original ignores a monster's defense. Off by default.
+- *Original Bugs* in Options: fixes for bugs in the original itself, each one a setting and
+  all off by default, so the game plays as the original. They cover a monster's defense
+  (the original ignores it), chest trap resistance, monster spell damage, the thief's
+  reach, companion spells and stoning, monster class odds and the hit points taken back
+  when a quest is given up. Each setting explains itself when you point at it.
 - Chests disappear after a while.
 - No F10 control panel. Windows can be moved and resized directly, and *Reset Windows*
   puts them back.

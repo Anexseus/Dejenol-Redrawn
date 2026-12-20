@@ -7,8 +7,6 @@ const SCREENS := {
 	"guild": preload("res://scripts/screens/guild.gd"),
 	"shop": preload("res://scripts/screens/shop.gd"),
 	"temple": preload("res://scripts/screens/temple.gd"),
-	"inn": preload("res://scripts/screens/inn.gd"),
-	"equip": preload("res://scripts/screens/equip.gd"),
 	"dungeon": preload("res://scripts/screens/dungeon.gd"),
 	"gameover": preload("res://scripts/screens/gameover.gd"),
 	"victory": preload("res://scripts/screens/victory.gd"),
@@ -248,7 +246,7 @@ func _process(_delta: float) -> void:
 
 
 ## Bygningerne åbnes som flytbare vinduer oven på byen i stedet for en skærm for sig.
-const POPUPS := ["shop", "guild", "temple", "bank", "seer", "confine", "tavern", "inn"]
+const POPUPS := ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]
 
 
 func _on_screen_requested(screen: String, args: Dictionary) -> void:

@@ -167,6 +167,9 @@ func start(mons: Array, boss: bool, room_chest: Dictionary = {}) -> void:
 		Sound.monster_cry(monsters[0], boss)
 	fighting = false
 	modes = {}
+	# Ordrerne ryddes her og ikke i _begin_round: ellers blev en besværgelse som Combat Setting
+	# lagt som ordre af _apply_defaults og slettet igen med det samme, når kampen begyndte fjendtligt.
+	orders.clear()
 	opening = {}
 	join_offer = []
 	target_grp = -1
@@ -204,7 +207,8 @@ func snapshot() -> Dictionary:
 	return {"monsters": monsters, "is_boss": is_boss, "chest": chest, "hostile": hostile,
 		"fighting": fighting, "modes": modes.duplicate(true), "join_offer": join_offer.duplicate(),
 		"join_name": join_name, "target_grp": target_grp, "shield": shield, "recovered": recovered,
-		"defending": defending.duplicate(true), "last_flee_ms": last_flee_ms}
+		"defending": defending.duplicate(true), "last_flee_ms": last_flee_ms,
+		"orders": orders.duplicate(true)}
 
 
 ## Fortsæt en kamp fra snapshot() uden at starte forfra (ingen nye beskeder eller tilbud).
@@ -222,6 +226,8 @@ func resume(st: Dictionary) -> void:
 	recovered = int(st["recovered"])
 	defending = st["defending"]
 	last_flee_ms = int(st["last_flee_ms"])
+	# Ordrerne følger med (stående besværgelser, og drikke, der allerede er taget op af tasken).
+	orders = (st.get("orders", {}) as Dictionary).duplicate(true)
 	opening = {}
 	status_lbl.text = ""
 	view.set("monsters", monsters)
@@ -231,7 +237,6 @@ func resume(st: Dictionary) -> void:
 
 
 func _begin_round() -> void:
-	orders.clear()
 	focus = -1
 	round_no = 0
 	paused = false
@@ -299,6 +304,10 @@ func _apply_defaults() -> void:
 				var keep := actor
 				queue_entry({"m": pi, "kind": "spell", "id": sid})
 				actor = keep
+			# Afvises kastet (anti-magi, Non-Combat, glemt besværgelse), slås der i stedet:
+			# "sub102F l003A, mc0068" (MULTIMOD.BAS:181, OpenDejenol DungeonWindow.CombatSettingSpell).
+			if not orders.has(pi):
+				modes[pi] = "fight"
 			continue
 		if dm != "none":
 			modes[pi] = dm
@@ -319,6 +328,71 @@ func _modes_by_name() -> Dictionary:
 		if int(i) < Game.party.size():
 			out[String(Game.party[int(i)]["name"])] = modes[i]
 	return out
+
+
+## Ordrerne efter navn (som _modes_by_name). Er målet et gruppemedlem (helbredelse, Protect,
+## genoplivning, drik), huskes det også ved navn, for numrene flytter sig.
+func _orders_by_name() -> Dictionary:
+	var out := {}
+	for i in orders:
+		if int(i) >= Game.party.size():
+			continue
+		var a: Dictionary = (orders[i] as Dictionary).duplicate(true)
+		if _targets_member(a):
+			var t := int(a.get("target", -1))
+			a["target_name"] = String(Game.party[t]["name"]) if t >= 0 and t < Game.party.size() else ""
+		out[String(Game.party[int(i)]["name"])] = a
+	return out
+
+
+func _targets_member(a: Dictionary) -> bool:
+	if String(a.get("kind", "")) == "potion":
+		return true
+	var sid := String(a.get("spell", ""))
+	return sid != "" and DB.SPELLS.has(sid) \
+		and String(DB.SPELLS[sid].get("type", "")) in ["heal_one", "revive", "protect"]
+
+
+func _restore_orders(by_name: Dictionary) -> void:
+	orders = {}
+	for i in Game.party.size():
+		var nm := String(Game.party[i]["name"])
+		if not by_name.has(nm):
+			continue
+		var a: Dictionary = by_name[nm]
+		a["actor"] = i
+		if a.has("target_name"):
+			var t := -1
+			for j in Game.party.size():
+				if String(Game.party[j]["name"]) == String(a["target_name"]):
+					t = j
+			a.erase("target_name")
+			# Målet har forladt gruppen: den hårdest sårede i stedet (som da ordren blev givet).
+			a["target"] = t if t >= 0 else Game.most_hurt()
+		orders[i] = a
+
+
+## Gruppen bliver mindre uden for selve kamprunden (en grube eller en faldskakt ved et skridt
+## under kampen): husk ordrerne efter navn før, og sæt dem på igen bagefter, for numrene flytter sig.
+func orders_snapshot() -> Array:
+	return [_modes_by_name(), _orders_by_name()]
+
+
+func orders_restore(saved: Array) -> void:
+	if saved.size() != 2:
+		return
+	opening.clear()
+	_restore_orders(saved[1])
+	_restore_modes(saved[0])
+
+
+## Gruppen er ført væk fra rummet midt i kampen (teleportfelt eller faldskakt): kampen slutter,
+## og monstrene bliver i deres rum, som når man går fra dem.
+func carried_off() -> void:
+	if not visible:
+		return
+	log_fn.call(Lang.t("I går fra monstrene."))
+	_end("flee")
 
 
 func _restore_modes(by_name: Dictionary) -> void:
@@ -800,12 +874,18 @@ func queue_entry(e: Dictionary) -> void:
 	if String(e["kind"]) == "item":
 		var ic: Dictionary = Game.party[actor]
 		var iid := String(e["id"])
-		var prob := Game.item_use_problem(ic, iid, String(e.get("slot", "")))
+		var ik := int(e.get("k", -1))
+		var prob := Game.item_use_problem(ic, iid, String(e.get("slot", "")), ik)
 		if prob != "":
 			log_fn.call(prob)
 			return
 		var isid := Game.item_spell(iid)
 		var ity := String(DB.SPELLS[isid].get("type", "")) if isid != "" else ""
+		# Anti-magi stopper også en ting med en besværgelse (MAINMOD2.BAS:512-526 springes ikke
+		# over for ting; OpenDejenol Combat.RoundCheckCast). Ingen ladning bruges.
+		if isid != "" and Game.anti_magic:
+			log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+			return
 		if isid != "" and not ity in ["dmg_one", "dmg_all", "banish", "charm", "cure_par", "heal_one", "heal_all", "protect"]:
 			log_fn.call("%s cannot be used in combat." % DB.ITEMS[iid]["name"])
 			return
@@ -814,7 +894,7 @@ func queue_entry(e: Dictionary) -> void:
 			log_fn.call("\"%s\" is a Non-Combat Spell!" % DB.SPELLS[isid]["name"])
 			return
 		var it_t := _retarget(-1) if ity in ["dmg_one", "charm"] else (Game.most_hurt() if ity == "heal_one" else -1)
-		_queue({"kind": "item", "item": iid, "slot": String(e.get("slot", "")), "spell": isid, "target": it_t})
+		_queue({"kind": "item", "item": iid, "slot": String(e.get("slot", "")), "k": ik, "spell": isid, "target": it_t})
 		log_fn.call(Lang.t("%s gør klar til %s.") % [ic["name"], DB.ITEMS[iid]["name"]])
 		return
 	if String(e["kind"]) == "potion":
@@ -923,6 +1003,11 @@ func _resolve_round(skip_party: bool) -> void:
 				"spell":
 					if not _do_spell(c, String(a["spell"]), int(a["target"])):
 						orders.erase(i)
+						# Et afvist kast (magien slap op, anti-magi) gør ordren til Fight, som i
+						# originalen (mdrcharCastSpell: sub102F pv01A6, mc01CE; Combat.RoundCheckCast).
+						if _refused:
+							modes[i] = "fight"
+							_update_fighting()
 				"potion":
 					_do_potion(c, String(a["item"]), int(a["target"]))
 				"item":
@@ -966,12 +1051,15 @@ func _resolve_round(skip_party: bool) -> void:
 		return
 	# Døde forlader gruppen; liget bliver liggende (kan samles op med P).
 	var before := _modes_by_name()
+	var orders_before := _orders_by_name()
 	var fallen := Game.drop_dead()
 	if not fallen.is_empty():
-		orders.clear()
 		opening.clear()
 		# De døde forlader gruppen, så de andre rykker op: behold hver overlevendes ordre
 		# (før blev alle ordrer slettet, og resten af gruppen stod bare og tog imod slag).
+		# Også en stående besværgelse følger sin karakter, som i originalen (ordren hører til
+		# karakteren, ikke til pladsen i gruppen).
+		_restore_orders(orders_before)
 		_restore_modes(before)
 		log_fn.call(Lang.t("[color=#c00000]%s er død. Liget ligger her.[/color]") % ", ".join(fallen))
 	refresh_fn.call()
@@ -982,24 +1070,6 @@ func _resolve_round(skip_party: bool) -> void:
 	_refresh_view()
 	if not menu_open:
 		_show_actions()
-
-
-## Manualen: "Sometimes one or more monsters may offer to join you" – CHA afgør.
-func _maybe_offer_join() -> void:
-	if not join_offer.is_empty() or Game.companions.size() >= Game.MAX_COMPANIONS:
-		return
-	var cha := int(Game.active_char().get("cha", 10))
-	if Game.rng.randf() > clampf(0.03 + (cha - 10) * 0.01, 0.005, 0.12):
-		return
-	var gs := _groups()
-	if gs.is_empty():
-		return
-	var g: Array = gs[Game.rng.randi_range(0, gs.size() - 1)]
-	join_offer = g[1]
-	join_name = _join_label()
-	log_fn.call(Lang.t("[color=#006000]%s tilbyder at slutte sig til jer! Tryk J for at tage imod.[/color]")
-		% join_name)
-	_show_actions()
 
 
 func accept_join() -> void:
@@ -1163,10 +1233,23 @@ func _swing(c: Dictionary, t: int) -> void:
 
 
 ## Giver false, når besværgelsen ikke kan kastes igen (så den stående ordre slettes).
+## Sat af _do_spell, når kastet blev afvist (anti-magi eller for lidt magi), til forskel fra en
+## besværgelse, der bare ikke skal gentages.
+var _refused := false
+
+
 func _do_spell(c: Dictionary, sid: String, target: int) -> bool:
 	var sp: Dictionary = DB.SPELLS[sid]
+	_refused = false
+	# Anti-magi afgøres ved hvert kast af feltet, gruppen står på lige nu (MAINMOD2.BAS:520-526),
+	# også for en stående ordre og for en ting (ingen ladning bruges).
+	if Game.anti_magic:
+		log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+		_refused = true
+		return false
 	if int(c["mp"]) < Game.spell_cost(c, sp):
 		log_fn.call(Lang.t("%s har ikke nok magi.") % c["name"])
+		_refused = true
 		return false
 	c["mp"] = int(c["mp"]) - Game.spell_cost(c, sp)
 	Sound.play(_spell_sound(sp))
@@ -1377,13 +1460,21 @@ func _heal(who: Dictionary, amt: int, txt: String) -> void:
 func _do_item(i: int, c: Dictionary, a: Dictionary) -> void:
 	var iid := String(a["item"])
 	var slot := String(a.get("slot", ""))
-	if Game.item_use_problem(c, iid, slot) != "":
+	var k := int(a.get("k", -1))
+	if Game.item_use_problem(c, iid, slot, k) != "":
 		return
 	var sid := String(a.get("spell", ""))
 	if sid == "":
-		log_fn.call(Game.use_special(c, iid, slot))
+		log_fn.call(Game.use_special(c, iid, slot, k))
 		return
-	var e2 := {"m": i, "id": sid, "item": iid, "slot": slot, "lvl": Game.item_cast_level(c, iid)}
+	# Står gruppen nu i et anti-magisk felt, afvises tingen, og ordren bliver til Fight, som for
+	# en besværgelse (Combat.RoundCheckCast). Ingen ladning bruges.
+	if Game.anti_magic:
+		log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+		modes[i] = "fight"
+		_update_fighting()
+		return
+	var e2 := {"m": i, "id": sid, "item": iid, "slot": slot, "k": k, "lvl": Game.item_cast_level(c, iid)}
 	log_fn.call(Lang.t("%s bruger %s.") % [c["name"], DB.ITEMS[iid]["name"]])
 	var extra := Game.item_cast(e2, func():
 		_do_spell(c, sid, int(a["target"]))
@@ -1787,7 +1878,10 @@ func _comp_strike(owner: Dictionary, comp: Dictionary, st: Dictionary, victim: i
 	if af & (1 << 8):
 		var res := Game._comp_res(monsters[mon], 7) if mon >= 0 else (Game.resist_of(hurt, 7) if poor.is_empty() else Game._comp_res(poor, 7))
 		if Game.rng.randi_range(1, 100) > res:
-			var con := int(comp.get("con", 10)) if mon >= 0 else (Game.stat(hurt, "con") if poor.is_empty() else int(poor.get("con", 10)))
+			# Mod et monster bruger originalen ledsagerens egen Constitution. Med "Fix: Companion
+			# Stoning" er det monstrets, som for en karakter og en anden ledsager.
+			var mon_con := int(monsters[mon].get("con", 10)) if mon >= 0 and Display.fix_comp_stone else int(comp.get("con", 10))
+			var con := mon_con if mon >= 0 else (Game.stat(hurt, "con") if poor.is_empty() else int(poor.get("con", 10)))
 			var ch := float(con) * (log(float(maxi(1, con))) / log(2.5)) - int(comp.get("found", 1))
 			ch = minf(ch, 95.0)
 			if Game.rng.randf() * 100.0 > ch:
@@ -1914,7 +2008,10 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 			var sid := Game.choose_monster_spell(mm)
 			if sid != "":
 				cast = sid
-				dealt = Game.monster_spell_hits(c, sid, mm, false)
+				# Originalen tildeler ("dealt = ...", MONSMOD.BAS:2839), så slagene fra monstrene før
+				# besværgelsen går tabt. Med "Fix: Monster Spell Damage" lægges de sammen.
+				var spell_dmg := Game.monster_spell_hits(c, sid, mm, false)
+				dealt = dealt + spell_dmg if Display.fix_mon_spell else spell_dmg
 				char_targeted = true
 				hits_on_char += 1
 				Sound.play(_spell_sound(DB.SPELLS[sid]))
