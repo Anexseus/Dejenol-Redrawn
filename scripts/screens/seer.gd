@@ -101,6 +101,10 @@ func _refresh() -> void:
 
 # --- Controller (PadBuilding): kategorier og alfabetiske lister i stedet for at skrive -------
 
+func pad_tab_icon(id: String) -> Texture2D:
+	return PadHud.tex({"creatures": "cat_creatures", "items": "cat_items", "chars": "cat_characters"}.get(id, ""))
+
+
 func pad_tabs() -> Array:
 	return [["creatures", "Creatures"], ["items", "Items"], ["chars", "Characters"]]
 

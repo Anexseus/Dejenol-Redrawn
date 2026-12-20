@@ -47,7 +47,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	margin.add_child(v)
 	# Skiltet: billede, navn, guld.
 	var head := PanelContainer.new()
-	var hb := PadHud.box("title_plaque", 60, [70, 10, 70, 10])
+	var hb := PadHud.box2("title_plaque", 90, 24, [64, 14, 96, 14])
 	head.add_theme_stylebox_override("panel", hb if hb != null else _flat(Color(0.07, 0.045, 0.03, 0.985), 8))
 	v.add_child(head)
 	var hrow := UI.hbox(14)
@@ -65,6 +65,15 @@ func setup(h: Node, title: String, pic: String) -> void:
 	title_lbl.add_theme_constant_override("outline_size", 6)
 	title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hrow.add_child(UI.expand(title_lbl))
+	var coin := PadHud.tex("coin")
+	if coin != null:
+		var ct := TextureRect.new()
+		ct.texture = coin
+		ct.custom_minimum_size = Vector2(28, 28)
+		ct.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ct.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ct.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hrow.add_child(ct)
 	gold_lbl = UI.label("", 18, PadHud.TEXT)
 	gold_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -128,7 +137,7 @@ func _flat(c: Color, r: int) -> StyleBoxFlat:
 
 func _panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	var b := PadHud.box("panel_dark", 60, [26, 22, 26, 22])
+	var b := PadHud.box("panel_dark", 40, [24, 22, 24, 22])
 	p.add_theme_stylebox_override("panel", b if b != null else _flat(Color(0.06, 0.04, 0.025, 0.985), 10))
 	return p
 
@@ -165,7 +174,7 @@ func _fill_tabs() -> void:
 	for e in tabs:
 		var on := String(e[0]) == tab
 		var p := PanelContainer.new()
-		var tb := PadHud.box("tab_plate", 30, [18, 6, 18, 6])
+		var tb := PadHud.box2("tab_plate", 26, 16, [22, 7, 22, 7])
 		if tb != null:
 			tb.modulate_color = Color(1.25, 1.1, 0.8) if on else Color(0.75, 0.75, 0.75)
 			p.add_theme_stylebox_override("panel", tb)
@@ -178,7 +187,19 @@ func _fill_tabs() -> void:
 			p.add_theme_stylebox_override("panel", sb)
 		var l := UI.label(String(e[1]), 17, UI.SKIN_TITLE if on else PadHud.DIM)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		p.add_child(l)
+		var ic: Texture2D = host.call("pad_tab_icon", String(e[0])) if host.has_method("pad_tab_icon") else null
+		if ic != null:
+			var th := UI.hbox(6)
+			var tr := TextureRect.new()
+			tr.texture = ic
+			tr.custom_minimum_size = Vector2(26, 26)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			th.add_child(tr)
+			th.add_child(l)
+			p.add_child(th)
+		else:
+			p.add_child(l)
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
 		var id := String(e[0])
 		p.gui_input.connect(func(ev: InputEvent):
@@ -250,7 +271,7 @@ func _paint_sel() -> void:
 		if p == null:
 			continue
 		if i == sel:
-			var b := PadHud.box("row_selected", 40, [14, 4, 14, 4])
+			var b := PadHud.box2("row_selected", 40, 14, [16, 4, 16, 4])
 			if b != null:
 				p.add_theme_stylebox_override("panel", b)
 			else:

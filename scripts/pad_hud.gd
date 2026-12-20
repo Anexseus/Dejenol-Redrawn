@@ -29,6 +29,18 @@ static func box(n: String, m: int, c: Array) -> StyleBoxTexture:
 	s.content_margin_bottom = c[3]
 	return s
 
+## Som box, men med egne kantmål vandret (lr) og lodret (tb), fx til aflange plader.
+static func box2(n: String, lr: int, tb: int, c: Array) -> StyleBoxTexture:
+	var s := box(n, 0, c)
+	if s == null:
+		return null
+	s.texture_margin_left = lr
+	s.texture_margin_right = lr
+	s.texture_margin_top = tb
+	s.texture_margin_bottom = tb
+	return s
+
+
 ## Mørkt, afrundet felt oven på 3D-billedet.
 static func chip() -> PanelContainer:
 	var p := PanelContainer.new()
@@ -164,34 +176,34 @@ static func bar(frac: float, col: Color) -> Control:
 	var frame_t := tex("bar_frame")
 	var fill_t := tex(fill_name)
 	if frame_t != null and fill_t != null:
-		var fr := PanelContainer.new()
-		var fs := StyleBoxTexture.new()
-		fs.texture = frame_t
-		fs.texture_margin_left = 48
-		fs.texture_margin_right = 48
-		fr.add_theme_stylebox_override("panel", fs)
-		fr.custom_minimum_size.y = 14
-		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var holder := Control.new()
+		holder.custom_minimum_size.y = 14
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var clip := Control.new()
 		clip.clip_contents = true
 		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clip.anchor_left = 0.02
-		clip.anchor_right = 0.02 + 0.96 * clampf(frac, 0.0, 1.0)
-		clip.anchor_top = 0.22
-		clip.anchor_bottom = 0.78
-		fr.add_child(clip)
+		clip.anchor_left = 0.015
+		clip.anchor_right = 0.015 + 0.97 * clampf(frac, 0.0, 1.0)
+		clip.anchor_top = 0.2
+		clip.anchor_bottom = 0.8
+		holder.add_child(clip)
 		var ft := TextureRect.new()
 		ft.texture = fill_t
 		ft.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ft.stretch_mode = TextureRect.STRETCH_SCALE
 		ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ft.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ft.anchor_bottom = 1.0
+		# Fyldet strækkes over hele rendens bredde og skæres af, så enderne ikke klemmes.
+		ft.anchor_right = 1.0 / maxf(0.02, clampf(frac, 0.0, 1.0))
 		clip.add_child(ft)
-		var holder := Control.new()
-		holder.custom_minimum_size.y = 14
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var fr := NinePatchRect.new()
+		fr.texture = frame_t
+		fr.patch_margin_left = 24
+		fr.patch_margin_right = 24
+		fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(fr)
+		holder.move_child(fr, 0)   # renden bagved, fyldet ovenpå
 		return holder
 	var bg := ColorRect.new()
 	bg.color = col.darkened(0.7)
@@ -226,13 +238,37 @@ static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 static func strip(parent: Control, frac: float) -> HBoxContainer:
 	var s := PanelContainer.new()
 	var st := tex("strip_bg")
+	var holder: Control = s
 	if st != null:
-		# Eget billede (træ og sten), gentaget vandret.
+		# Eget billede (træ og sten) strakt over hele bredden, med jernbeslag i enderne.
 		var tb := StyleBoxTexture.new()
 		tb.texture = st
-		tb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-		tb.set_content_margin_all(10)
 		s.add_theme_stylebox_override("panel", tb)
+		var endt := tex("strip_end")
+		if endt != null:
+			var ends := HBoxContainer.new()
+			ends.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			s.add_child(ends)
+			for k in 2:
+				var e := TextureRect.new()
+				e.texture = endt
+				e.flip_h = k == 1
+				e.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+				e.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+				e.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				ends.add_child(e)
+				if k == 0:
+					var gap := Control.new()
+					gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					ends.add_child(gap)
+		var m := MarginContainer.new()
+		for side_n in ["margin_left", "margin_right"]:
+			m.add_theme_constant_override(side_n, 34)
+		m.add_theme_constant_override("margin_top", 12)
+		m.add_theme_constant_override("margin_bottom", 8)
+		s.add_child(m)
+		holder = m
 	else:
 		var ss := StyleBoxFlat.new()
 		ss.bg_color = Color(0.03, 0.02, 0.016, 0.96)
@@ -245,7 +281,7 @@ static func strip(parent: Control, frac: float) -> HBoxContainer:
 	s.anchor_bottom = 1.0
 	parent.add_child(s)
 	var srow := UI.hbox(10)
-	s.add_child(srow)
+	holder.add_child(srow)
 	srow.add_child(side("LT", "Prev"))
 	var cards := UI.hbox(10)
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
