@@ -172,7 +172,15 @@ func _tab_stats(c: Dictionary) -> void:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.tooltip_text = "Click: choose from all portraits   Right-click: previous   Middle-click: next"
 	pic.mouse_filter = Control.MOUSE_FILTER_STOP
-	UI.add_frame(pic, "portrait")
+	# Ingen ramme: raceportrætterne har ingen baggrund og fader ud forneden.
+	# Med None står der en svag tekst, så man stadig kan klikke og vælge et.
+	var none_lbl := UI.label("No portrait", 13, UI.DIM)
+	none_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	none_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	none_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	none_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	none_lbl.visible = pic.texture == null
+	pic.add_child(none_lbl)
 	pic.gui_input.connect(func(ev: InputEvent):
 		var mb := ev as InputEventMouseButton
 		if mb == null or not mb.pressed:
@@ -181,16 +189,17 @@ func _tab_stats(c: Dictionary) -> void:
 			c["portrait"] = n
 			if is_instance_valid(pic):
 				pic.texture = MordorPics.portrait(n)
+				none_lbl.visible = pic.texture == null
 			Game.save_game()
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			PortraitPicker.open(pic.get_tree().root, MordorPics.portrait_of(c), set_pic)
+			PortraitPicker.open(pic.get_tree().root, MordorPics.portrait_of(c), set_pic,
+				String(c.get("race", "")), String(c.get("gender", "m")))
 			return
 		var step := -1 if mb.button_index == MOUSE_BUTTON_RIGHT else (1 if mb.button_index == MOUSE_BUTTON_MIDDLE else 0)
 		if step == 0:
 			return
-		set_pic.call(posmod(MordorPics.portrait_of(c) - 1 + step, MordorPics.PORTRAITS) + 1))
-	if pic.texture != null:
-		top.add_child(pic)
+		set_pic.call(MordorPics.step_portrait(MordorPics.portrait_of(c), step)))
+	top.add_child(pic)
 	var tv := UI.vbox(2)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -421,7 +430,7 @@ func _obj_items(c: Dictionary) -> void:
 		var lv := Game.id_level_at(c, k)
 		var nm := String(DB.ITEMS[pack[k]]["name"]) if lv >= 3 else Game.label_for_level(String(pack[k]), lv)
 		item_list.add_item(" %2d  %s%s" % [item_rows.size(), nm, Game.charge_suffix(c, k)],
-			MordorPics.item_icon(String(pack[k]), lv < 3) if Display.item_icons() else null)
+			MordorPics.item_icon(String(pack[k]), lv < 2) if Display.item_icons() else null)
 	# Dobbeltklik: noget, man har på, tages af; noget i tasken bruges (som Use).
 	item_list.item_activated.connect(func(i: int):
 		if i < item_rows.size() and String(item_rows[i]["kind"]) == "slot":

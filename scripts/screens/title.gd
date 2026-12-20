@@ -26,7 +26,7 @@ var name_edit: LineEdit
 var race_opt: OptionButton
 var align_opt: OptionButton
 var gender_opt: OptionButton
-var portrait_idx := 9
+var portrait_idx := MordorPics.RACE_FIRST + 3
 var portrait_rect: TextureRect
 var stats_box: VBoxContainer
 var guild_box: VBoxContainer
@@ -762,17 +762,18 @@ func _show_create() -> void:
 	left.add_child(UI.label("Sex", 14))
 	gender_opt = _opt(["Male", "Female"])
 	left.add_child(gender_opt)
-	gender_opt.item_selected.connect(func(i: int):
-		portrait_idx = MordorPics.default_portrait("f" if i == 1 else "m")
-		_show_portrait())
+	# Køn og race vælger racens første portræt af det køn.
+	gender_opt.item_selected.connect(func(_i: int): _race_portrait())
 	left.add_child(UI.label("Alignment", 14))
 	align_opt = _opt(["Good", "Neutral", "Evil"])
 	align_opt.select(1)
 	left.add_child(align_opt)
-	race_opt.item_selected.connect(func(_i): _reset_stats())
+	race_opt.item_selected.connect(func(_i):
+		_reset_stats()
+		_race_portrait())
 	# Portræt: bladr med pilene, eller klik for oversigten.
 	left.add_child(UI.label("Portrait", 14))
-	portrait_idx = MordorPics.default_portrait("m")
+	portrait_idx = MordorPics.default_portrait("m", _c_race())
 	portrait_rect = TextureRect.new()
 	portrait_rect.custom_minimum_size = Vector2(130, 130)
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -790,11 +791,11 @@ func _show_create() -> void:
 	prow2.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_child(prow2)
 	prow2.add_child(UI.button(" ◀ ", func():
-		portrait_idx = posmod(portrait_idx - 2, MordorPics.PORTRAITS) + 1
+		portrait_idx = MordorPics.step_portrait(portrait_idx, -1)
 		_show_portrait()))
 	prow2.add_child(UI.button(" All ", _portrait_grid))
 	prow2.add_child(UI.button(" ▶ ", func():
-		portrait_idx = posmod(portrait_idx, MordorPics.PORTRAITS) + 1
+		portrait_idx = MordorPics.step_portrait(portrait_idx, 1)
 		_show_portrait()))
 	_show_portrait()
 	align_opt.item_selected.connect(func(_i): _update_create())
@@ -834,7 +835,12 @@ func _show_create() -> void:
 func _portrait_grid() -> void:
 	PortraitPicker.open(self, portrait_idx, func(n: int):
 		portrait_idx = n
-		_show_portrait())
+		_show_portrait(), _c_race(), "f" if gender_opt.selected == 1 else "m")
+
+
+func _race_portrait() -> void:
+	portrait_idx = MordorPics.default_portrait("f" if gender_opt.selected == 1 else "m", _c_race())
+	_show_portrait()
 
 
 func _show_portrait() -> void:
