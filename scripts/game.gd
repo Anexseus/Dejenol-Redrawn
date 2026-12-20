@@ -1842,7 +1842,7 @@ func forfeit_quest(c: Dictionary) -> String:
 		var id := String(c.get(slot, ""))
 		if id == "" or not DB.ITEMS.has(id):
 			continue
-		if equip_problem(c, id) != "":
+		if equip_problem(c, id, "", slot) != "":
 			unequip_slot(c, slot)
 			off.append(String(DB.ITEMS[id]["name"]))
 	c["mp"] = mini(int(c["mp"]), max_mp_total(c))
@@ -1990,8 +1990,9 @@ func _use_level_ok(c: Dictionary, item_id: String) -> bool:
 
 
 ## fn11B6 (Character.EquipProblem): gilde, gilde-niveau og stats; med slot også hænderne.
-## Returnerer "" når tingen kan bruges.
-func equip_problem(c: Dictionary, item_id: String, slot: String = "") -> String:
+## Returnerer "" når tingen kan bruges. own_slot er pladsen, tingen selv sidder i (den tæller
+## ikke med til sine egne krav, når Display.gear_stats er slået til).
+func equip_problem(c: Dictionary, item_id: String, slot: String = "", own_slot: String = "") -> String:
 	var it: Dictionary = DB.ITEMS[item_id]
 	if slot != "":
 		var used := 0
@@ -2008,9 +2009,18 @@ func equip_problem(c: Dictionary, item_id: String, slot: String = "") -> String:
 		return "Your guild level is too low to use item!" if cr else "All guild levels too low to use item!"
 	var req: Dictionary = it.get("req", {})
 	for st in req:
-		if int(c.get(st, 0)) < int(req[st]):
+		if req_stat(c, st, slot if slot != "" else own_slot) < int(req[st]):
 			return "One or more stats are too low!"
 	return ""
+
+
+## Evnen, som en tings krav måles mod. Originalen (MODULE6.BAS:645) bruger kun den naturlige
+## evne; med Display.gear_stats (en afvigelse, fra som standard) tæller båret udstyr med,
+## undtagen det, der sidder i skip_slot.
+func req_stat(c: Dictionary, st: String, skip_slot: String = "") -> int:
+	if Display.gear_stats:
+		return maxi(1, _stat_raw(c, st, skip_slot))
+	return int(c.get(st, 0))
 
 
 ## WearRefusal: må tingen ikke skubbe en stat under racens minimum.
@@ -5367,7 +5377,7 @@ func item_use_problem(c: Dictionary, id: String, slot: String) -> String:
 	if ch <= 0:
 		return "\"%s\", the Item is out of charges!" % c["name"]
 	# fn11B6 uden hænder (ItemUse.cs:113): man kan drikke en drik med fulde hænder.
-	var why := equip_problem(c, id)
+	var why := equip_problem(c, id, "", slot)
 	if why != "":
 		return why
 	if item_spell(id) != "":
