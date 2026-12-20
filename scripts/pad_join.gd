@@ -14,6 +14,9 @@ var action_text := "Ask to Join"   # "" = kun at se på (Character List)
 var empty_text := "Der er ingen her at følges med."
 var pad: PadBuilding
 var _msg := ""
+## Byens Party-menu (Y): fanen Leave, og listen bliver stående efter Join/Leave.
+var names_fn: Callable      # henter Join-listen på ny
+var on_leave: Callable      # (indeks i gruppen) -> besked
 
 
 static func make(p_names: Array, p_join: Callable, p_close: Callable, p_standalone: bool) -> PadJoin:
@@ -63,11 +66,22 @@ func pad_no_chars() -> void:
 
 
 func pad_tabs() -> Array:
+	if on_leave.is_valid():
+		return [["join", "Join"], ["leave", "Leave"]]
 	return [["join", title_text]]
 
 
-func pad_rows(_tab: String) -> Array:
+func pad_rows(tab: String) -> Array:
 	var out := []
+	if tab == "leave":
+		for i in Game.party.size():
+			var m: Dictionary = Game.party[i]
+			var gm := String(DB.GUILDS.get(m.get("guild", ""), {}).get("name", ""))
+			out.append({"text": String(m["name"]), "nm": String(m["name"]), "idx": i,
+				"sub": "%s %d" % [gm, int(m.get("level", 1))]})
+		return out
+	if names_fn.is_valid():
+		names = names_fn.call()
 	for nm in names:
 		var c: Dictionary = Game.roster.get(String(nm), {})
 		if c.is_empty():
@@ -80,7 +94,13 @@ func pad_rows(_tab: String) -> Array:
 	return out
 
 
-func pad_detail(_tab: String, r: Dictionary) -> Variant:
+func pad_detail(tab: String, r: Dictionary) -> Variant:
+	if tab == "leave":
+		if r.is_empty():
+			return ""
+		if Game.party.size() <= 1:
+			return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")]
+		return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("A: forlader gruppen og bliver i byen. Kan komme med igen under Join.")]
 	if r.is_empty():
 		return Lang.t(empty_text)
 	var c: Dictionary = Game.roster.get(String(r["nm"]), {})
@@ -110,7 +130,11 @@ func pad_detail_pic(_tab: String, r: Dictionary) -> Texture2D:
 	return MordorPics.portrait(MordorPics.portrait_of(c))
 
 
-func pad_actions(_tab: String, r: Dictionary) -> Array:
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if tab == "leave":
+		if r.is_empty() or Game.party.size() <= 1:
+			return []
+		return [["A", "Leave", _leave.bind(int(r["idx"]))]]
 	if r.is_empty() or action_text == "":
 		return []
 	return [["A", action_text, _ask.bind(String(r["nm"]))]]
@@ -144,10 +168,19 @@ func _do(nm: String, pw: String) -> void:
 		return
 	# Kom karakteren med (eller blev den indlæst: ""), lukker listen; ellers står beskeden
 	# (fx forkert kode) her.
+	if on_leave.is_valid():   # Party-menuen bliver stående
+		_msg = String(res) if res != null else ""
+		refresh()
+		return
 	if Game.in_party(nm) or res == null or String(res) == "":
 		close()
 		return
 	_msg = String(res) if res != null else ""
+	refresh()
+
+
+func _leave(i: int) -> void:
+	_msg = String(on_leave.call(i))
 	refresh()
 
 

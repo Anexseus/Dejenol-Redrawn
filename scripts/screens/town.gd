@@ -378,7 +378,7 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Join"], ["X", "Leave party"],
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Party"],
 			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
@@ -455,26 +455,31 @@ func _pad_town_input(event: InputEvent) -> bool:
 	if b.button_index == JOY_BUTTON_Y and not pad_sheet:
 		_pad_join()
 		return true
-	if b.button_index == JOY_BUTTON_X and not pad_sheet:
-		_leave()   # den valgte karakter (LT/RT) forlader gruppen
-		_refresh_pad_party()
-		return true
 	return false
 
 
-## Y: Join med controller – listen over karakterer i byen, koden skrives på skærmtastaturet.
+## Y: Party-menuen med controller – Join (karakterer i byen, koden på skærmtastaturet) og Leave.
 func _pad_join() -> void:
-	if Game.party.size() >= Game.MAX_PARTY:
-		say(Lang.t("Gruppen er fuld."))
-		return
-	var names := Game.joinable()
-	if names.is_empty():
-		say(Lang.t("Der er ingen andre karakterer i byen, som kan slutte sig til."))
-		return
-	open_popup(PadJoin.make(names, _pad_join_one, close_popup.bind(""), false))
+	var pj := PadJoin.make(Game.joinable(), _pad_join_one, close_popup.bind(""), false)
+	pj.names_fn = Game.joinable
+	pj.on_leave = _pad_leave_one
+	pj.empty_text = "Der er ingen andre karakterer i byen, som kan slutte sig til."
+	open_popup(pj)
+
+
+func _pad_leave_one(i: int) -> String:
+	if Game.party.size() <= 1 or i >= Game.party.size():
+		return Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")
+	var nm := String(Game.party[i]["name"])
+	Game.leave(i)
+	Game.active = clampi(Game.active, 0, Game.party.size() - 1)
+	_refresh()
+	return Lang.t("%s forlader gruppen.") % nm
 
 
 func _pad_join_one(nm: String, pw: String) -> String:
+	if Game.party.size() >= Game.MAX_PARTY:
+		return Lang.t("Gruppen er fuld.")
 	var m := Game.join(nm, pw)
 	say(m)
 	if Game.in_party(nm):
@@ -623,7 +628,7 @@ func _popupify(p: Control) -> void:
 ## controllerens knapper nederst. Bygningen kan selv tilføje knapper med pad_prompts().
 const PAD_BLD_PIC := {"shop": "bld_store"}
 const PAD_BLD_INFO := {"shop": ["General Store", "store"], "guild": ["Guilds", "guilds"], "bank": ["Bank", "bank"],
-	"confine": ["Confinement", "confine"], "seer": ["Seer", "seer"], "temple": ["Morgue", "morgue"],
+	"confine": ["Confinement", "confine"], "join": ["Party", ""], "seer": ["Seer", "seer"], "temple": ["Morgue", "morgue"],
 	"tavern": ["Tavern", "tavern"]}
 var _pad_bld_prompts: HBoxContainer
 

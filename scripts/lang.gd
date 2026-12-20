@@ -351,6 +351,7 @@ const EN := {
 	"Kode for %s": "Password for %s",
 	"Har kode: tastaturet spørger, når du trykker A.": "Has a password: the keyboard asks for it when you press A.",
 	"Uden kode.": "No password.",
+	"A: forlader gruppen og bliver i byen. Kan komme med igen under Join.": "A: leaves the party and stays in the city. Can come back under Join.",
 	"Ingen karakterer endnu.": "No characters yet.",
 	"Y: læg %s fra": "Y: drop %s",
 	"Ukendt karakter.": "Unknown character.",

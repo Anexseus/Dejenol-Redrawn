@@ -65,18 +65,29 @@ func _run() -> void:
 	await _wait(2)
 	_key(JOY_BUTTON_START)
 	await _wait(6)
-	if not Gm.in_party("Bjorn") or main.current.has_popup():
-		print("FEJL: Join med kode virkede ikke")
+	if not Gm.in_party("Bjorn") or not main.current.has_popup():
+		print("FEJL: Join med kode virkede ikke (eller menuen lukkede)")
 		ok = false
-	# X: den valgte karakter forlader gruppen.
-	Gm.active = Gm.party.size() - 1
-	_key(JOY_BUTTON_X)
+	# Leave-fanen i samme menu: A på Bjorn.
+	var pb = main.current._popup.get_meta("pad_building")
+	pb.step_tab(1)
+	await _wait(3)
+	pb._select(2)
+	await _wait(2)
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/bld_leave.png")
+	_key(JOY_BUTTON_A)
 	await _wait(5)
 	if Gm.in_party("Bjorn") or Gm.party.size() != 2:
-		print("FEJL: X fik ikke Bjorn til at forlade gruppen")
+		print("FEJL: Leave i Party-menuen virkede ikke")
 		ok = false
 		if Gm.in_party("Bjorn"):
 			Gm.party.pop_back()
+	_key(JOY_BUTTON_B)
+	await _wait(6)
+	if main.current.has_popup():
+		print("FEJL: B lukker ikke Party-menuen")
+		ok = false
 	Gm.active = 0
 	await _wait(5)
 	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
