@@ -54,6 +54,7 @@ Fanebladene øverst viser forskellige sider af den valgte karakter:
 - Dobbeltklik på noget, du har på, for at tage det af. Dobbeltklik på en ting i tasken bruger den.
 - Højreklik på en ting for de samme valg og Give to, der giver tingen til en anden i gruppen. Give to findes også som knap under Info.
 - Træk en ting fra tasken over på en anden karakters navn i Party Information for at give den væk, eller over på General Store for at vælge den i Identify, Realign & Sell-boksen. Derefter trykker du selv Sell, ID eller Realign. En forbandet ting, du har på, kan trækkes over i Uncurse Items-boksen. Under kamp kan man ikke give ting væk.
+- Træk en karakters navn i Party Information op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
 - Spells: dine besværgelser. Cast kaster den valgte, og Info viser detaljer.
 - Companions: dine ledsagere, deres hits og hvor stærkt de er bundet.
 
@@ -496,6 +497,7 @@ The tabs at the top show different sides of the selected character:
 - Double-click something you wear to take it off. Double-clicking an item in the pack uses it.
 - Right-click an item for the same choices plus Give to, which hands it to someone else in the party. Give to is also a button below Info.
 - Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
+- Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
 - Spells: your spells. Cast casts the selected one, and Info shows details.
 - Companions: your companions, their hits and how strongly they are bound.
 

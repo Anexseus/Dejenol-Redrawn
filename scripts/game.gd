@@ -3005,6 +3005,27 @@ func start_session(nm: String) -> void:
 	share_maps()
 
 
+## Flyt karakteren `nm` hen på `onto`s plads i gruppen (træk i Party Information).
+## Den valgte karakter forbliver valgt. Den forreste er gruppens fører.
+func move_member(nm: String, onto: String) -> bool:
+	var from := -1
+	var to := -1
+	for k in party.size():
+		if String(party[k]["name"]) == nm:
+			from = k
+		if String(party[k]["name"]) == onto:
+			to = k
+	if from < 0 or to < 0 or from == to:
+		return false
+	var cur := active_char()
+	var c: Dictionary = party[from]
+	party.remove_at(from)
+	party.insert(to, c)
+	active = maxi(0, party.find(cur))
+	save_game()
+	return true
+
+
 func end_session() -> void:
 	if not party.is_empty():
 		var names := []
