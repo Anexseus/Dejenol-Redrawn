@@ -46,6 +46,8 @@ var combat: PanelContainer
 var chest_panel: VBoxContainer
 var chest_who: OptionButton
 var hot_btns: Array = []
+## Monsterfigurerne i 3D-gangen (klik på en for at vælge dens gruppe).
+var m3d: Node3D
 var sheets: Sheets
 var automap: Control
 var log_label: RichTextLabel
@@ -94,7 +96,7 @@ func _ready() -> void:
 	_build_hud()
 	_build_world()
 	# Monstrene som figurer i selve gangen (own_art/monsters), når der findes billeder.
-	var m3d := MonsterSprites3D.new()
+	m3d = MonsterSprites3D.new()
 	m3d.combat = combat
 	rig.add_child(m3d)
 	yaw = -Game.facing * PI / 2.0
@@ -969,6 +971,17 @@ func _build_hud() -> void:
 	svc.stretch = true
 	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view_frame.add_child(svc)
+	# Klik på en monsterfigur i gangen under kamp: gå efter den gruppe.
+	svc.gui_input.connect(func(ev: InputEvent):
+		var mb := ev as InputEventMouseButton
+		if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or not in_combat:
+			return
+		if m3d == null or not is_instance_valid(m3d) or camera == null:
+			return
+		var g: int = m3d.call("group_at", mb.position, camera)
+		if g >= 0:
+			combat.call("select_grp", g)
+			svc.accept_event())
 	sub = SubViewport.new()
 	sub.own_world_3d = true
 	svc.add_child(sub)
@@ -1436,6 +1449,7 @@ func _pick_char(i: int) -> void:
 	Game.active = i
 	sheets.refresh()
 	_refresh_party()
+	_update_hotkeys()
 	_show_chest()
 	if in_combat:
 		combat.call("_show_actions")
@@ -1750,7 +1764,9 @@ func _input(event: InputEvent) -> void:
 	# Kun D i kamp = Defend (ellers drejer D, som før).
 	if in_combat and k.keycode == KEY_D and not k.shift_pressed:
 		action = func(): combat.call("set_mode", Game.active, "defend")
-	# Tal: Shift+0-9 = genveje (Buffers). I kamp vælger 1-4 monstergruppe.
+	# Shift+1-9/0 = den valgte karakters buffers (MAINMOD2.BAS:4138-4158). Uden for kamp virker
+	# tallene også uden Shift. I kamp vælger 1-4 monstergruppe (MAINMOD2.BAS:4131-4136); man kan
+	# også klikke på monstret eller dets linje.
 	if k.keycode >= KEY_0 and k.keycode <= KEY_9:
 		var n := int(k.keycode - KEY_0)
 		var slot := 9 if n == 0 else n - 1
@@ -3199,20 +3215,31 @@ func _pad_go(dir: int, wait: float = 0.4) -> void:
 			_turn(1)
 
 
+## Affyr buffer n (0-9) hos den valgte karakter (MAINMOD2.BAS:4138-4158).
 func _hotkey(n: int) -> void:
-	var keys := Game.hotkeys()
-	if n < keys.size():
-		_use_entry(keys[n])
+	if Game.party.is_empty():
+		return
+	var c := Game.active_char()
+	if not c["alive"]:
+		return
+	var e := Game.buffer_entry(Game.active, n)
+	if e.is_empty():
+		msg(Lang.t("%s har intet på buffer %d. Højreklik på en besværgelse eller ting for at lægge den der.")
+			% [c["name"], n + 1])
+		return
+	_use_entry(e)
 
 
 func _update_hotkeys() -> void:
 	if hot_btns.is_empty():
 		return
+	var c := Game.active_char()
 	var keys := Game.hotkeys()
 	for i in hot_btns.size():
 		var b: Button = hot_btns[i]
-		b.disabled = i >= keys.size()
-		b.tooltip_text = String(keys[i]["label"]) if i < keys.size() else Lang.t("(tom)")
+		var e: Dictionary = keys[i] if i < keys.size() else {}
+		b.disabled = e.is_empty()
+		b.tooltip_text = ("%s: %s" % [c.get("name", ""), e["label"]]) if not e.is_empty() else Lang.t("(tom)")
 
 
 ## Døde forlader gruppen; liget bliver liggende her.

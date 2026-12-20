@@ -111,6 +111,9 @@ func _ready() -> void:
 	group_list.scroll_active = false
 	group_list.add_theme_font_size_override("normal_font_size", 14)
 	group_list.add_theme_color_override("default_color", Color(0.55, 0.0, 0.0))
+	# Klik på en gruppes linje for at gå efter den.
+	group_list.meta_underlined = false
+	group_list.meta_clicked.connect(func(meta: Variant): select_group(int(str(meta))))
 	lp.add_child(group_list)
 	status_lbl = UI.label("", 15, Color(0.7, 0.0, 0.0))
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -329,7 +332,16 @@ func _restore_modes(by_name: Dictionary) -> void:
 	_update_fighting()
 
 
-## 1-4: vælg monstergruppe.
+## Klik på en monsterfigur i 3D-gangen: vælg gruppen med dette grp-nummer.
+func select_grp(grp: int) -> void:
+	var gs := _groups()
+	for k in gs.size():
+		if int(gs[k][0]) == grp:
+			select_group(k)
+			return
+
+
+## Vælg monstergruppe nr. n (0-3) i listen (klik på monstret eller gruppens linje).
 func select_group(n: int) -> void:
 	var gs := _groups()
 	if n < 0 or n >= gs.size():
@@ -556,7 +568,7 @@ func _refresh_view() -> void:
 	var tgt := _front()
 	for k in gs.size():
 		var mark := "[color=#0000c0]+[/color] " if not tgt.is_empty() and gs[k][1] == tgt else "   "
-		lines.append("%s%d. %s" % [mark, int(gs[k][0]) + 1, _group_name(gs[k])])
+		lines.append("[url=%d]%s%d. %s[/url]" % [k, mark, int(gs[k][0]) + 1, _group_name(gs[k])])
 	group_list.text = "\n".join(lines)
 	var live := chest if not chest.is_empty() and Game.chests.values().has(chest) else {}
 	if live.is_empty():
@@ -595,7 +607,7 @@ func _show_actions() -> void:
 	elif not hostile:
 		prompt.text = Lang.t("Venlige monstre. F = angrib, gå videre for at lade dem være.")
 	elif fighting:
-		prompt.text = Lang.t("I kæmper. 1-4 = vælg gruppe, piletaster = flygt.")
+		prompt.text = Lang.t("I kæmper. 1-4 eller klik på et monster = vælg gruppe, piletaster = flygt.")
 	else:
 		prompt.text = Lang.t("I bliver angrebet!")
 	_add("Fight (F)", toggle_fight)

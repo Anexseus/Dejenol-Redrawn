@@ -574,7 +574,7 @@ func _leave() -> void:
 
 func _help() -> void:
 	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = Fight, D = Defend (i kamp), Mellemrum = stop/trapper, ")
-		+ Lang.t("O = åbn kiste, 1-4 = monstergruppe, Shift+0-9 = buffers, N = næste karakter, ")
+		+ Lang.t("O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffers, N = næste karakter, ")
 		+ Lang.t("P/L = saml lig op/læg fra, J = lad monstre slutte sig til.[/color]"))
 	say(Lang.t("[color=#000080]Taster i byen: Alt + det understregede bogstav = bygning eller knap, Alt+1-4 = vælg karakter, ")
 		+ Lang.t("N = næste karakter, A = bed om at slutte sig til, Alt+L = forlad gruppen, Alt+P = saml guldet, Q = hovedmenu, ")
