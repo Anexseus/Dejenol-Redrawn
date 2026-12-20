@@ -421,34 +421,60 @@ func _show(st: Dictionary) -> void:
 
 # --- Slash-effekt ---------------------------------------------------------
 ## Et lysende hug hen over figuren, hver gang gruppen mister hits (vores eget, ikke i originalen).
-## Tegnes med kode (ingen billedfil): en buet streg med hvid kerne og orange glød, der smalner
-## til i enderne. To varianter, og hver kan spejles, så hugene ikke ser ens ud.
+## Egne animerede billeder går forud: own_art/fx/slash_<variant>_<billede>.png (fx 4 varianter
+## med 6 billeder hver: sværdhug, fladt hug, kløer og et blåt magisk hug). Findes ingen, tegnes
+## to hug med kode, som før (et enkelt billede, der vokser og blegner).
 
 const SLASH_PX := 192
-const SLASH_TIME := 0.32     # sekunder i alt: hurtigt ind, langsommere ud
-static var _slash_tex: Array = []
+const SLASH_TIME := 0.32     # sekunder i alt for det kode-tegnede hug
+const SLASH_FRAME_MS := 55   # ms pr. billede i de animerede hug
+static var _slash_tex: Array = []   # Array af varianter; hver er en Array[Texture2D] med billeder
 
 
 const SLASH_DIR := "res://own_art/fx"
 
+## Hvilke varianter der passer til hvilken slags slag (passer kun, når der er 4 varianter).
+const SLASH_KIND := {"weapon": [0, 1], "claw": [2], "magic": [3]}
 
-## Egne billeder går forud: own_art/fx/slash_0.png, slash_1.png … (PNG med gennemsigtig
-## baggrund, hugget skråt fra øverst til højre ned mod nederst til venstre). Findes ingen,
-## tegnes hugget med kode.
+
+## Returnerer en Array af varianter, hver en Array[Texture2D] med billederne i rækkefølge.
 static func slash_textures() -> Array:
 	if not _slash_tex.is_empty():
 		return _slash_tex
-	for i in 8:
-		var path := "%s/slash_%d.png" % [SLASH_DIR, i]
-		if ResourceLoader.exists(path):
+	for v in 8:
+		var fr: Array = []
+		for i in 16:
+			var path := "%s/slash_%d_%d.png" % [SLASH_DIR, v, i]
+			if not ResourceLoader.exists(path):
+				break
 			var t := load(path) as Texture2D
 			if t != null:
-				_slash_tex.append(_black_to_alpha(t))
+				fr.append(_black_to_alpha(t))
+		if fr.is_empty():
+			# Ældre navngivning: ét billede pr. variant (slash_0.png …).
+			var one := "%s/slash_%d.png" % [SLASH_DIR, v]
+			if ResourceLoader.exists(one):
+				var t1 := load(one) as Texture2D
+				if t1 != null:
+					fr.append(_black_to_alpha(t1))
+		if not fr.is_empty():
+			_slash_tex.append(fr)
 	if not _slash_tex.is_empty():
 		return _slash_tex
 	for v in 2:
-		_slash_tex.append(ImageTexture.create_from_image(_slash_image(v)))
+		_slash_tex.append([ImageTexture.create_from_image(_slash_image(v))])
 	return _slash_tex
+
+
+## Vælger en variant efter slagets art ("weapon", "claw", "magic"); ellers tilfældigt.
+static func slash_variant(kind: String) -> int:
+	var n := slash_textures().size()
+	if n >= 4 and SLASH_KIND.has(kind):
+		var opts: Array = SLASH_KIND[kind]
+		return int(opts[randi() % opts.size()])
+	if n >= 4:
+		return [0, 1, 2][randi() % 3]
+	return randi() % n
 
 
 ## ChatGPT laver hugget på sort baggrund (gennemsigtighed giver fejl i billedet). Er billedet
@@ -509,7 +535,7 @@ static func _slash_image(variant: int) -> Image:
 
 ## Hvert slag, der giver skade, får sit eget hug - også dræbende slag, hvor kampen slutter i
 ## samme øjeblik. Flere slag i samme runde kommer kort efter hinanden, så de kan ses hver for sig.
-func _on_hurt(grp: int) -> void:
+func _on_hurt(grp: int, kind: String = "") -> void:
 	if not Display.slash_fx or not Display.monsters3d or not _groups.has(grp):
 		return
 	var st: Dictionary = _groups[grp]
@@ -517,18 +543,19 @@ func _on_hurt(grp: int) -> void:
 	var at := maxf(now, float(st.get("slash_at", 0.0)))
 	st["slash_at"] = at + 0.12
 	if at <= now:
-		_slash(st)
+		_slash(st, kind)
 	else:
-		get_tree().create_timer(at - now, false).timeout.connect(_slash.bind(st))
+		get_tree().create_timer(at - now, false).timeout.connect(_slash.bind(st, kind))
 
 
-func _slash(st: Dictionary) -> void:
+func _slash(st: Dictionary, kind: String = "") -> void:
 	var spr: Sprite3D = st["sprite"]
 	if not is_instance_valid(spr):
 		return
 	var texs := slash_textures()
+	var fr: Array = texs[slash_variant(kind)]
 	var sl := Sprite3D.new()
-	sl.texture = texs[randi() % texs.size()]
+	sl.texture = fr[0]
 	sl.flip_h = randf() < 0.5
 	sl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sl.shaded = false
@@ -538,14 +565,26 @@ func _slash(st: Dictionary) -> void:
 	# Omtrent figurens størrelse, midt på motivet (figuren er løftet med offset).
 	sl.pixel_size = spr.pixel_size * 256.0 / float(sl.texture.get_width()) * 0.8
 	sl.position = Vector3(randf_range(-0.08, 0.08), (128 - BASE_PX) * spr.pixel_size + randf_range(-0.05, 0.1), 0.05)
-	sl.scale = Vector3(0.4, 0.4, 1.0)
 	spr.add_child(sl)
 	var tw := sl.create_tween()
-	tw.tween_property(sl, "scale", Vector3(1.0, 1.0, 1.0), SLASH_TIME * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sl, "modulate:a", 0.0, SLASH_TIME * 0.75).set_ease(Tween.EASE_IN)
+	if fr.size() > 1:
+		# Animeret hug: billederne vises efter hinanden, og billederne selv blegner til sidst.
+		for i in range(1, fr.size()):
+			tw.tween_interval(SLASH_FRAME_MS / 1000.0)
+			tw.tween_callback(_set_tex.bind(sl, fr[i]))
+		tw.tween_interval(SLASH_FRAME_MS / 1000.0)
+	else:
+		sl.scale = Vector3(0.4, 0.4, 1.0)
+		tw.tween_property(sl, "scale", Vector3(1.0, 1.0, 1.0), SLASH_TIME * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sl, "modulate:a", 0.0, SLASH_TIME * 0.75).set_ease(Tween.EASE_IN)
 	tw.tween_callback(sl.queue_free)
 	# Figuren blinker kort lyst, når den bliver ramt.
 	var base: Color = Color(0.92, 0.86, 0.8)
 	spr.modulate = Color(1.6, 1.4, 1.3)
 	var tf := spr.create_tween()
 	tf.tween_property(spr, "modulate", base, 0.18)
+
+
+static func _set_tex(sl: Sprite3D, t: Texture2D) -> void:
+	if is_instance_valid(sl):
+		sl.texture = t
