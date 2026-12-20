@@ -7,6 +7,7 @@ func _run() -> void:
 	var DBn = root.get_node("DB")
 	var Dp = load("res://scripts/display.gd")
 	var MP = load("res://scripts/mordor_pics.gd")
+	Dp.load_settings()  # før testens egne valg, så en gemt indstilling ikke overskriver dem
 	Dp.modern = true
 	DBn.ITEMS["m12"] = {"name": "Testsværd", "itype": 3, "type": "weapon"}
 	DBn.ITEMS["m171"] = {"name": "Testmana", "itype": 23, "type": "mana"}
