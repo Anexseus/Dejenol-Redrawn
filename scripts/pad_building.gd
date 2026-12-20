@@ -34,6 +34,10 @@ var _actions: Array = []
 var _repeat := 0.0
 var _held_dir := 0
 var _tex_keep: Array = []
+## Rækkeikoner, der endnu ikke er hentet: række -> TextureRect. Hentes få pr. billede,
+## nærmest markeringen først, så lange lister (Seer) åbner med det samme.
+var _icon_wait := {}
+const ICONS_PER_FRAME := 8
 
 
 func setup(h: Node, title: String, pic: String) -> void:
@@ -217,6 +221,7 @@ func _fill_tabs() -> void:
 func _fill_rows() -> void:
 	UI.clear(list_box)
 	_tex_keep.clear()
+	_icon_wait.clear()
 	if rows.is_empty():
 		list_box.add_child(UI.label(Lang.t("(intet her)"), 16, PadHud.DIM))
 		return
@@ -238,11 +243,10 @@ func _row_ctrl(i: int) -> Control:
 	var h := UI.hbox(10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(h)
-	var icon: Texture2D = PadHud.cut_out(r.get("icon", null))
-	if icon != null:
-		_tex_keep.append(icon)
+	var fn: Callable = r.get("icon_fn", Callable())
+	if r.get("icon", null) != null or fn.is_valid():
 		var tr := TextureRect.new()
-		tr.texture = icon
+		_icon_wait[i] = tr
 		tr.custom_minimum_size = Vector2(28, 28)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -473,9 +477,33 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _load_icons() -> void:
+	for n in ICONS_PER_FRAME:
+		if _icon_wait.is_empty():
+			return
+		var best := -1
+		for k in _icon_wait:
+			if best < 0 or absi(int(k) - sel) < absi(best - sel):
+				best = int(k)
+		var tr: TextureRect = _icon_wait[best]
+		_icon_wait.erase(best)
+		if not is_instance_valid(tr) or best >= rows.size():
+			continue
+		var r: Dictionary = rows[best]
+		var t: Texture2D = r.get("icon", null)
+		var fn: Callable = r.get("icon_fn", Callable())
+		if t == null and fn.is_valid():
+			t = fn.call()
+		t = PadHud.cut_out(t)
+		if t != null:
+			_tex_keep.append(t)
+			tr.texture = t
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_load_icons()
 	var y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
 	var x := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
 	var d := 0

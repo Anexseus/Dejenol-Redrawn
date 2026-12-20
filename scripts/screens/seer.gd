@@ -137,10 +137,11 @@ func pad_rows(cat: String) -> Array:
 		return out
 	for e in _pad_entries(cat):
 		var r := {"text": String(e[0]), "cb": e[1]}
+		# Billederne hentes først, når rækken vises (PadBuilding henter få ad gangen).
 		if String(e[2]) != "":
-			r["icon"] = MordorPics.item_icon(String(e[2]))
+			r["icon_fn"] = MordorPics.item_icon.bind(String(e[2]))
 		elif e.size() > 3:
-			r["icon"] = MordorPics.monster_texture(e[3])
+			r["icon_fn"] = MordorPics.monster_texture.bind(e[3])
 		out.append(r)
 	return out
 

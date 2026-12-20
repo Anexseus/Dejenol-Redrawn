@@ -278,7 +278,7 @@ func pad_rows(tab: String) -> Array:
 			for m in _stock():
 				var a := _pad_buy_align(m)
 				var r := {"text": "%s  (Lvl %d)" % [m["name"], int(m.get("glvl", 1))], "m": m, "key": String(m["name"]),
-					"icon": MordorPics.monster_texture(m),
+					"icon_fn": MordorPics.monster_texture.bind(m),
 					"sub": "%s  %s" % [a.to_upper(), Game.fmt(_pad_price(m, a))]}
 				if _pad_aligns(m).size() > 1:
 					var mm: Dictionary = m
@@ -291,7 +291,7 @@ func pad_rows(tab: String) -> Array:
 				var c: Dictionary = Game.companions[i]
 				var dead := int(c["hp"]) <= 0
 				var r := {"text": "%s (%s)" % [Game.comp_name(c), _align_of(c).to_upper()], "i": i, "key": "c%d" % i,
-					"icon": MordorPics.monster_texture(_src(c)) if not _src(c).is_empty() else null, "dim": dead,
+					"icon_fn": MordorPics.monster_texture.bind(_src(c)) if not _src(c).is_empty() else Callable(), "dim": dead,
 					"sub": ("Dead" if dead else "LP %d/%d" % [c["hp"], c["max_hp"]])}
 				if tab == "realign" and not dead and not _src(c).is_empty():
 					var to := _pad_target(i)
