@@ -323,15 +323,95 @@ func _tab_look() -> void:
 		char_box.add_child(UI.wrap_label(Lang.t("Også i byen: ") + ", ".join(others), 13, UI.DIM))
 
 
+## Den valgte karakters ti buffers (originalens lblBuffer). Højreklik på en besværgelse eller
+## ting for at lægge den på en buffer; ✕ tømmer bufferen.
 func _tab_buffers() -> void:
-	var keys := Game.hotkeys()
-	for i in 10:
-		var txt := "(Nothing)"
-		if i < keys.size():
-			txt = String(keys[i]["label"])
-		var l := UI.label("%d. %s" % [i + 1, txt], 14)
+	var c := _cur()
+	if not c.has("bag"):
+		return
+	for i in Game.BUFFER_COUNT:
+		var r := UI.hbox(4)
+		char_box.add_child(r)
+		var txt := Game.buffer_text(c, i)
+		var l := UI.label("%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"], 14,
+			UI.TEXT if txt != "" else UI.DIM)
 		l.clip_text = true
-		char_box.add_child(l)
+		r.add_child(UI.expand(l))
+		# ✕ står på alle linjer (usynlig ved tomme), så linjerne er lige høje.
+		var x := Button.new()
+		x.text = "✕"
+		x.focus_mode = Control.FOCUS_NONE
+		x.tooltip_text = Lang.t("Tøm bufferen")
+		x.disabled = txt == ""
+		x.modulate.a = 1.0 if txt != "" else 0.0
+		x.pressed.connect(func():
+			Game.clear_buffer(c, i)
+			Game.save_game()
+			_changed())
+		r.add_child(x)
+	_gap()
+	char_box.add_child(UI.wrap_label(Lang.t("Højreklik på en besværgelse eller ting for at lægge den på en buffer. Shift+1-0 bruger den.")
+		, 13, UI.DIM))
+
+
+## Undermenu "Set Buffer": buffer 1-10 med det, der ligger der nu. Vælges en, lægges
+## besværgelsen/tingen der for den valgte karakter.
+func _buffer_submenu(kind: String, id: String) -> PopupMenu:
+	var c := _cur()
+	var sub := PopupMenu.new()
+	sub.name = "buffers"
+	for i in Game.BUFFER_COUNT:
+		var txt := Game.buffer_text(c, i)
+		sub.add_item("%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"], i)
+	sub.id_pressed.connect(func(n: int):
+		Game.set_buffer(c, n, kind, id)
+		Game.save_game()
+		say_fn.call(Lang.t("%s ligger nu på buffer %d hos %s.") % [_buffer_name(kind, id), n + 1, c["name"]])
+		_changed())
+	return sub
+
+
+func _buffer_name(kind: String, id: String) -> String:
+	if kind == "spell" and DB.SPELLS.has(id):
+		return String(DB.SPELLS[id]["name"])
+	if DB.ITEMS.has(id):
+		return Game.item_label(id)
+	return id
+
+
+## Kan en ting ligge på en buffer? Eliksirer og ting med en besværgelse.
+func _bufferable(id: String) -> bool:
+	return DB.ITEMS.has(id) and (Game.is_drinkable(id) or Game.item_spell(id) != "")
+
+
+## Højreklik-menu (eller knappen Buffer) for en besværgelse: Cast, Info, Set Buffer ▸ og
+## evt. Clear Buffer.
+func _spell_menu(at: Vector2) -> void:
+	var sid := _sel_spell()
+	if sid == "":
+		return
+	var c := _cur()
+	var pm := PopupMenu.new()
+	pm.add_item("Cast", 0)
+	pm.add_item("Info", 1)
+	var bsub := _buffer_submenu("spell", sid)
+	pm.add_child(bsub)
+	pm.add_submenu_node_item("Set Buffer", bsub)
+	var cur := Game.buffer_index(c, "spell", sid)
+	if cur >= 0:
+		pm.add_item(Lang.t("Fjern fra buffer %d") % (cur + 1), 2)
+	pm.id_pressed.connect(func(id: int):
+		if id == 0:
+			_spell_cast()
+		elif id == 1:
+			_spell_info()
+		elif id == 2:
+			Game.clear_buffer(c, cur)
+			Game.save_game()
+			_changed())
+	pm.popup_hide.connect(pm.queue_free, CONNECT_DEFERRED)
+	spell_list.add_child(pm)
+	pm.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 
 func _set_otab(t: String) -> void:
@@ -466,6 +546,12 @@ func _obj_items(c: Dictionary) -> void:
 				_changed())
 			pm.add_child(sub)
 			pm.add_submenu_node_item("Give to", sub)
+		# Set Buffer ▸ 1-10 for eliksirer og ting med en besværgelse.
+		if idx < item_rows.size() and String(item_rows[idx]["kind"]) in ["bag", "slot"] \
+				and _bufferable(String(item_rows[idx]["id"])):
+			var bsub := _buffer_submenu("item", String(item_rows[idx]["id"]))
+			pm.add_child(bsub)
+			pm.add_submenu_node_item("Set Buffer", bsub)
 		pm.popup_hide.connect(pm.queue_free, CONNECT_DEFERRED)
 		item_list.add_child(pm)
 		pm.popup(Rect2i(Vector2i(item_list.get_screen_position() + at), Vector2i.ZERO)))
@@ -877,15 +963,31 @@ func _obj_spells(c: Dictionary) -> void:
 		if spell_class >= 0 and int(sp.get("mclass", -1)) != spell_class:
 			continue
 		spell_rows.append(sid)
-		spell_list.add_item("%s   (Lev %d, %d points)" % [sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)])
+		var bi := Game.buffer_index(c, "spell", sid)
+		var tag := ("[%s] " % (str(bi + 1) if bi < 9 else "0")) if bi >= 0 else ""
+		spell_list.add_item("%s%s   (Lev %d, %d points)" % [tag, sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)])
 	if spell_rows.is_empty():
 		spell_list.add_item(Lang.t("(ingen besværgelser)"))
 		spell_list.set_item_disabled(0, true)
+	# Højreklik: Cast, Info og Set Buffer ▸ 1-10 (originalen trækker til en buffer).
+	spell_list.allow_rmb_select = true
+	spell_list.item_clicked.connect(func(idx: int, at: Vector2, button: int):
+		if button != MOUSE_BUTTON_RIGHT or idx >= spell_rows.size():
+			return
+		spell_list.select(idx)
+		_spell_menu(spell_list.get_screen_position() + at))
 	var bot := UI.hbox(6)
 	bot.alignment = BoxContainer.ALIGNMENT_END
 	obj_box.add_child(bot)
 	bot.add_child(UI.button("Cast", _spell_cast, 70))
 	bot.add_child(UI.button("Info", _spell_info, 70))
+	# Samme menu uden højreklik (telefon og controller).
+	var bbt := Button.new()
+	bbt.text = "Buffer"
+	bbt.focus_mode = Control.FOCUS_NONE
+	bbt.custom_minimum_size.x = 70
+	bbt.pressed.connect(func(): _spell_menu(bbt.get_screen_position() + Vector2(0, bbt.size.y)))
+	bot.add_child(bbt)
 
 
 func _sel_spell() -> String:

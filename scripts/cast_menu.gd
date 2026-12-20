@@ -1,7 +1,7 @@
 class_name CastMenu
 extends CenterContainer
 ## Cast/Use-menuen i dybet: alle gruppens besværgelser, eliksirer og ting med en besværgelse
-## (samme liste som genvejene/Buffers). Lavet til controller (X åbner, D-pad vælger, A kaster,
+## (alt, hvad gruppen kan kaste eller bruge). Lavet til controller (X åbner, D-pad vælger, A kaster,
 ## B lukker), men virker også med mus (dobbeltklik) og tastatur (Enter/Esc).
 ## I kamp går besværgelsen mod den valgte monstergruppe (LT skifter gruppe).
 
@@ -37,7 +37,7 @@ func _ready() -> void:
 	list.focus_mode = Control.FOCUS_ALL
 	list.add_theme_font_size_override("font_size", 17)
 	body.add_child(list)
-	entries = Game.hotkeys()
+	entries = Game.all_actions()
 	for e in entries:
 		var icon: Texture2D = null
 		if String(e["kind"]) != "spell" and Display.item_icons():

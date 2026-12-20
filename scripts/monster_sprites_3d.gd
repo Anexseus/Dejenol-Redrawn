@@ -211,6 +211,43 @@ func clear() -> void:
 
 
 ## Hvilke grupper der står i kampen, og hvad der er sket med dem siden sidst.
+## Hvilken monstergruppe (grp) står der, hvor man klikker i 3D-billedet (koordinater i
+## SubViewport'en)? -1 hvis ingen. Den forreste figur vinder, hvis to overlapper.
+func group_at(at: Vector2, cam: Camera3D) -> int:
+	var best := -1
+	var best_d := INF
+	for g in _groups:
+		var st: Dictionary = _groups[g]
+		if int(st.get("alive", 0)) <= 0:
+			continue
+		var spr: Sprite3D = st["sprite"]
+		if not is_instance_valid(spr) or not spr.is_inside_tree() or not spr.visible:
+			continue
+		var box := spr.get_aabb()
+		var xf := spr.global_transform
+		var rect := Rect2()
+		var first := true
+		var behind := false
+		for i in 8:
+			var wp := xf * box.get_endpoint(i)
+			if cam.is_position_behind(wp):
+				behind = true
+				break
+			var sp := cam.unproject_position(wp)
+			if first:
+				rect = Rect2(sp, Vector2.ZERO)
+				first = false
+			else:
+				rect = rect.expand(sp)
+		if behind or not rect.has_point(at):
+			continue
+		var d := cam.global_position.distance_to(xf.origin)
+		if d < best_d:
+			best_d = d
+			best = int(g)
+	return best
+
+
 func _sync() -> void:
 	var info := {}
 	var order: Array = []
