@@ -455,7 +455,7 @@ func _refresh_party() -> void:
 		for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
 			nb.add_theme_color_override(cn, ncol)
 		nb.pressed.connect(_switch_to.bind(i))
-		ItemDrag.make_give_target(nb, c, say, func():
+		ItemDrag.make_party_name(nb, i, say, func():
 			sheets.refresh()
 			_refresh_rest())
 		r.add_child(nb)

@@ -45,6 +45,40 @@ static func make_give_target(target: Control, to: Dictionary, say: Callable, don
 			done.call())
 
 
+## Gør `target` (navneknappen i Party Information for gruppens karakter nr. `i`) til både
+## et sted, man kan slippe en ting (giv), og noget, man kan trække op eller ned for at
+## ændre gruppens rækkefølge. `allowed` kan sige nej til begge (fx under kamp).
+static func make_party_name(target: Control, i: int, say: Callable, done: Callable, allowed: Callable = Callable()) -> void:
+	var to: Dictionary = Game.party[i]
+	target.set_drag_forwarding(
+		func(_at: Vector2) -> Variant:
+			if i >= Game.party.size() or Game.party.size() < 2:
+				return null
+			var pv := Label.new()
+			pv.text = String(to["name"])
+			pv.add_theme_color_override("font_color", UI.GOOD)
+			target.set_drag_preview(pv)
+			return {"mordor_member": true, "char": String(to["name"])},
+		func(_at: Vector2, data: Variant) -> bool:
+			if is_member(data):
+				return String(data["char"]) != String(to["name"])
+			return is_item(data) and not is_worn(data) and String(data["char"]) != String(to["name"]),
+		func(_at: Vector2, data: Variant) -> void:
+			if is_member(data):
+				var why := String(allowed.call()) if allowed.is_valid() else ""
+				if why != "":
+					say.call(why.replace("trade items", "change the party order"))
+				else:
+					Game.move_member(String(data["char"]), String(to["name"]))
+			else:
+				say.call(give(data, to, allowed))
+			done.call())
+
+
+static func is_member(data: Variant) -> bool:
+	return data is Dictionary and bool((data as Dictionary).get("mordor_member", false))
+
+
 ## Giv tingen fra trækket til `to`. Returnerer beskeden til spilleren.
 static func give(data: Dictionary, to: Dictionary, allowed: Callable = Callable()) -> String:
 	if allowed.is_valid():

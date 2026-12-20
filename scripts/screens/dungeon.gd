@@ -1386,7 +1386,7 @@ func _refresh_party() -> void:
 		for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
 			nb.add_theme_color_override(cn, ncol)
 		nb.pressed.connect(_pick_char.bind(i))
-		ItemDrag.make_give_target(nb, c, msg, _refresh_party, func() -> String:
+		ItemDrag.make_party_name(nb, i, msg, _refresh_party, func() -> String:
 			return "You cannot trade items during combat!" if in_combat else "")
 		row.add_child(nb)
 		var tag: Array = Game.level_tag(c)
