@@ -231,7 +231,7 @@ Tavernaen kommer fra Mordor II. Her kan du tage dusører (bounties): dræb et mo
 - Pil op eller W: gå frem. Pil ned eller S: gå tilbage.
 - Pil venstre/højre eller A/D: drej.
 - Q og E: gå til siden.
-- Mellemrum, Enter eller T: brug trappen eller tag en faldskakt.
+- Mellemrum, Enter eller T: brug trappen eller tag en faldskakt. Under kamp virker T og Stairs-knappen stadig: monstrene får ét angreb, når I går.
 - O: åbn kisten foran dig.
 
 ## Automap
@@ -673,7 +673,7 @@ The tavern comes from Mordor II. Here you can take bounties: kill a monster, or 
 - Up arrow or W: step forward. Down arrow or S: step back.
 - Left/right arrow or A/D: turn.
 - Q and E: step sideways.
-- Space, Enter or T: use the stairs or take a chute.
+- Space, Enter or T: use the stairs or take a chute. In combat, T and the Stairs button still work: the monsters get one attack as you leave.
 - O: open the chest in front of you.
 
 ## Automap
