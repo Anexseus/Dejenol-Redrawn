@@ -1,0 +1,217 @@
+class_name PadHud
+extends RefCounted
+## Fælles dele til controller-layoutet (dybet og byen): controllerknapper, rammer, gruppens kort
+## og knaplisten. Billederne ligger i own_art/ui/pad (lavet med ChatGPT); mangler de, tegnes
+## det hele med kode.
+
+const TEXT := Color(0.95, 0.9, 0.8)
+const DIM := Color(0.8, 0.72, 0.57)
+
+
+## Egne billeder til controller-layoutet (own_art/ui/pad, lavet med ChatGPT). Mangler de,
+## tegnes knapper og rammer med kode i stedet.
+static func tex(n: String) -> Texture2D:
+	var p := "res://own_art/ui/pad/" + n + ".png"
+	return load(p) if ResourceLoader.exists(p) else null
+
+
+## 9-patch af en ramme (m = hjørnernes størrelse, c = indholdsmargen v, t, h, b).
+static func box(n: String, m: int, c: Array) -> StyleBoxTexture:
+	var tex := tex(n)
+	if tex == null:
+		return null
+	var s := StyleBoxTexture.new()
+	s.texture = tex
+	s.set_texture_margin_all(m)
+	s.content_margin_left = c[0]
+	s.content_margin_top = c[1]
+	s.content_margin_right = c[2]
+	s.content_margin_bottom = c[3]
+	return s
+
+## Mørkt, afrundet felt oven på 3D-billedet.
+static func chip() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tb := box("frame_chip", 14, [14, 7, 16, 7])
+	if tb != null:
+		tb.modulate_color = Color(1, 1, 1, 0.9)
+		p.add_theme_stylebox_override("panel", tb)
+		return p
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.03, 0.02, 0.82)
+	sb.border_color = Color(0.42, 0.31, 0.16)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+## Controllerknap som lille farvet mærke (A grøn, B rød, X blå, Y gul, resten grå).
+static func glyph(key: String, size: int = 15) -> Control:
+	var gems := {"A": "gem_green", "B": "gem_red", "X": "gem_blue", "Y": "gem_yellow"}
+	var tex_name := String(gems.get(key, "gem_grey" if key.length() <= 2 and not key in ["LB", "RB", "LT", "RT"] else "plate_wide"))
+	var tex := tex(tex_name)
+	if tex != null:
+		var wide := tex_name == "plate_wide"
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		var h := size + 12
+		tr.custom_minimum_size = Vector2(maxf(h * 1.9, key.length() * size * 0.75 + 16) if wide else h, h)
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := UI.label(key, size if key.length() == 1 else size - 3, Color.WHITE)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("outline_size", 4)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		tr.add_child(l)
+		return tr
+	var cols := {"A": Color(0.25, 0.61, 0.25), "B": Color(0.72, 0.22, 0.18), "X": Color(0.18, 0.44, 0.75),
+		"Y": Color(0.79, 0.63, 0.13)}
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = cols.get(key, Color(0.23, 0.23, 0.23))
+	sb.set_corner_radius_all(20)
+	sb.content_margin_left = 7 if key.length() > 1 else 4
+	sb.content_margin_right = sb.content_margin_left
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(size + 10, size + 10)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UI.label(key, size if key.length() == 1 else size - 4, Color(0.1, 0.07, 0.02) if key == "Y" else Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+static func side(key: String, text: String) -> Control:
+	var v := UI.vbox(2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var g := glyph(key, 13)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	var l := UI.label(text, 12, DIM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	return v
+
+## Et kort i gruppens bånd: portræt, navn, race og gilde, livs- og magibjælke og en linje
+## (ordren i kamp, ellers livspoint). on_pick kaldes ved klik.
+static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pick: Callable) -> Control:
+	var card := PanelContainer.new()
+	var tb := box("frame_card_selected" if sel else "frame_card", 26, [12, 10, 12, 10])
+	if tb != null:
+		card.add_theme_stylebox_override("panel", tb)
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.16, 0.11, 0.06) if sel else Color(0.09, 0.06, 0.04)
+		sb.border_color = Color(1.0, 0.83, 0.42) if sel else Color(0.35, 0.25, 0.15)
+		sb.set_border_width_all(3 if sel else 1)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(8)
+		card.add_theme_stylebox_override("panel", sb)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_stretch_ratio = 1.0
+	card.gui_input.connect(func(ev: InputEvent):
+		var mb := ev as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			on_pick.call())
+	var row := UI.hbox(8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = MordorPics.portrait(MordorPics.portrait_of(c))
+	pic.custom_minimum_size = Vector2(84, 84)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not c["alive"]:
+		pic.modulate = Color(0.4, 0.4, 0.4)
+	row.add_child(pic)
+	var col := UI.vbox(2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
+	var nm := UI.label(String(c["name"]), 16, UI.SKIN_TITLE)
+	nm.clip_text = true
+	col.add_child(nm)
+	var st := Game.status_text(c)
+	var sub_t := st if st != "OK" else "%s %s %d" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])]
+	var sl := UI.label(sub_t, 12, Color(1.0, 0.5, 0.4) if st != "OK" else DIM)
+	sl.clip_text = true
+	col.add_child(sl)
+	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17)))
+	var mmax := Game.max_mp_total(c)
+	if mmax > 0:
+		col.add_child(bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84)))
+	var ll := UI.label(line, 12, line_col)
+	ll.clip_text = true
+	col.add_child(ll)
+	return card
+
+
+static func bar(frac: float, col: Color) -> Control:
+	var bg := ColorRect.new()
+	bg.color = col.darkened(0.7)
+	bg.custom_minimum_size.y = 8
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fg := ColorRect.new()
+	fg.color = col
+	fg.anchor_bottom = 1.0
+	fg.anchor_right = clampf(frac, 0.0, 1.0)
+	fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(fg)
+	return bg
+
+
+## Knapliste (højrestillet): [["A", "Fight"], ["LB RB", "Side step"], ...].
+static func fill_prompts(box: VBoxContainer, list: Array) -> void:
+	UI.clear(box)
+	for e in list:
+		var row := UI.hbox(6)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := UI.label(String(e[1]), 15, TEXT)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 5)
+		row.add_child(l)
+		for k in String(e[0]).split(" "):
+			row.add_child(glyph(k, 16))
+		box.add_child(row)
+
+
+## Gruppens bånd nederst (andel af skærmens højde). Kortene lægges i den returnerede HBox.
+static func strip(parent: Control, frac: float) -> HBoxContainer:
+	var s := PanelContainer.new()
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color(0.03, 0.02, 0.016, 0.96)
+	ss.border_color = Color(0.42, 0.31, 0.16)
+	ss.border_width_top = 2
+	ss.set_content_margin_all(10)
+	s.add_theme_stylebox_override("panel", ss)
+	s.anchor_top = 1.0 - frac
+	s.anchor_right = 1.0
+	s.anchor_bottom = 1.0
+	parent.add_child(s)
+	var srow := UI.hbox(10)
+	s.add_child(srow)
+	srow.add_child(side("LT", "Prev"))
+	var cards := UI.hbox(10)
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	srow.add_child(cards)
+	srow.add_child(side("RT", "Next"))
+	return cards
+
+
+## Kortets linje uden for kamp: livspoint og magi.
+static func hp_line(c: Dictionary) -> String:
+	var mmax := Game.max_mp_total(c)
+	return "HP %d/%d" % [c["hp"], c["max_hp"]] + (" · MP %d/%d" % [c["mp"], mmax] if mmax > 0 else "")

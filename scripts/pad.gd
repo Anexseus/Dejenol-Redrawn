@@ -10,8 +10,38 @@ extends RefCounted
 static var active := false:
 	set(v):
 		active = v
+		if v:
+			layout_pad = true
+			_mouse_run = 0.0
 		if UI.focus_box != null:
 			UI.focus_box.border_color.a = 1.0 if v else 0.0
+
+## Hvilket layout spilleren bruger lige nu (Display.pad_layout = "auto"). Skifter til controller
+## ved første knaptryk og først tilbage ved et museklik, en tast eller en tydelig musebevægelse,
+## så et lille puf til musen ikke bygger skærmen om.
+static var layout_pad := false
+static var _mouse_run := 0.0
+const MOUSE_BACK := 120.0   # så mange pixels skal musen flyttes, før layoutet skifter tilbage
+
+
+## Kaldes med al input, før skærmene får den (PadWatch i main.gd).
+static func note_input(ev: InputEvent) -> void:
+	if is_pad(ev):
+		layout_pad = true
+		_mouse_run = 0.0
+		return
+	if not layout_pad:
+		return
+	if ev is InputEventMouseMotion:
+		_mouse_run += (ev as InputEventMouseMotion).relative.length()
+		if _mouse_run >= MOUSE_BACK:
+			layout_pad = false
+	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+		layout_pad = false
+	elif ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo:
+		layout_pad = false
+	elif ev is InputEventScreenTouch:
+		layout_pad = false
 
 
 ## Er det en controller-hændelse, der tæller (knap ned eller pind langt nok ud)?

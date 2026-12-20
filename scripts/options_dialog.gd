@@ -79,6 +79,7 @@ func _ready() -> void:
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
 	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
 	bd.add_child(Display.combat_speed_row())
+	bd.add_child(Display.pad_layout_row())
 	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
 	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
 	bd.add_child(bo)

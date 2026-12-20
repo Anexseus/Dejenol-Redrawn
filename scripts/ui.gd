@@ -19,6 +19,8 @@ const INFO_BG := Color(1.0, 1.0, 0.88)    # den lysegule baggrund i Party Inform
 static var focus_box: StyleBoxFlat
 ## Fantasy-skin (own_art/ui): pergament, træ og guld i stedet for det grå Windows-look.
 static var skinned := false
+## Skærmen bygges med controller-layoutet (sættes af main.gd ud fra Display.use_pad_ui()).
+static var pad_ui := false
 const SKIN := "res://own_art/ui/skin/"
 const SKIN_TITLE := Color(1.0, 0.9, 0.68)
 const SKIN_TEXT := Color(0.22, 0.12, 0.05)    # mørkebrun knaptekst

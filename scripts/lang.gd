@@ -53,6 +53,14 @@ static func t(s: String) -> String:
 
 
 const EN := {
+	"[color=#a09070]Controller: venstre pind = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, L3 = karakter og taske.[/color]": "[color=#a09070]Controller: left stick = walk and turn, LB/RB = side step, A = action, X = spells, L3 = character and bag.[/color]",
+	"Y: saml op (%s)": "Y: pick up (%s)",
+	"A: gå op%s": "A: go up%s",
+	"A: gå ned": "A: go down",
+	"A: tag faldskakten": "A: take the chute",
+	"A: åbn kisten": "A: open the chest",
+	"Kamp": "Fight",
+	"Ingen ordre!": "No order!",
 	"%s har intet på buffer %d. Højreklik på en besværgelse eller ting for at lægge den der.": "%s has nothing in buffer %d. Right-click a spell or item to put it there.",
 	"Tøm bufferen": "Clear the buffer",
 	"Højreklik på en besværgelse eller ting for at lægge den på en buffer. Shift+1-0 bruger den.": "Right-click a spell or item to put it in a buffer. Shift+1-0 uses it.",

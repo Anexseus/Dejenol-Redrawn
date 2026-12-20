@@ -1,0 +1,130 @@
+extends SceneTree
+## Controller-layoutet i dybet: bygges med UI.pad_ui, skifter med Pad.layout_pad (Auto), og
+## en kamp/skærm bygges om uden fejl. Screenshots i /tmp/padlayout_*.png. Kræver ikke originalens data.
+func _initialize() -> void:
+	call_deferred("_run")
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+func _run() -> void:
+	var DBn = root.get_node("DB")
+	var Gm = root.get_node("Game")
+	var Dp = load("res://scripts/display.gd")
+	var PadS = load("res://scripts/pad.gd")
+	var UIs = load("res://scripts/ui.gd")
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _wait(5)
+	var stats := {"str": 17, "int": 16, "wis": 16, "con": 16, "cha": 15, "dex": 17}
+	var party := []
+	for nm in ["Aldric", "Freya", "Gareth", "Rowan"]:
+		var c: Dictionary = Gm.create_character(nm, DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
+		party.append(c)
+	Gm.party = party
+	Gm.roster = {}
+	for c in party:
+		Gm.roster[c["name"]] = c
+	Gm.depth = 1
+	Dp.pad_layout = "auto"
+	PadS.layout_pad = true
+	Gm.goto("dungeon", {})
+	await _wait(40)
+	var d = main.current
+	var ok := true
+	if not UIs.pad_ui or d.pad_party == null or d.pad_party.get_child_count() != 4:
+		print("FEJL: controller-layout ikke bygget")
+		ok = false
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_dungeon.png")
+	# Karakterark (L3)
+	d._pad_toggle_sheet()
+	await _wait(10)
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_sheet.png")
+	d._pad_toggle_sheet()
+	# Tilbage til mus: en tydelig musebevægelse skifter layoutet.
+	var mm := InputEventMouseMotion.new()
+	mm.relative = Vector2(200, 0)
+	PadS.note_input(mm)
+	if PadS.layout_pad:
+		print("FEJL: musen skiftede ikke tilbage")
+		ok = false
+	await _wait(90)
+	d = main.current
+	if UIs.pad_ui or d.pad_party != null:
+		print("FEJL: dybet blev ikke bygget om til mus-layoutet")
+		ok = false
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_mouse.png")
+	# Et lille puf til musen skifter ikke.
+	var jb := InputEventJoypadButton.new()
+	jb.button_index = JOY_BUTTON_A
+	jb.pressed = true
+	PadS.note_input(jb)
+	var small := InputEventMouseMotion.new()
+	small.relative = Vector2(5, 0)
+	PadS.note_input(small)
+	if not PadS.layout_pad:
+		print("FEJL: et lille musepuf skiftede layoutet")
+		ok = false
+	await _wait(90)
+	d = main.current
+	if not UIs.pad_ui:
+		print("FEJL: ikke bygget om til controller")
+		ok = false
+	# Kamp i controller-layoutet, og et skift til mus midt i kampen: kampen fortsætter.
+	var gs: Array = [[Gm.def_id(DBn.MONSTERS[1][0]), 3], [Gm.def_id(DBn.MONSTERS[1][1 % DBn.MONSTERS[1].size()]), 1]]
+	var mons: Array = Gm.monsters_from_groups(gs)
+	mons[0]["engaged"] = true
+	for m in mons:
+		m["hp"] = 99999
+	for c in Gm.party:
+		c["max_hp"] = 99999
+		c["hp"] = 99999
+	d._start_combat(mons, false)
+	await _wait(10)
+	d.combat.set_mode(0, "fight")
+	d.combat.set_mode(1, "defend")
+	await _wait(10)
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_combat.png")
+	var mref: Array = d.combat.monsters
+	PadS.note_input(mm)
+	await _wait(90)
+	var d2 = main.current
+	if d2 == d or not d2.in_combat or not is_same(d2.combat.monsters, mref) or UIs.pad_ui:
+		print("FEJL: kampen fulgte ikke med over i mus-layoutet")
+		ok = false
+	PadS.note_input(jb)
+	await _wait(90)
+	if not main.current.in_combat or not UIs.pad_ui:
+		print("FEJL: kampen fulgte ikke med tilbage")
+		ok = false
+	# Byen i controller-layoutet, og skiftet til mus og tilbage.
+	Dp.pad_layout = "auto"
+	PadS.note_input(jb)
+	Gm.goto("town", {})
+	await _wait(30)
+	var t = main.current
+	if not t.pad_mode or t.pad_party.get_child_count() != 4 or t.city_grid.get_child_count() < 7:
+		print("FEJL: byens controller-layout ikke bygget")
+		ok = false
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_town.png")
+	PadS.note_input(mm)
+	await _wait(90)
+	if main.current.pad_mode or UIs.pad_ui:
+		print("FEJL: byen skiftede ikke til mus")
+		ok = false
+	PadS.note_input(jb)
+	await _wait(90)
+	if not main.current.pad_mode:
+		print("FEJL: byen skiftede ikke tilbage til controller")
+		ok = false
+	Dp.pad_layout = "never"
+	await _wait(90)
+	if UIs.pad_ui:
+		print("FEJL: Never blev ikke fulgt")
+		ok = false
+	print("OK padlayout" if ok else "FAIL padlayout")
+	quit(0 if ok else 1)

@@ -59,6 +59,10 @@ func _ready() -> void:
 	get_tree().node_added.connect(func(n: Node):
 		if Pad.active and n is Control:
 			Pad.enable_focus(n))
+	# Ser al input før skærmene (sidst i træet = først), så controller-layoutet kan skifte.
+	var watch := PadWatch.new()
+	watch.name = "PadWatch"
+	get_tree().root.add_child.call_deferred(watch)
 	_on_screen_requested("title", {})
 
 
@@ -221,7 +225,32 @@ func _overlay_open() -> bool:
 	return false
 
 
-func _process(_delta: float) -> void:
+## Lille knude, der lægges sidst under roden, så den ser al input først.
+class PadWatch extends Node:
+	func _input(event: InputEvent) -> void:
+		Pad.note_input(event)
+
+
+var _relayout_wait := 0.0
+
+
+## Controller-layout: skærmen bygges om, når spilleren skifter mellem controller og mus/tastatur.
+## Kun når intet vindue eller dialog er åbent, og højst én gang i sekundet.
+func _check_layout(delta: float) -> void:
+	_relayout_wait = maxf(0.0, _relayout_wait - delta)
+	if current == null or _relayout_wait > 0.0 or Display.use_pad_ui() == UI.pad_ui:
+		return
+	if not current.has_method("relayout") or _overlay_open():
+		return
+	if current.has_method("can_relayout") and not bool(current.call("can_relayout")):
+		return
+	_relayout_wait = 1.0
+	UI.pad_ui = Display.use_pad_ui()
+	current.call("relayout")
+
+
+func _process(delta: float) -> void:
+	_check_layout(delta)
 	# Med controller skal noget altid være markeret (undtagen i dybet, hvor D-pad går).
 	if not Pad.active or current == null:
 		return
@@ -266,6 +295,8 @@ func _on_screen_requested(screen: String, args: Dictionary) -> void:
 	if current:
 		remove_child(current)
 		current.queue_free()
+	# Controller-layout eller det normale: skærmen bygges efter UI.pad_ui.
+	UI.pad_ui = Display.use_pad_ui()
 	var s: Control = SCREENS[screen].new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if s.has_method("setup"):

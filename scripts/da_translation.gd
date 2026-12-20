@@ -6,6 +6,20 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"Controller Layout": "Controller-layout",
+	"Always": "Altid",
+	"Never": "Aldrig",
+	"Cast / Use…": "Kast / brug…",
+	"Pick up": "Saml op",
+	"Character & bag": "Karakter og taske",
+	"Side step": "Sidetrin",
+	"Big map": "Stort kort",
+	"Clear order": "Ryd ordre",
+	"Target group": "Vælg gruppe",
+	"Other character": "Anden karakter",
+	"Prev": "Forrige",
+	"Next": "Næste",
+	"You are not attacking!\nPress A to fight.": "Du angriber ikke!\nTryk A for at kæmpe.",
 	"From Installer…": "Fra installer…",
 	"Updates": "Opdateringer",
 	"Pick a Mordor installer (e.g. MordorSetup2026.exe or MordorDemoSetup.exe).\nThe game files are unpacked from it without installing anything.": "Vælg en Mordor-installer (fx MordorSetup2026.exe eller MordorDemoSetup.exe).\nSpillets filer pakkes ud af den, uden at noget installeres.",
