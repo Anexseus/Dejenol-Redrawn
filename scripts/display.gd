@@ -22,6 +22,9 @@ static var boss := true
 ## Livligere butik: andre eventyrere handler mere med butikken, hver gang gruppen kommer hjem
 ## fra dybet (en tilføjelse; i originalen kommer der kun lidt nyt, mest efter lang hvile).
 static var busy_store := false
+## Udstyrets bonusser tæller med, når en ting kræver bestemte evner (fx tomes: Int og Wis 10).
+## En afvigelse; originalens fn11B6 bruger kun de naturlige evner. Fra som standard.
+static var gear_stats := false
 ## Ikoner ved genstande i listerne i klassisk udseende (originalen har ingen; moderne har altid).
 static var classic_icons := false
 ## Egne portrætter og ikoner (own_art) i stedet for Mordor II's. Uden Mordor II bruges de altid.
@@ -69,6 +72,7 @@ static func load_settings() -> void:
 		fix_mdef = bool(d.get("fix_mdef", false))
 		fix_traps = bool(d.get("fix_traps", false))
 		boss = bool(d.get("boss", true))
+		gear_stats = bool(d.get("gear_stats", false))
 		busy_store = bool(d.get("busy_store", false))
 		classic_icons = bool(d.get("classic_icons", false))
 		own_pics = bool(d.get("own_pics", false))
@@ -94,7 +98,7 @@ static func load_settings() -> void:
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "boss": boss, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
 		f.close()
 
 
@@ -254,6 +258,11 @@ static func set_check_updates(on: bool) -> void:
 
 static func set_busy_store(on: bool) -> void:
 	busy_store = on
+	save_settings()
+
+
+static func set_gear_stats(on: bool) -> void:
+	gear_stats = on
 	save_settings()
 
 

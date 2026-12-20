@@ -100,6 +100,7 @@ Options i hovedmenuen og Game Options i byen og dybet åbner samme vindue.
 ## Spillet
 - Tavern (Mordor II): tænd eller sluk for tavernaen med dusører.
 - Final Boss (Lord of the Deep): tænd eller sluk for slutbossen på nederste niveau. Slået fra spiller du som i originalen, uden slutboss.
+- Equipment Counts for Item Stats: bonusser fra båret udstyr tæller med, når en ting kræver bestemte evner (fx en tomes Int og Wis 10). I originalen tæller kun dine naturlige evner. Fra som standard.
 - Fix: Monster Defense: i originalen tæller monstrenes forsvar ikke, når du rammer dem. Slå det til for sværere kampe.
 - Language / Sprog: dansk eller engelsk.
 - Reset Windows: sætter vinduerne i byen og dybet tilbage, hvis du har flyttet dem. Klassisk og Modern UI husker hver sine vinduespositioner, og Reset Windows nulstiller kun det udseende, du bruger nu.
@@ -435,6 +436,7 @@ Denne udgave følger originalens regler så tæt som muligt, men har nogle bevid
 - En pauseknap i kampen.
 - S går baglæns, og Q/E går til siden.
 - Fix: Monster Defense under Options (fra som standard).
+- Equipment Counts for Item Stats under Options (fra som standard): udstyrets bonusser tæller med i tingenes evnekrav.
 - Dybets Herre: en ekstra slutboss på niveau 15. Besejrer du ham, får du en sejrsskærm. Originalen har ingen slutboss, så han kan slås fra under Game Options.
 - Tavernaen fra Mordor II.
 - Kister forsvinder efter et stykke tid.
@@ -540,6 +542,7 @@ Options in the main menu and Game Options in the city and the dungeon open the s
 ## The game
 - Tavern (Mordor II): turn the tavern with bounties on or off.
 - Final Boss (Lord of the Deep): turn the final boss on the deepest level on or off. Turned off, you play as in the original, with no final boss.
+- Equipment Counts for Item Stats: bonuses from worn equipment count when an item needs certain stats (such as a tome's Int and Wis 10). In the original only your natural stats count. Off by default.
 - Fix: Monster Defense: in the original a monster's defense does not count when you hit it. Turn this on for harder fights.
 - Language / Sprog: Danish or English.
 - Reset Windows: puts the windows in the city and the dungeon back if you have moved them. The classic and the modern look each remember their own window positions, and Reset Windows only resets the look you are using.
@@ -875,6 +878,7 @@ This version follows the original's rules as closely as possible, but has a few 
 - A pause button in combat.
 - S steps back, and Q/E step sideways.
 - Fix: Monster Defense under Options (off by default).
+- Equipment Counts for Item Stats under Options (off by default): worn equipment's bonuses count toward items' stat requirements.
 - The Lord of the Deep: an extra final boss on level 15. Defeat him and you get a victory screen. The original has no final boss, so he can be turned off under Game Options.
 - The tavern from Mordor II.
 - Chests disappear after a while.
