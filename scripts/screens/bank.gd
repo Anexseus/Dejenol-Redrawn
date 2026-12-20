@@ -3,10 +3,27 @@ extends BaseScreen
 
 var box: VBoxContainer
 var amount: LineEdit
+var sheets: Sheets
+var _quiet := false
 
 
 func _ready() -> void:
 	build("Bank", Lang.t("Guld og genstande i banken er sikre, også hvis gruppen falder i dybet."), "bank")
+	# Som i butikken: karaktervinduet til venstre (Info vises under Misc) og tasken under det.
+	sheets = Sheets.new()
+	sheets.say_fn = say
+	add_child(sheets)
+	sheets.build()
+	UI.place(sheets.char_win, 0.0, 0.0, 0.30, 0.55)
+	add_child(sheets.char_win)
+	UI.place(sheets.obj_win, 0.0, 0.55, 0.30, 1.0)
+	add_child(sheets.obj_win)
+	# Ændres noget i karaktervinduet (fx tasken), bygges banken om; men ikke når man blot
+	# viser Info, så listen ikke hopper til toppen.
+	sheets.changed_fn = func():
+		if not _quiet:
+			_refresh()
+	UI.place(win, 0.32, 0.04, 0.98, 0.96)
 	var p := UI.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(p)
@@ -17,6 +34,8 @@ func _ready() -> void:
 
 func _refresh() -> void:
 	update_gold()
+	if sheets:
+		sheets.refresh()
 	UI.clear(box)
 	box.add_child(UI.label(Lang.t("Kontostatus"), 20, UI.GOLD))
 	box.add_child(UI.label(Lang.t("Du bærer %s guld. I banken står %s guld og %d genstande.") % [
@@ -87,31 +106,16 @@ func _item_row(i: int, where: String) -> HBoxContainer:
 	return line
 
 
-## Info om en genstand i tasken eller banken: samme visning som Info under Items (Misc).
+## Info om en genstand i tasken eller banken: vises under Misc i karaktervinduet, som i
+## butikken og under Items.
 func _item_info(i: int, where: String) -> void:
 	var c := Game.active_char()
 	if i >= c[where].size():
 		return
-	var id := String(c[where][i])
 	var lv := Game.id_level_at(c, i, where)
-	var sh := Sheets.new()
-	add_child(sh)
-	sh.build()
-	sh.show_item(id, lv >= 3, lv)
-	# Kun genstandens side; fanerne til karakteren hører ikke til i banken.
-	sh.tab_rows.visible = false
-	UI.set_window_title(sh.char_win, "Info")
-	var dlg := AcceptDialog.new()
-	dlg.title = Game.item_label_at(c, i, where).split(" (")[0]
-	sh.char_win.custom_minimum_size = Vector2(480, 520)
-	dlg.add_child(sh.char_win)
-	add_child(dlg)
-	var close := func():
-		dlg.queue_free()
-		sh.queue_free()
-	dlg.confirmed.connect(close)
-	dlg.canceled.connect(close)
-	UI.popup_dialog(dlg)
+	_quiet = true
+	sheets.show_item(String(c[where][i]), lv >= 3, lv)
+	_quiet = false
 
 
 func _value() -> int:

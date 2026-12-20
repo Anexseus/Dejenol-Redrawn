@@ -1,6 +1,6 @@
 extends SceneTree
 ## Banken: ikon ved hver genstand (typeikon under ID-niveau 2) og en Info-knap, der viser
-## genstandens info (samme visning som Info under Items).
+## genstandens info under Misc i karaktervinduet (som i butikken).
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
@@ -55,17 +55,20 @@ func _run() -> void:
 	rows[4][1].pressed.emit()
 	for f in 10:
 		await process_frame
-	var dlg: AcceptDialog = null
-	for w in scr.find_children("*", "AcceptDialog", true, false):
-		dlg = w
-	print("info-vindue: ", dlg != null and dlg.visible, " titel ", dlg.title if dlg else "")
-	ok = ok and dlg != null and dlg.visible
+	print("misc: tab ", scr.sheets.tab, " ting ", scr.sheets.info_item)
+	ok = ok and scr.sheets.tab == "misc" and scr.sheets.info_item == ids["Steel Sword"]
 	var txt := ""
-	if dlg:
-		for l in dlg.find_children("*", "Label", true, false):
-			txt += String(l.text) + " | "
-	print("info: ", txt.substr(0, 300))
+	for l in scr.sheets.char_win.find_children("*", "Label", true, false):
+		txt += String(l.text) + " | "
+	print("info: ", txt.substr(0, 200))
 	ok = ok and txt.contains("Steel Sword")
+	# Uidentificeret tome (niveau 1): kun det, man ved.
+	rows[1][1].pressed.emit()
+	await process_frame
+	print("tome info_known ", scr.sheets.info_known)
+	ok = ok and not scr.sheets.info_known
+	rows[4][1].pressed.emit()
+	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/bankinfo.png")
 	print("RESULTAT ", "OK" if ok else "FEJL")
