@@ -15,8 +15,8 @@ static var hd := true
 static var tavern := true
 ## Ret originalens fejl: monstrenes forsvar tæller med, når man rammer dem (i originalen 0).
 static var fix_mdef := false
-## Ret originalens bagvendte giftgas- og sporefælde (høj modstand beskytter). Til = rettet.
-static var fix_traps := true
+## Ret originalens bagvendte giftgas- og sporefælde (høj modstand beskytter). Til = rettet. Fra som standard, som originalen.
+static var fix_traps := false
 ## Dybets Herre: en ekstra slutboss på nederste niveau (en tilføjelse; originalen har ingen).
 static var boss := true
 ## Livligere butik: andre eventyrere handler mere med butikken, hver gang gruppen kommer hjem
@@ -67,7 +67,7 @@ static func load_settings() -> void:
 		hd = bool(d.get("hd", true))
 		tavern = bool(d.get("tavern", true))
 		fix_mdef = bool(d.get("fix_mdef", false))
-		fix_traps = bool(d.get("fix_traps", true))
+		fix_traps = bool(d.get("fix_traps", false))
 		boss = bool(d.get("boss", true))
 		busy_store = bool(d.get("busy_store", false))
 		classic_icons = bool(d.get("classic_icons", false))
