@@ -86,7 +86,8 @@ func _ready() -> void:
 	if from_town and level["mordor"]:
 		# Som i originalen: man står på trappen og kigger mod nord.
 		Game.facing = 0
-	elif arrive or not Levels.can_move(level, Game.pos, Game.facing):
+	elif arrive or (not (keep_log and not enter_room) and not Levels.can_move(level, Game.pos, Game.facing)):
+		# Et skift af udseende (keep_log uden enter_room) bevarer retningen, også mod en væg.
 		for i in 4:
 			if Levels.can_move(level, Game.pos, Game.facing):
 				break

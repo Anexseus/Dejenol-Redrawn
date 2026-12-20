@@ -377,10 +377,11 @@ static func strip(parent: Control, frac: float) -> HBoxContainer:
 	s.anchor_right = 1.0
 	s.anchor_bottom = 1.0
 	parent.add_child(s)
-	var srow := UI.hbox(10)
+	# Luft mellem kortene og jernbeslagene i enderne, så fire kort ikke dækker beslagene.
+	var srow := UI.hbox(58 if holder is MarginContainer else 10)
 	holder.add_child(srow)
 	srow.add_child(side("LT", "Prev"))
-	var cards := UI.hbox(10)
+	var cards := UI.hbox(8)
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	srow.add_child(cards)
 	srow.add_child(side("RT", "Next"))

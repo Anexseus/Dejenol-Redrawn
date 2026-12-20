@@ -179,6 +179,20 @@ func _run() -> void:
 		print("FEJL: Y lagde ikke liget fra")
 		ok = false
 	Gm.roster.erase("Corwin")
+	# Skift af udseende bevarer retningen, også mod en væg.
+	var LvS = load("res://scripts/levels.gd")
+	var wall_dir := -1
+	for k in 4:
+		if not LvS.can_move(d.level, Gm.pos, k):
+			wall_dir = k
+	if wall_dir >= 0:
+		Gm.facing = wall_dir
+		d.relayout()
+		await _wait(30)
+		d = main.current
+		if Gm.facing != wall_dir:
+			print("FEJL: skift af udseende drejede gruppen (%d -> %d)" % [wall_dir, Gm.facing])
+			ok = false
 	# Det store kort med controller: VIEW åbner, LT zoomer, B lukker.
 	var vb := InputEventJoypadButton.new()
 	vb.button_index = JOY_BUTTON_BACK
