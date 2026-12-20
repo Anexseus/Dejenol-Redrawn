@@ -378,7 +378,7 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Join"],
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Join"], ["X", "Leave party"],
 			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
@@ -454,6 +454,10 @@ func _pad_town_input(event: InputEvent) -> bool:
 		return true
 	if b.button_index == JOY_BUTTON_Y and not pad_sheet:
 		_pad_join()
+		return true
+	if b.button_index == JOY_BUTTON_X and not pad_sheet:
+		_leave()   # den valgte karakter (LT/RT) forlader gruppen
+		_refresh_pad_party()
 		return true
 	return false
 

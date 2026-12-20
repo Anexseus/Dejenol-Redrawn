@@ -68,7 +68,16 @@ func _run() -> void:
 	if not Gm.in_party("Bjorn") or main.current.has_popup():
 		print("FEJL: Join med kode virkede ikke")
 		ok = false
-	Gm.party.pop_back()
+	# X: den valgte karakter forlader gruppen.
+	Gm.active = Gm.party.size() - 1
+	_key(JOY_BUTTON_X)
+	await _wait(5)
+	if Gm.in_party("Bjorn") or Gm.party.size() != 2:
+		print("FEJL: X fik ikke Bjorn til at forlade gruppen")
+		ok = false
+		if Gm.in_party("Bjorn"):
+			Gm.party.pop_back()
+	Gm.active = 0
 	await _wait(5)
 	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(b, {})

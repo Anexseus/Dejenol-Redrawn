@@ -41,6 +41,8 @@ const EXACT := {
 	"Never": "Aldrig",
 	"Cast / Use…": "Kast / brug…",
 	"Pick up": "Saml op",
+	"Pick up / Drop": "Saml op / Læg fra",
+	"Leave party": "Forlad gruppen",
 	"Character & bag": "Karakter og taske",
 	"Side step": "Sidetrin",
 	"Big map": "Stort kort",

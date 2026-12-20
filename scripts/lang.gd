@@ -351,6 +351,8 @@ const EN := {
 	"Kode for %s": "Password for %s",
 	"Har kode: tastaturet spørger, når du trykker A.": "Has a password: the keyboard asks for it when you press A.",
 	"Uden kode.": "No password.",
+	"Ingen karakterer endnu.": "No characters yet.",
+	"Y: læg %s fra": "Y: drop %s",
 	"Ukendt karakter.": "Unknown character.",
 	"Forkert kode!": "Incorrect Password!",
 	"Gode og onde karakterer kan ikke være i samme gruppe.": "Good and Evil characters cannot be in the same party.",

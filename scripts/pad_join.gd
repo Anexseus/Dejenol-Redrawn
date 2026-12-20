@@ -9,6 +9,9 @@ var names: Array = []
 var on_join: Callable
 var on_close: Callable
 var standalone := false
+var title_text := "Ask to Join"
+var action_text := "Ask to Join"   # "" = kun at se på (Character List)
+var empty_text := "Der er ingen her at følges med."
 var pad: PadBuilding
 var _msg := ""
 
@@ -41,7 +44,7 @@ func _ready() -> void:
 	pad.offset_top = 30
 	pad.offset_bottom = -30
 	add_child(pad)
-	pad.setup(self, "Ask to Join", "")
+	pad.setup(self, title_text, "")
 
 
 func refresh() -> void:
@@ -60,7 +63,7 @@ func pad_no_chars() -> void:
 
 
 func pad_tabs() -> Array:
-	return [["join", "Ask to Join"]]
+	return [["join", title_text]]
 
 
 func pad_rows(_tab: String) -> Array:
@@ -79,7 +82,7 @@ func pad_rows(_tab: String) -> Array:
 
 func pad_detail(_tab: String, r: Dictionary) -> Variant:
 	if r.is_empty():
-		return Lang.t("Der er ingen her at følges med.")
+		return Lang.t(empty_text)
 	var c: Dictionary = Game.roster.get(String(r["nm"]), {})
 	if c.is_empty():
 		return ""
@@ -87,7 +90,10 @@ func pad_detail(_tab: String, r: Dictionary) -> Variant:
 	var b := "[b]%s[/b]\n" % String(r["nm"])
 	b += "%s, %s\n" % [Lang.t(String(DB.RACES.get(race, {}).get("name", race.capitalize()))),
 		String(c.get("align", "")).capitalize()]
-	b += "%s\n\n" % String(r.get("sub", ""))
+	b += "%s\n" % String(r.get("sub", ""))
+	b += "%s\n\n" % Game.where_text(c)
+	if action_text == "":
+		return b
 	if String(c.get("pw", "")) != "":
 		b += Lang.t("Har kode: tastaturet spørger, når du trykker A.")
 	else:
@@ -105,9 +111,9 @@ func pad_detail_pic(_tab: String, r: Dictionary) -> Texture2D:
 
 
 func pad_actions(_tab: String, r: Dictionary) -> Array:
-	if r.is_empty():
+	if r.is_empty() or action_text == "":
 		return []
-	return [["A", "Ask to Join", _ask.bind(String(r["nm"]))]]
+	return [["A", action_text, _ask.bind(String(r["nm"]))]]
 
 
 func pad_back() -> bool:
@@ -133,10 +139,12 @@ func _ask(nm: String) -> void:
 
 func _do(nm: String, pw: String) -> void:
 	var res = on_join.call(nm, pw)
-	if not is_instance_valid(self) or is_queued_for_deletion():
+	# Load Character skifter skærm med det samme: så er der intet at lukke.
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
-	# Kom karakteren med, lukker listen; ellers står beskeden (fx forkert kode) her.
-	if Game.in_party(nm):
+	# Kom karakteren med (eller blev den indlæst: ""), lukker listen; ellers står beskeden
+	# (fx forkert kode) her.
+	if Game.in_party(nm) or res == null or String(res) == "":
 		close()
 		return
 	_msg = String(res) if res != null else ""

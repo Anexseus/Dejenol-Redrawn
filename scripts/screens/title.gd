@@ -44,6 +44,7 @@ var _entries: Array = []
 ## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
 var pad_opts: PadOptions
 var pad_create: PadCreate
+var pad_pick: PadJoin   # Load Character / Character List med controller
 var reopen_options := false
 var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
 
@@ -193,6 +194,9 @@ func _close() -> void:
 	if pad_create != null:
 		pad_create.queue_free()
 		pad_create = null
+	if pad_pick != null and is_instance_valid(pad_pick):
+		pad_pick.queue_free()
+	pad_pick = null
 	menu.visible = true
 	dlg_name = ""
 	_refocus()
@@ -263,8 +267,35 @@ func _picked() -> String:
 	return String(names_shown[sel[0]])
 
 
+## Controller: Load Character og Character List som liste med portræt (PadJoin); koden skrives
+## på skærmtastaturet.
+func _pad_pick(title: String, action: String, pick: Callable) -> void:
+	dialog.visible = false
+	var names := Game.roster.keys()
+	names.sort()
+	pad_pick = PadJoin.make(names, pick, _close, true)
+	pad_pick.title_text = title
+	pad_pick.action_text = action
+	pad_pick.empty_text = "Ingen karakterer endnu."
+	pad_pick.z_index = 0
+	add_child(pad_pick)
+
+
+func _pad_load_one(nm: String, pw: String) -> String:
+	if not Game.check_pw(Game.roster[nm], pw):
+		return "Incorrect Password!"
+	Game.loaded = nm
+	Game.loaded_verified = true
+	Game.remember_loaded(nm)
+	Game.goto("title", {})
+	return ""
+
+
 func _show_list() -> void:
 	_open_dialog("Character List")
+	if UI.pad_ui:
+		_pad_pick("Character List", "", Callable())
+		return
 	dbox.add_child(UI.label("Characters: %d" % Game.roster.size(), 14))
 	_char_picker(false)
 	_buttons([["Exit", _close]])
@@ -272,6 +303,9 @@ func _show_list() -> void:
 
 func _show_load() -> void:
 	_open_dialog("Load Character")
+	if UI.pad_ui:
+		_pad_pick("Load Character", "Load", _pad_load_one)
+		return
 	dbox.add_child(UI.label("Load which character?", 14))
 	_char_picker(true)
 	dbox.add_child(dlg_msg)

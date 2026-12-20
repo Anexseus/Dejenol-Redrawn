@@ -196,6 +196,33 @@ func _run() -> void:
 	if Gm.loaded != "" or main.current == t2 or not is_instance_valid(main.current):
 		print("FEJL: Unload Character med A virkede ikke")
 		ok = false
+	# Load Character med controller: liste, A, kode på tastaturet.
+	var c2: Dictionary = Gm.create_character("Bryn", root.get_node("DB").RACES.keys()[0], Gm.start_guild(), stats, "good")
+	c2["pw"] = Gm.pw_hash("Q")
+	Gm.roster["Bryn"] = c2
+	Gm.save_roster()
+	var t3 = main.current
+	if t3.pad_opts != null:
+		t3._close_pad_options()
+		await _wait(3)
+	t3._show_load()
+	await _wait(8)
+	if t3.pad_pick == null:
+		print("FEJL: Load Character fik ikke controller-skærmen")
+		ok = false
+	else:
+		t3.pad_pick.pad._select(1)   # Bryn (alfabetisk efter Aldric)
+		await _wait(2)
+		await _shot("load")
+		_key(JOY_BUTTON_A)
+		await _wait(4)
+		_key(JOY_BUTTON_A)   # Q
+		await _wait(2)
+		_key(JOY_BUTTON_START)
+		await _wait(10)
+		if Gm.loaded != "Bryn":
+			print("FEJL: Load Character med kode virkede ikke (%s)" % Gm.loaded)
+			ok = false
 	if ok:
 		print("OK padmenus")
 	quit(0 if ok else 1)

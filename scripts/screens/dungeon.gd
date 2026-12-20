@@ -1461,7 +1461,7 @@ func _pad_update_prompts() -> void:
 		if not (combat.get("join_offer") as Array).is_empty():
 			list.push_front(["R3", "Accept join"])
 	else:
-		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
+		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
 	PadHud.fill_prompts(pad_prompts, list)
 
@@ -1480,6 +1480,8 @@ func _pad_hint_text() -> String:
 		return Lang.t("A: tag faldskakten")
 	if _chest_here():
 		return Lang.t("A: åbn kisten")
+	if _carrying() != "":
+		return Lang.t("Y: læg %s fra") % _carrying()
 	return ""
 
 
@@ -3556,6 +3558,21 @@ func _pickup() -> void:
 	_update_labels()
 
 
+## Y med controller: samler et lig op her, ellers lægges det lig, gruppen bærer, fra sig.
+func _pad_pickup() -> void:
+	if Game.bodies_at(Game.depth, Game.pos).is_empty() and _carrying() != "":
+		_drop_body()
+	else:
+		_pickup()
+
+
+func _carrying() -> String:
+	for c in Game.party:
+		if String(c.get("carrying", "")) != "":
+			return String(c["carrying"])
+	return ""
+
+
 func _chest_here() -> bool:
 	return not Game.chest_at(Game.depth, Game.pos).is_empty()
 
@@ -3739,7 +3756,7 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_X:
 			act = _spell_button
 		JOY_BUTTON_Y:
-			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pickup
+			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pad_pickup
 		JOY_BUTTON_LEFT_SHOULDER:
 			act = _step.bind(3)
 		JOY_BUTTON_RIGHT_SHOULDER:

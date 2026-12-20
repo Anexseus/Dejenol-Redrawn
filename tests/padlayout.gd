@@ -160,6 +160,25 @@ func _run() -> void:
 			ok = false
 	if not Gm.in_party("Rowan"):
 		Gm.party.append(ro)
+	# Y: saml et lig op, og Y igen lægger det fra (uden for kamp).
+	var dead: Dictionary = Gm.create_character("Corwin", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
+	dead["alive"] = false
+	dead["loc"] = [Gm.depth, Gm.pos.x, Gm.pos.y, 0]
+	Gm.roster["Corwin"] = dead
+	var yb := InputEventJoypadButton.new()
+	yb.button_index = JOY_BUTTON_Y
+	yb.pressed = true
+	d._pad_event(yb)
+	await _wait(3)
+	if not Gm.is_carried("Corwin"):
+		print("FEJL: Y samlede ikke liget op")
+		ok = false
+	d._pad_event(yb)
+	await _wait(3)
+	if Gm.is_carried("Corwin") or Gm.bodies_at(Gm.depth, Gm.pos).size() != 1:
+		print("FEJL: Y lagde ikke liget fra")
+		ok = false
+	Gm.roster.erase("Corwin")
 	# Det store kort med controller: VIEW åbner, LT zoomer, B lukker.
 	var vb := InputEventJoypadButton.new()
 	vb.button_index = JOY_BUTTON_BACK
