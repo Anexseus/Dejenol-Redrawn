@@ -41,7 +41,7 @@ I byen og i dybet er skærmen delt i vinduer: karaktervinduet, vinduet med ting 
 ## Karaktervinduet
 Fanebladene øverst viser forskellige sider af den valgte karakter:
 - Look: karakterens billede og navn.
-- Buffers: de besværgelseseffekter, der virker på karakteren lige nu, og hvor længe de varer.
+- Buffers: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Spells eller en eliksir/ting i tasken og vælg Set Buffer for at lægge den på et tal. ✕ tømmer en buffer.
 - Misc: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 - Klik på portrættet på Stats-siden for at vælge et andet blandt alle portrætterne.
 - Stats: de seks stats, hits, mana, alder, Att/Def, guld, erfaring og status.
@@ -54,7 +54,8 @@ Fanebladene øverst viser forskellige sider af den valgte karakter:
 - Dobbeltklik på noget, du har på, for at tage det af. Dobbeltklik på en ting i tasken bruger den.
 - Højreklik på en ting for de samme valg og Give to, der giver tingen til en anden i gruppen. Give to findes også som knap under Info.
 - Træk en ting fra tasken over på en anden karakters navn i Party Information for at give den væk, eller over på General Store for at vælge den i Identify, Realign & Sell-boksen. Derefter trykker du selv Sell, ID eller Realign. En forbandet ting, du har på, kan trækkes over i Uncurse Items-boksen. Under kamp kan man ikke give ting væk.
-- Spells: dine besværgelser. Cast kaster den valgte, og Info viser detaljer.
+- Træk en karakters navn i Party Information op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
+- Spells: dine besværgelser. Cast kaster den valgte, og Info viser detaljer. Højreklik (eller knappen Buffer) lægger den på en buffer; tallet i [ ] viser, hvilken.
 - Companions: dine ledsagere, deres hits og hvor stærkt de er bundet.
 
 ## Beskeder
@@ -65,7 +66,7 @@ Viser alle i gruppen med navn, hits, mana, status og deres valg i kamp. Switch T
 
 ## Knapperne
 - I byen: Help, Manual, Exp (hvor meget erfaring du mangler), Join (inviter en karakter i gruppen), Save og Game Options.
-- I dybet: genveje (Shift+0-9), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options og Manual.
+- I dybet: den valgte karakters buffers (Shift+1-0), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options og Manual.
 
 # Hovedmenuen
 - Create a Character: lav en ny karakter.
@@ -269,7 +270,7 @@ Kampen kører i realtid. En runde varer omkring to sekunder, og når timeren lø
 - Spell: kast en besværgelse.
 - Item: brug en ting.
 - Mellemrum: stop med at kæmpe.
-- 1-4: vælg monstergruppe.
+- 1-4, eller klik på et monster (eller gruppens linje): vælg monstergruppe.
 - Gå væk med piletasterne for at forsøge at flygte. Wisdom og Dexterity hjælper dig væk uden at blive ramt.
 - Pause: stopper kampen, til du trykker Fortsæt.
 
@@ -401,7 +402,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Confinement eller lade f
 - F: Fight. D: Defend (i kamp). Mellemrum: stop eller trapper.
 - O: åbn kiste. P/L: saml lig op og læg det fra dig.
 - N: næste karakter. J: lad et monster slutte sig til dig.
-- 1-4: monstergruppe i kamp. Shift+0-9: genveje.
+- 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffers (uden for kamp også uden Shift).
 
 ## I byen
 - Alt + det understregede bogstav: bygning eller knap.
@@ -483,7 +484,7 @@ In the city and in the dungeon the screen is split into windows: the character w
 ## The character window
 The tabs at the top show different sides of the selected character:
 - Look: the character's picture and name.
-- Buffers: the spell effects working on the character right now, and how long they last.
+- Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
 - Misc: details on the item or spell you last asked for Info on.
 - Click the portrait on the Stats page to pick another one from all the portraits.
 - Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
@@ -496,7 +497,8 @@ The tabs at the top show different sides of the selected character:
 - Double-click something you wear to take it off. Double-clicking an item in the pack uses it.
 - Right-click an item for the same choices plus Give to, which hands it to someone else in the party. Give to is also a button below Info.
 - Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
-- Spells: your spells. Cast casts the selected one, and Info shows details.
+- Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
+- Spells: your spells. Cast casts the selected one, and Info shows details. Right-click (or the Buffer button) puts it in a buffer; the number in [ ] shows which.
 - Companions: your companions, their hits and how strongly they are bound.
 
 ## Messages
@@ -507,7 +509,7 @@ Shows everyone in the party with name, hits, mana, status and their combat choic
 
 ## The buttons
 - In the city: Help, Manual, Exp (how much experience you are missing), Join (invite a character into the party), Save and Game Options.
-- In the dungeon: shortcuts (Shift+0-9), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options and Manual.
+- In the dungeon: the selected character's buffers (Shift+1-0), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options and Manual.
 
 # The main menu
 - Create a Character: make a new character.
@@ -711,7 +713,7 @@ Combat runs in real time. A round lasts about two seconds, and when the timer ru
 - Spell: cast a spell.
 - Item: use an item.
 - Space: stop fighting.
-- 1-4: pick a monster group.
+- 1-4, or click a monster (or its group's line): pick a monster group.
 - Walk away with the arrow keys to try to flee. Wisdom and Dexterity help you get away without being hit.
 - Pause: stops the combat until you press Continue.
 
@@ -843,7 +845,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - F: Fight. D: Defend (in combat). Space: stop or stairs.
 - O: open chest. P/L: pick up and put down a body.
 - N: next character. J: let a monster join you.
-- 1-4: monster group in combat. Shift+0-9: shortcuts.
+- 1-4 or click a monster: pick a monster group in combat. Shift+1-9/0: the selected character's buffers (outside combat also without Shift).
 
 ## In the city
 - Alt + the underlined letter: building or button.

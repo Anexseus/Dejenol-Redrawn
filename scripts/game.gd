@@ -3005,6 +3005,27 @@ func start_session(nm: String) -> void:
 	share_maps()
 
 
+## Flyt karakteren `nm` hen på `onto`s plads i gruppen (træk i Party Information).
+## Den valgte karakter forbliver valgt. Den forreste er gruppens fører.
+func move_member(nm: String, onto: String) -> bool:
+	var from := -1
+	var to := -1
+	for k in party.size():
+		if String(party[k]["name"]) == nm:
+			from = k
+		if String(party[k]["name"]) == onto:
+			to = k
+	if from < 0 or to < 0 or from == to:
+		return false
+	var cur := active_char()
+	var c: Dictionary = party[from]
+	party.remove_at(from)
+	party.insert(to, c)
+	active = maxi(0, party.find(cur))
+	save_game()
+	return true
+
+
 func end_session() -> void:
 	if not party.is_empty():
 		var names := []
@@ -4279,9 +4300,9 @@ func first_dead() -> int:
 	return -1
 
 
-## Ti genveje, fyldt automatisk: hver persons besværgelser (de stærkeste først),
-## derefter eliksirer.
-func hotkeys() -> Array:
+## Alt, gruppen kan kaste eller bruge (Cast/Use-menuen): hver persons besværgelser (de
+## stærkeste først), derefter eliksirer og ting med en besværgelse.
+func all_actions() -> Array:
 	var out := []
 	for i in party.size():
 		var c: Dictionary = party[i]
@@ -4298,10 +4319,8 @@ func hotkeys() -> Array:
 	for id in bag:
 		if is_drinkable(id) and not seen.has(id):
 			seen.append(id)
-			var who := maxi(0, most_hurt())
-			out.append({"m": who, "kind": "potion", "id": id,
+			out.append({"m": active, "kind": "potion", "id": id,
 				"label": "%s (x%d)" % [DB.ITEMS[id]["name"], bag_count(id)]})
-	# Ting med en besværgelse (eliksirer, stave, skriftruller …) kan også lægges på en buffer.
 	for i in party.size():
 		var c2: Dictionary = party[i]
 		if not c2["alive"]:
@@ -4314,7 +4333,134 @@ func hotkeys() -> Array:
 			done.append(sid)
 			out.append({"m": i, "kind": "item", "id": sid, "slot": "",
 				"label": "%s: %s" % [c2["name"], item_label(sid)]})
-	return out.slice(0, 10)
+	return out
+
+
+# --- Buffers: ti genveje pr. karakter -----------------------------------------------
+# Originalen: Chars(c).M59B0(0..9). Hver buffer peger på en besværgelse eller en ting, og man
+# binder ved at trække en besværgelse eller ting over på bufferen (FRMCHAR1.BAS:218-231).
+# Shift+1-9/0 affyrer den valgte karakters buffer (MAINMOD2.BAS:4138-4158). Her gemmes de som
+# c["buffers"]: ti ordbøger, {} for tom eller {"kind": "spell"/"item", "id": ...}.
+# En ting gemmes ved sit id (ikke tasken-plads, for tasken her har ingen faste pladser).
+const BUFFER_COUNT := 10
+
+
+func buffers_of(c: Dictionary) -> Array:
+	# Første gang (gamle gemte karakterer): de genveje, karakteren havde før.
+	if not c.has("buffers") and c.has("bag"):
+		c["buffers"] = _default_buffers(c)
+	var b: Array = c.get("buffers", [])
+	while b.size() < BUFFER_COUNT:
+		b.append({})
+	if b.size() > BUFFER_COUNT:
+		b = b.slice(0, BUFFER_COUNT)
+	c["buffers"] = b
+	return b
+
+
+## Læg en besværgelse eller ting på buffer n (0-9). Ligger den allerede på en anden buffer,
+## flyttes den (så samme ting ikke står to steder).
+func set_buffer(c: Dictionary, n: int, kind: String, id: String) -> void:
+	if n < 0 or n >= BUFFER_COUNT:
+		return
+	var b := buffers_of(c)
+	for i in b.size():
+		var e: Dictionary = b[i]
+		if String(e.get("kind", "")) == kind and String(e.get("id", "")) == id:
+			b[i] = {}
+	b[n] = {"kind": kind, "id": id}
+
+
+func clear_buffer(c: Dictionary, n: int) -> void:
+	if n >= 0 and n < BUFFER_COUNT:
+		buffers_of(c)[n] = {}
+
+
+## Hvilken buffer (0-9) har denne besværgelse/ting, eller -1.
+func buffer_index(c: Dictionary, kind: String, id: String) -> int:
+	var b := buffers_of(c)
+	for i in b.size():
+		var e: Dictionary = b[i]
+		if String(e.get("kind", "")) == kind and String(e.get("id", "")) == id:
+			return i
+	return -1
+
+
+## Navnet på det, buffer n peger på ("" hvis tom), og om det kan bruges lige nu.
+func buffer_text(c: Dictionary, n: int) -> String:
+	var e: Dictionary = buffers_of(c)[n]
+	var kind := String(e.get("kind", ""))
+	var id := String(e.get("id", ""))
+	if kind == "spell" and DB.SPELLS.has(id):
+		var sp: Dictionary = DB.SPELLS[id]
+		return "%s (%d MP)" % [sp["name"], spell_cost(c, sp)]
+	if kind == "item" and DB.ITEMS.has(id):
+		var cnt := (c["bag"] as Array).count(id)
+		if is_drinkable(id) and cnt > 0:
+			return "%s (x%d)" % [DB.ITEMS[id]["name"], cnt]
+		return item_label(id)
+	return ""
+
+
+## Buffer n for gruppemedlem m som en handling, der kan bruges (som i Cast/Use-menuen),
+## eller {} hvis bufferen er tom, eller tingen/besværgelsen ikke er der længere.
+func buffer_entry(m: int, n: int) -> Dictionary:
+	if m < 0 or m >= party.size() or n < 0 or n >= BUFFER_COUNT:
+		return {}
+	var c: Dictionary = party[m]
+	var e: Dictionary = buffers_of(c)[n]
+	var kind := String(e.get("kind", ""))
+	var id := String(e.get("id", ""))
+	if kind == "spell":
+		if not DB.SPELLS.has(id) or not spells_for(c).has(id):
+			return {}
+		return {"m": m, "kind": "spell", "id": id, "label": buffer_text(c, n)}
+	if kind == "item" and DB.ITEMS.has(id):
+		if (c["bag"] as Array).has(id):
+			if is_drinkable(id):
+				return {"m": m, "kind": "potion", "id": id, "label": buffer_text(c, n)}
+			return {"m": m, "kind": "item", "id": id, "slot": "", "label": buffer_text(c, n)}
+		for slot in DB.SLOTS:
+			if String(c.get(slot, "")) == id:
+				return {"m": m, "kind": "item", "id": id, "slot": String(slot), "label": buffer_text(c, n)}
+	return {}
+
+
+## De ti buffers for gruppemedlem m (standard: den valgte karakter). Tomme er {}.
+func hotkeys(m: int = -1) -> Array:
+	if m < 0:
+		m = active
+	var out := []
+	for n in BUFFER_COUNT:
+		out.append(buffer_entry(m, n))
+	return out
+
+
+## Gamle karakterer (fra før de egne buffers) får de genveje, de havde før: deres egne
+## besværgelser, de stærkeste først, og derefter ting med en besværgelse fra tasken.
+func _default_buffers(c: Dictionary) -> Array:
+	var out := []
+	var list := spells_for(c)
+	list.reverse()
+	for sid in list:
+		if out.size() >= BUFFER_COUNT:
+			break
+		if String(DB.SPELLS[sid].get("type", "")) == "unlock":
+			continue
+		out.append({"kind": "spell", "id": String(sid)})
+	var done := []
+	for id in c.get("bag", []):
+		var iid := String(id)
+		if out.size() >= BUFFER_COUNT:
+			break
+		if done.has(iid) or not DB.ITEMS.has(iid):
+			continue
+		if is_drinkable(iid) or (item_spell(iid) != "" and not must_equip_to_use(iid)):
+			done.append(iid)
+			out.append({"kind": "item", "id": iid})
+	while out.size() < BUFFER_COUNT:
+		out.append({})
+	return out
 
 
 ## Uden for kamp kan helbredende besværgelser bruges direkte.

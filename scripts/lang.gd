@@ -53,6 +53,11 @@ static func t(s: String) -> String:
 
 
 const EN := {
+	"%s har intet på buffer %d. Højreklik på en besværgelse eller ting for at lægge den der.": "%s has nothing in buffer %d. Right-click a spell or item to put it there.",
+	"Tøm bufferen": "Clear the buffer",
+	"Højreklik på en besværgelse eller ting for at lægge den på en buffer. Shift+1-0 bruger den.": "Right-click a spell or item to put it in a buffer. Shift+1-0 uses it.",
+	"%s ligger nu på buffer %d hos %s.": "%s is now in buffer %d for %s.",
+	"Fjern fra buffer %d": "Remove from buffer %d",
 	"Filen er ikke en Mordor-installer, spillet kan læse.": "The file is not a Mordor installer the game can read.",
 	"Fandt ikke MDATA3.MDR og MDATA5.MDR i installeren.": "Could not find MDATA3.MDR and MDATA5.MDR in the installer.",
 	"Installeren indeholder ikke de filer, spillet skal bruge.": "The installer does not contain the files the game needs.",
@@ -95,7 +100,7 @@ const EN := {
 	"[color=#b00000]Monstrene spærrer vejen![/color]": "[color=#b00000]The monsters block the way![/color]",
 	"Kampen er sat på pause.": "Combat is paused.",
 	"Venlige monstre. F = angrib, gå videre for at lade dem være.": "Friendly monsters. F = attack, walk on to leave them be.",
-	"I kæmper. 1-4 = vælg gruppe, piletaster = flygt.": "Fighting. 1-4 = select group, arrow keys = flee.",
+	"I kæmper. 1-4 eller klik på et monster = vælg gruppe, piletaster = flygt.": "Fighting. 1-4 or click a monster = select group, arrow keys = flee.",
 	"I bliver angrebet!": "You are under attack!",
 	"Stop (Mellemrum)": "Stop (Space)",
 	"Alle: Fight": "All: Fight",
@@ -529,7 +534,7 @@ const EN := {
 	"Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ": "The City: General Store (buy, sell, identify, uncurse), Morgue (raise, rescuers), ",
 	"Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n": "Guilds (levels, quests, new guilds), Confinement, Seer and Bank.\n\n",
 	"Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ": "The Dungeon: arrow keys = move/turn, T or Space = stairs, F = Fight, D = Defend (in combat), ",
-	"Mellemrum = stop, O = åbn kiste, 1-4 = vælg monstergruppe, Shift+0-9 = buffers, ": "Space = stop, O = open chest, 1-4 = select monster group, Shift+0-9 = buffers, ",
+	"Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ": "Space = stop, O = open chest, 1-4 or click a monster = select monster group, Shift+1-0 = buffers, ",
 	"N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n": "N = next character, P = pick up body, L = drop body, J = let monsters join.\n\n",
 	"Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ": "If you die there is no saved game to go back to: wait for rescue, hire rescuers at ",
 	"morguen, eller hent liget med en anden karakter.": "the morgue, or fetch the body with another character.",
@@ -559,7 +564,7 @@ const EN := {
 	"Brug Exit for at forlade spillet med den sidste karakter.": "Use Exit to leave the game with the last character.",
 	"%s forlader gruppen.": "%s leaves the party.",
 	"[color=#000080]Taster i dybet: pile = gå, F = Fight, D = Defend (i kamp), Mellemrum = stop/trapper, ": "[color=#000080]Dungeon keys: arrows = move, F = Fight, D = Defend (in combat), Space = stop/stairs, ",
-	"O = åbn kiste, 1-4 = monstergruppe, Shift+0-9 = buffers, N = næste karakter, ": "O = open chest, 1-4 = monster group, Shift+0-9 = buffers, N = next character, ",
+	"O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffers, N = næste karakter, ": "O = open chest, 1-4/click a monster = monster group, Shift+1-0 = buffers, N = next character, ",
 	"P/L = saml lig op/læg fra, J = lad monstre slutte sig til.[/color]": "P/L = pick up/drop body, J = let monsters join.[/color]",
 	"%s: %s experience. Næste niveau i %s kræver %s experience og %s guld.%s": "%s: %s experience. The next level in %s requires %s experience and %s gold.%s",
 	"Gemt.": "Saved.",

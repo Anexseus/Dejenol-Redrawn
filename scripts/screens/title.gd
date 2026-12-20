@@ -405,7 +405,7 @@ func _show_help() -> void:
 		+ Lang.t("Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ")
 		+ Lang.t("Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n")
 		+ Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
-		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 = vælg monstergruppe, Shift+0-9 = buffers, ")
+		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ")
 		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n")
 		+ Lang.t("Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ")
 		+ Lang.t("morguen, eller hent liget med en anden karakter."))
