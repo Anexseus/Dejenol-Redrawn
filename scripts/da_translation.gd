@@ -283,6 +283,7 @@ const EXACT := {
 	"Equip": "Tag på",
 	"Drop": "Smid",
 	"Give to": "Giv til",
+	"Set Buffer": "Læg på buffer",
 	"Give →": "Giv →",
 	"DROP ITEM": "SMID TING",
 	"That item is no longer there.": "Den ting er der ikke længere.",
