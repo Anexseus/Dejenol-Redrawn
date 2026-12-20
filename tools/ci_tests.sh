@@ -12,7 +12,7 @@ if grep -E "SCRIPT ERROR|Parse Error" /tmp/parse.log; then
 	fail=1
 fi
 # Tests uden originalens data. Tilføj nye her.
-for t in updater savebak combatspeed sf2 traps gearstats optionsfit itemicons raceportraits charmopening parkering rettelser; do
+for t in updater savebak combatspeed sf2 traps gearstats optionsfit itemicons raceportraits charmopening parkering rettelser kraevdata; do
 	echo "== tests/$t.gd"
 	timeout 600 xvfb-run -a "$GODOT" --path . --rendering-driver opengl3 \
 		--rendering-method gl_compatibility -s "res://tests/$t.gd" > "/tmp/test_$t.log" 2>&1

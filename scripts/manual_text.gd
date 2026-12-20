@@ -115,7 +115,7 @@ Options i hovedmenuen og Game Options i byen og dybet åbner samme vindue.
 - Reset Windows: sætter vinduerne i byen og dybet tilbage, hvis du har flyttet dem. Klassisk og Modern UI husker hver sine vinduespositioner, og Reset Windows nulstiller kun det udseende, du bruger nu.
 
 ## Data
-I hovedmenuens Options vælger du, hvor dine Mordor-data ligger, og om du vil hente billeder fra Mordor II. Uden Mordor II får du moddens egne portrætter og ikoner.
+I hovedmenuens Options vælger du, hvor dine Mordor 1.1-data ligger (spillet kræver dem), og om du vil hente billeder fra Mordor II. Uden Mordor II får du moddens egne portrætter og ikoner.
 
 # Karakterer
 ## Stats
@@ -566,7 +566,7 @@ Options in the main menu and Game Options in the city and the dungeon open the s
 - Reset Windows: puts the windows in the city and the dungeon back if you have moved them. The classic and the modern look each remember their own window positions, and Reset Windows only resets the look you are using.
 
 ## Data
-In the main menu's Options you choose where your Mordor data is, and whether to fetch pictures from Mordor II. Without Mordor II you get the mod's own portraits and icons.
+In the main menu's Options you choose where your Mordor 1.1 data is (the game requires it), and whether to fetch pictures from Mordor II. Without Mordor II you get the mod's own portraits and icons.
 
 # Characters
 ## Stats

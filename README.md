@@ -24,8 +24,8 @@ of Mordor 1.1 (or from its installer).
    newest zip.
 2. Unzip it anywhere, for example `C:\Games\Dejenol Redrawn`, and run `Mordor.exe`.
    Windows may warn that the program is unknown. Choose *More info* and *Run anyway*.
-3. The first time, open **Options** on the title screen and point the game to your Mordor
-   data (see below).
+3. The first time, Options opens on the title screen: point the game to your Mordor 1.1
+   files (see below). The game cannot be played without them.
 
 There is no installer and nothing is written outside the game folder, except settings and
 saved characters in `%APPDATA%\Mordor`.
@@ -42,8 +42,9 @@ The game uses `MDATA1`, `MDATA2`, `MDATA3`, `MDATA5` and `MDATA11.MDR`, plus `MO
 and `MG11.DLL`. The data is read into the settings folder, together with a copy of the
 five data files, so your characters keep working if the original folder is moved or the
 game is updated. Sounds and help texts are still read from the Mordor folder itself.
-Characters made with Mordor data are only shown while that data is loaded: if you switch
-to the built-in data they are hidden, untouched, until the Mordor data is loaded again.
+The Mordor 1.1 data is required: until it is loaded, *Create*, *Load* and *Run* are
+greyed out, and there is no built-in game to play instead. If the data later goes missing,
+your characters are kept, untouched, until it is loaded again.
 
 ### Mordor II pictures (optional)
 
