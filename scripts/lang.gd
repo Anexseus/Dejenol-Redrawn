@@ -450,6 +450,7 @@ const EN := {
 	"%s åbner den – den er tom.": "%s opens it – it is empty.",
 	"%s åbner den og finder: %s.": "%s opens it and finds: %s.",
 	"%s kaster %s – låsen springer op.": "%s casts %s – the lock springs open.",
+	"%s bruges på en magisk låst kiste. Her er ingen.": "%s is used on a magically locked chest. There is none here.",
 	"I lader kisten stå.": "You leave the chest.",
 	"Udstyr": "Equipment",
 	"Vælg en eventyrer og giv dem udstyr fra tasken. Forbandede ting kan ikke tages af, før de er afforbandet i General Store.": "Choose an adventurer and equip items from the pack. Cursed items cannot be removed until they are uncursed in the General Store.",
