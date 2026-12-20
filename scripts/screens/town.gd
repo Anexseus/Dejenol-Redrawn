@@ -603,7 +603,7 @@ func _enter_dungeon() -> void:
 	Game.depth = 1
 	Game.pos = Vector2i(1, 1)
 	Game.facing = 1
-	Game.goto("dungeon", {"arrive": true, "from_town": true,
+	Game.goto("dungeon", {"arrive": true, "from_town": true, "enter_room": true,
 		"msg": Lang.t("Du stiger ned ad trapperne til første niveau.")})
 
 
