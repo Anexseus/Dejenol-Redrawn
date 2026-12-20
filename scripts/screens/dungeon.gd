@@ -1726,9 +1726,12 @@ func _input(event: InputEvent) -> void:
 		KEY_SPACE:
 			# Mellemrum: stop med at kæmpe (i kamp), ellers handling (trapper).
 			action = (func(): combat.call("set_mode", Game.active, "none")) if in_combat else _interact
-		KEY_ENTER, KEY_T:
+		KEY_ENTER:
 			if not in_combat:
 				action = _interact
+		KEY_T:
+			# T tager trappen eller skakten, også midt i en kamp (som i originalen).
+			action = _interact
 		KEY_P:
 			action = _pickup
 		KEY_L:
@@ -2968,9 +2971,19 @@ func _chest_here() -> bool:
 
 
 func _interact() -> void:
-	if in_combat or moving:
+	if moving:
 		return
 	var p := Game.pos
+	var takeable: bool = level["up"].has(p) or level["down"].has(p) \
+		or (Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH)
+	if in_combat:
+		# Monstre blokerer ikke trapper og skakte: man kan tage dem midt i kampen, og en gruppe,
+		# der er i gang med at angribe, får sin ene runde, når man går (MAINMOD2.BAS:3946-4010,
+		# MAZEMOD.BAS:816-818; OpenDejenol UseStairs/LeaveArea). Samme regel som at gå ud af rummet.
+		if not takeable or not combat.call("try_flee"):
+			return
+		if in_combat or Game.party_dead():
+			return
 	if level["up"].has(p):
 		_go_up()
 	elif level["down"].has(p):
