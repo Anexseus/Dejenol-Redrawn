@@ -417,17 +417,28 @@ static func _own(path: String) -> Texture2D:
 	return tex
 
 
-## Typens eget ikon (Game.ITEM_TYPE_NAMES); mana-drikke får en blå flaske.
-static func own_item_icon(it: Dictionary) -> Texture2D:
+## Genstandens eget ikon i Modern UI (own_art/icons/items/item_<id>.png, Christians egne billeder), når den er
+## identificeret til mindst niveau 2. Ellers, eller hvis billedet mangler, typens generiske ikon
+## (Game.ITEM_TYPE_NAMES). Mana-drikke får kun den blå flaske, når de er identificeret, så farven ikke
+## afslører dem.
+const OWN_ITEM_DIR := "res://own_art/icons/items"
+
+
+static func own_item_icon(it: Dictionary, base: String = "", generic: bool = false) -> Texture2D:
+	# Kun Modern UI; det klassiske udseende beholder typeikonerne.
+	if not generic and base != "" and Display.modern:
+		var p := OWN_ITEM_DIR.path_join("item_%s.png" % base)
+		if ResourceLoader.exists(p):
+			return _own(p)
 	var t := int(it.get("itype", -1))
-	if String(it.get("type", "")) == "mana":
+	if String(it.get("type", "")) == "mana" and not generic:
 		return _own(OWN_DIR.path_join("icons/mana.png"))
 	if t < 0 or t > 34:
 		t = int(OWN_TYPE.get(String(it.get("type", "")), 33))
 	return _own(OWN_DIR.path_join("icons/type_%d.png" % t))
 
 
-## Ikonet til genstanden `id`. Med `generic` (ikke identificeret) kun typens ikon.
+## Ikonet til genstanden `id`. Med `generic` (identificeret under niveau 2) kun typens ikon.
 static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	var base := id.split("@")[0]
 	if not DB.ITEMS.has(base):
@@ -435,7 +446,7 @@ static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	var it: Dictionary = DB.ITEMS[base]
 	# Mordor II-ikonerne hører til det klassiske udseende; Modern UI bruger altid vores egne.
 	if Display.modern or use_own():
-		return own_item_icon(it)
+		return own_item_icon(it, base, generic)
 	var m := _icons()
 	var n := -1
 	if not generic:

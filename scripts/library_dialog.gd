@@ -163,7 +163,7 @@ func _show(i: int) -> void:
 				break
 	else:
 		text.text = Game.lib_item_text(String(key))
-		pic.texture = MordorPics.item_icon(String(key))
+		pic.texture = MordorPics.item_icon(String(key), Game.id_level(String(key)) < 2)
 	pic.visible = pic.texture != null
 	text.scroll_to_line(0)
 
