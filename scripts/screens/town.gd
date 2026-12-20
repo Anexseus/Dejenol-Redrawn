@@ -275,12 +275,42 @@ func _build_pad_town() -> void:
 			lbl.add_theme_constant_override("outline_size", 5)
 		var nm := String(e[1])
 		btn.focus_mode = Control.FOCUS_ALL
+		# Den valgte bygning gløder (gylden glorie bag billedet og en guldkant), de andre dæmpes.
+		var glow := Panel.new()
+		var gs := StyleBoxFlat.new()
+		gs.bg_color = Color(1.0, 0.78, 0.3, 0.55)
+		gs.shadow_color = Color(1.0, 0.72, 0.22, 0.75)
+		gs.shadow_size = 26
+		gs.set_corner_radius_all(6)
+		gs.set_expand_margin_all(4)
+		glow.add_theme_stylebox_override("panel", gs)
+		glow.show_behind_parent = true
+		var edge := Panel.new()
+		var es := StyleBoxFlat.new()
+		es.draw_center = false
+		es.border_color = Color(1.0, 0.86, 0.45)
+		es.set_border_width_all(3)
+		es.set_corner_radius_all(4)
+		es.set_expand_margin_all(2)
+		edge.add_theme_stylebox_override("panel", es)
+		for gp in [glow, edge]:
+			gp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			gp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gp.visible = false
+			btn.add_child(gp)
+		pb.modulate = Color(0.68, 0.68, 0.68)
 		btn.focus_entered.connect(func():
 			if pad_desc != null:
 				pad_desc.text = nm + "\n" + tr(String(PAD_DESC.get(nm, "")))
+			glow.visible = true
+			edge.visible = true
+			pb.modulate = Color.WHITE
 			if lbl != null:
 				lbl.add_theme_color_override("font_color", Color(1.0, 0.83, 0.42)))
 		btn.focus_exited.connect(func():
+			glow.visible = false
+			edge.visible = false
+			pb.modulate = Color(0.68, 0.68, 0.68)
 			if lbl != null:
 				lbl.add_theme_color_override("font_color", PadHud.TEXT))
 
@@ -291,9 +321,10 @@ func _build_pad_town() -> void:
 	pad_desc.anchor_top = 1.0 - PAD_STRIP
 	pad_desc.anchor_bottom = 1.0 - PAD_STRIP
 	pad_desc.offset_left = 24
-	pad_desc.offset_top = -84
-	pad_desc.offset_bottom = -34
+	pad_desc.offset_top = -112
+	pad_desc.offset_bottom = -54
 	pad_desc.offset_right = 700
+	pad_desc.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	desk.add_child(pad_desc)
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = true
@@ -302,13 +333,16 @@ func _build_pad_town() -> void:
 	log_label.anchor_bottom = 1.0 - PAD_STRIP
 	log_label.offset_left = 24
 	log_label.offset_right = 700
-	log_label.offset_top = -32
 	log_label.offset_bottom = -6
 	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_label.add_theme_font_size_override("normal_font_size", 14)
 	log_label.add_theme_color_override("default_color", PadHud.DIM)
 	log_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # ingen gul rullebjælke midt i billedet
 	desk.add_child(log_label)
+	# Præcis to linjer, så der ikke stikker et halvt, skåret linjestykke op over beskrivelsen.
+	var lh := log_label.get_theme_font("normal_font").get_height(14)
+	log_label.offset_top = -6 - ceilf(lh * 2.0) - 1
 	pad_prompts = UI.vbox(6)
 	pad_prompts.anchor_left = 1.0
 	pad_prompts.anchor_right = 1.0

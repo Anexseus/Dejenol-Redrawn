@@ -1386,6 +1386,7 @@ func _build_pad_hud() -> void:
 	log_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	log_label.add_theme_constant_override("outline_size", 5)
 	log_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # ingen gul rullebjælke midt i billedet
 	view_frame.add_child(log_label)
 
 	# Nederst til højre: knapperne.
