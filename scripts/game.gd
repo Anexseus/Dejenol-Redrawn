@@ -3870,7 +3870,7 @@ func resist_of(c: Dictionary, idx: int) -> int:
 ## Giftgas og sygdomssporer (resist-indeks 5 for gift, 4 for sygdom).
 ## Originalen rammer, når rulningen er UNDER halvdelen af modstanden, så høj modstand giver
 ## STØRRE risiko og 0 % aldrig rammes (en fejl, se OpenDejenol FIDELITY.md, "monOpenChest:
-## poison gas and disease spores read backwards"). Med Display.fix_traps (standard) bruges
+## poison gas and disease spores read backwards"). Med Display.fix_traps (fra som standard) bruges
 ## samme slag som gift og sygdom i kamp: man rammes, når 1-100 er over modstanden.
 func trap_ailment_hits(v: Dictionary, idx: int) -> bool:
 	if Display.fix_traps:
