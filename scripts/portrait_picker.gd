@@ -12,12 +12,15 @@ var on_pick: Callable
 ## Filtrene: racens nøgle ("human" ...) og køn ("f"/"m"); "" = alle.
 var race := ""
 var gender := ""
+## Stilart: "m2", "painted", "sketch" eller "" for alle.
+var style := ""
 var _buttons: Array = []
 var _body: VBoxContainer
 var _grid: GridContainer
 var _win: Control
 var _race_opt: OptionButton
 var _sex_opt: OptionButton
+var _style_opt: OptionButton
 
 
 ## race_id og sex er figurens (fx "r_dwarf" og "f"), som vælges i dropdownene fra start.
@@ -33,7 +36,7 @@ static func open(parent: Node, cur: int, cb: Callable, race_id: String = "", sex
 
 
 func _list() -> Array:
-	return MordorPics.filter_portraits(race, gender)
+	return MordorPics.filter_portraits(race, gender, style)
 
 
 func _ready() -> void:
@@ -58,8 +61,7 @@ func _ready() -> void:
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(row)
-	# Race: hver race + All. Køn: Male, Female + All. Mordor II's portrætter (classic mode)
-	# har ingen race, så der er kun køn.
+	# Race: hver race + All. Køn: Male, Female + All.
 	var rl := UI.label("Race", 15)
 	row.add_child(rl)
 	var ro := OptionButton.new()
@@ -73,11 +75,10 @@ func _ready() -> void:
 		race = "" if i == 0 else String(MordorPics.RACE_KEYS[i - 1])
 		_fill())
 	row.add_child(ro)
+	# Classic mode med Mordor II: start på alle racer, så Mordor II's portrætter (uden race) ses.
 	if MordorPics.m2_mode():
 		race = ""
 		ro.select(0)
-		rl.visible = false
-		ro.visible = false
 	row.add_child(UI.label("Sex", 15))
 	var so := OptionButton.new()
 	so.focus_mode = Control.FOCUS_NONE
@@ -89,6 +90,20 @@ func _ready() -> void:
 		gender = ["", "m", "f"][i]
 		_fill())
 	row.add_child(so)
+	# Stil: Painted/Sketch (eller Mordor II/Sketch i classic mode) + All.
+	row.add_child(UI.label("Style", 15))
+	var sto := OptionButton.new()
+	sto.focus_mode = Control.FOCUS_NONE
+	sto.custom_minimum_size.x = 120
+	var st_keys := [""] + MordorPics.styles()
+	for k in st_keys:
+		sto.add_item("All" if k == "" else MordorPics.style_label(k))
+	sto.select(maxi(0, st_keys.find(style)))
+	sto.item_selected.connect(func(i: int):
+		style = String(st_keys[i])
+		_fill())
+	row.add_child(sto)
+	_style_opt = sto
 	row.add_child(UI.button("None", _pick.bind(MordorPics.NO_PORTRAIT), 90))
 	row.add_child(UI.button("Cancel", close, 120))
 	_race_opt = ro
@@ -126,6 +141,11 @@ func _fill() -> void:
 		(_buttons[focus] as Button).grab_focus.call_deferred()
 	# Vinduet krymper/vokser med indholdet.
 	_win.reset_size.call_deferred()
+
+
+## Numrene på de viste portrætter (til tests).
+func _buttons_n() -> Array:
+	return _list()
 
 
 func _pick(n: int) -> void:
