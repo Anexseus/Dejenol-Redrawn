@@ -199,6 +199,8 @@ const EXACT := {
 	"Original Bugs": "Originalens fejl",
 	"The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat.": "Originalens giftgas- og sporefælde virker bagvendt: uden modstand bliver man aldrig ramt,\nog høj modstand gør det mere sandsynligt. Slå til for at lade modstanden beskytte, som i kamp.",
 	"Busier Store": "Livligere butik",
+	"Equipment Counts for Item Stats": "Udstyr tæller med i tingenes evnekrav",
+	"Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original.": "Evner fra båret udstyr tæller med, når en ting kræver bestemte evner, fx en tomes Int og Wis 10.\nOriginalen bruger kun dine naturlige evner. Slå fra for at spille som originalen.",
 	"Final Boss (Lord of the Deep)": "Slutboss (Lord of the Deep)",
 	"An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original.": "En ekstra slutboss på det dybeste niveau, med en sejrsskærm når han falder.\nOriginalen har ingen slutboss. Slå fra for at spille som originalen.",
 	"The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be.": "Originalen ignorerer monstrets forsvar, når du rammer det (det er altid 0).\nSlå til for at lade det tælle: sværere kampe, som spillet var tænkt.",

@@ -91,6 +91,9 @@ func _ready() -> void:
 	var bs := _check("Busier Store", Display.busy_store, func(on: bool): Display.set_busy_store(on))
 	bs.tooltip_text = "Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."
 	bd.add_child(bs)
+	var gs := _check("Equipment Counts for Item Stats", Display.gear_stats, func(on: bool): Display.set_gear_stats(on))
+	gs.tooltip_text = "Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."
+	bd.add_child(gs)
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool):
 		Display.set_own_pics(on)
 		_redraw_lists())
