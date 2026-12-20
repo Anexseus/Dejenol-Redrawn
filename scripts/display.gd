@@ -17,6 +17,42 @@ static var tavern := true
 static var fix_mdef := false
 ## Ret originalens bagvendte giftgas- og sporefælde (høj modstand beskytter). Til = rettet. Fra som standard, som originalen.
 static var fix_traps := false
+## Flere rettelser af originalens fejl. Alle er fra som standard, så spillet opfører sig som originalen.
+## Et monsters besværgelse lægges oven i slagene før den (originalen: erstatter dem, MONSMOD.BAS:2839).
+static var fix_mon_spell := false
+## En tyv kan også tage tingen på pakkens første plads (originalen: aldrig, MONSMOD.BAS:3351).
+static var fix_theft := false
+## En ledsagers besværgelse prøves mod monstrets immunitet over for magi (originalen: ledsagerens
+## egen, MONSMOD.BAS:2556).
+static var fix_comp_spell := false
+## En ledsagers forstening prøves mod monstrets Constitution (originalen: ledsagerens egen).
+static var fix_comp_stone := false
+## Monsterklassen til et rum vælges efter hver klasses egen vægt (originalen: den første klasse
+## tæller dobbelt, og resten vejes med klassen før, MONSMOD.BAS:1542-1552).
+static var fix_class_odds := false
+## En opgivet quest tager de hits tilbage, et niveau giver (originalen: to for lidt af den
+## tilfældige del, FRMCTYG.BAS:862-885).
+static var fix_forfeit := false
+## Gruppen "Original Bugs" i Options: [indstilling, navn, forklaring]. Begge Options-vinduer
+## bygger gruppen herfra (bug_fix_checks), så de altid viser de samme indstillinger.
+const BUG_FIXES := [
+	["fix_mdef", "Fix: Monster Defense",
+		"The original ignores a monster's defense when you hit it (it is always 0).\nTurn on to let it count: harder fights, as the game was meant to be."],
+	["fix_traps", "Fix: Chest Trap Resistance",
+		"The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat."],
+	["fix_mon_spell", "Fix: Monster Spell Damage",
+		"When several monsters attack you and one of them casts a spell, the original throws away\nthe damage of the blows that came before the spell. Turn on to count both the blows and the spell."],
+	["fix_theft", "Fix: Thief's Reach",
+		"In the original a thieving monster can never take the item in the first slot of your pack.\nTurn on to let it reach every slot."],
+	["fix_comp_spell", "Fix: Companion Spells",
+		"In the original a companion's spell tests the companion's own immunity to magic instead of the monster's:\nan immune companion's spells do nothing, and an immune monster takes them in full. Turn on to test the monster."],
+	["fix_comp_stone", "Fix: Companion Stoning",
+		"When a companion tries to turn a monster to stone, the original tests the companion's own Constitution\ninstead of the monster's. Turn on to test the monster's."],
+	["fix_class_odds", "Fix: Monster Class Odds",
+		"When the original picks the kind of monster for a room, the first kind on its list counts twice,\nand every later kind gets the odds of the kind before it. Turn on to give each kind its own odds."],
+	["fix_forfeit", "Fix: Forfeit Quest Hit Points",
+		"Giving up a quest takes back the hit points of the lost levels. The original takes back two too few\nof the random part (it can even give one back). Turn on to take back what a level-up gives."],
+]
 ## Dybets Herre: en ekstra slutboss på nederste niveau (en tilføjelse; originalen har ingen).
 static var boss := true
 ## Livligere butik: andre eventyrere handler mere med butikken, hver gang gruppen kommer hjem
@@ -71,6 +107,12 @@ static func load_settings() -> void:
 		tavern = bool(d.get("tavern", true))
 		fix_mdef = bool(d.get("fix_mdef", false))
 		fix_traps = bool(d.get("fix_traps", false))
+		fix_mon_spell = bool(d.get("fix_mon_spell", false))
+		fix_theft = bool(d.get("fix_theft", false))
+		fix_comp_spell = bool(d.get("fix_comp_spell", false))
+		fix_comp_stone = bool(d.get("fix_comp_stone", false))
+		fix_class_odds = bool(d.get("fix_class_odds", false))
+		fix_forfeit = bool(d.get("fix_forfeit", false))
 		boss = bool(d.get("boss", true))
 		gear_stats = bool(d.get("gear_stats", false))
 		busy_store = bool(d.get("busy_store", false))
@@ -98,7 +140,7 @@ static func load_settings() -> void:
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
 		f.close()
 
 
@@ -159,6 +201,67 @@ static func set_fix_mdef(on: bool) -> void:
 static func set_fix_traps(on: bool) -> void:
 	fix_traps = on
 	save_settings()
+
+
+static func bug_fix(key: String) -> bool:
+	match key:
+		"fix_mdef":
+			return fix_mdef
+		"fix_traps":
+			return fix_traps
+		"fix_mon_spell":
+			return fix_mon_spell
+		"fix_theft":
+			return fix_theft
+		"fix_comp_spell":
+			return fix_comp_spell
+		"fix_comp_stone":
+			return fix_comp_stone
+		"fix_class_odds":
+			return fix_class_odds
+		"fix_forfeit":
+			return fix_forfeit
+	return false
+
+
+static func set_bug_fix(key: String, on: bool) -> void:
+	match key:
+		"fix_mdef":
+			fix_mdef = on
+		"fix_traps":
+			fix_traps = on
+		"fix_mon_spell":
+			fix_mon_spell = on
+		"fix_theft":
+			fix_theft = on
+		"fix_comp_spell":
+			fix_comp_spell = on
+		"fix_comp_stone":
+			fix_comp_stone = on
+		"fix_class_odds":
+			fix_class_odds = on
+		"fix_forfeit":
+			fix_forfeit = on
+	save_settings()
+
+
+## Afkrydsningsfelterne til gruppen "Original Bugs", i `columns` kolonner (så gruppen ikke
+## bliver højere end skærmen).
+static func bug_fix_checks(columns: int = 1) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = maxi(1, columns)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 6)
+	for f in BUG_FIXES:
+		var key := String(f[0])
+		var c := CheckBox.new()
+		c.text = String(f[1])
+		c.tooltip_text = String(f[2])
+		c.button_pressed = bug_fix(key)
+		c.focus_mode = Control.FOCUS_NONE
+		c.toggled.connect(func(on: bool): set_bug_fix(key, on))
+		grid.add_child(c)
+	return grid
 
 
 static func set_slash_fx(on: bool) -> void:

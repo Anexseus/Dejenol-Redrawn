@@ -139,13 +139,14 @@ func _pic(line: HBoxContainer, m: Dictionary) -> void:
 		line.add_child(tr)
 
 
-func _heal_price(c: Dictionary) -> int:
-	return (int(c["max_hp"]) - int(c["hp"])) * 20
-
-
 func _buy(m: Dictionary, a: String, price: int) -> void:
-	if Game.purse < price or Game.companions.size() >= Game.MAX_COMPANIONS:
-		say(Lang.t("Du har ikke råd."), false)
+	# Først pladsen, så guldet, hver med sin egen besked som i originalen (Confinement.NoRoom og
+	# NotEnoughGold). Før stod der "Du har ikke råd", også når det var pladsen, der manglede.
+	if Game.companions.size() >= Game.MAX_COMPANIONS:
+		say("No more room for companions!", false)
+		return
+	if Game.purse < price:
+		say("Not enough gold!", false)
 		return
 	if DB.mordor_loaded:
 		if Game.pen_count(m, a) <= 0:
@@ -192,19 +193,6 @@ func _realign(i: int, to: String) -> void:
 	Game.pay(Game.active_char(), price)
 	c["align"] = Game.ALIGN_LETTER.find(to)
 	Sound.play("MAGIC2")
-	_refresh()
-	Game.save_game()
-
-
-func _heal(i: int) -> void:
-	var c: Dictionary = Game.companions[i]
-	var price := _heal_price(c)
-	if Game.purse < price:
-		say(Lang.t("Du har ikke råd."), false)
-		return
-	Game.pay(Game.active_char(), price)
-	c["hp"] = c["max_hp"]
-	say(Lang.t("%s er helbredt.") % c["name"])
 	_refresh()
 	Game.save_game()
 

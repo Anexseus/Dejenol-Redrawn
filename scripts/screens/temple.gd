@@ -210,5 +210,7 @@ func _grab(nm: String) -> void:
 		say(Lang.t("En død kan ikke bære nogen."))
 		return
 	var res := Game.pick_up(nm)
+	# Gem med det samme: liget er flyttet fra morguen til den, der bærer det.
+	Game.save_game()
 	_refresh()
 	say(res)

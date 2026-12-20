@@ -22,7 +22,6 @@ func _run() -> void:
 	if cs != "":
 		c[cs] = 10
 	G.party = [c]
-	G.anti_magic = false
 	var e := {"m": 0, "kind": "spell", "id": "test_opening"}
 	G.depth = 0
 	var t: String = G.cast_outside(e)

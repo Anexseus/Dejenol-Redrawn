@@ -46,7 +46,7 @@ func _run() -> void:
 	var town = main.current
 	for tab in ["items", "spells", "companions"]:
 		town.sheets._set_otab(tab); await _wait(2); _collect(root)
-	for p in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern", "inn"]:
+	for p in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(p, {}); await _wait(15); _collect(root); root.get_texture().get_image().save_png("/tmp/da_%s.png" % p)
 	Gm.goto("dungeon", {}); await _wait(15); _collect(root); root.get_texture().get_image().save_png("/tmp/da_dungeon.png")
 	var keys := seen.keys(); keys.sort()

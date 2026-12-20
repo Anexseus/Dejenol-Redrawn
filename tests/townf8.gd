@@ -26,7 +26,7 @@ func _run() -> void:
 	Gm.goto("town", {})
 	await _wait(20)
 	print("town ", main.current.get_script().resource_path.get_file(), " modern ", Dp.modern)
-	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern", "inn"]:
+	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(b, {})
 		await _wait(10)
 		var t = main.current
