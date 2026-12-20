@@ -183,12 +183,13 @@ func _tab_stats(c: Dictionary) -> void:
 				pic.texture = MordorPics.portrait(n)
 			Game.save_game()
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			PortraitPicker.open(pic.get_tree().root, MordorPics.portrait_of(c), set_pic)
+			PortraitPicker.open(pic.get_tree().root, MordorPics.portrait_of(c), set_pic,
+				String(c.get("race", "")), String(c.get("gender", "m")))
 			return
 		var step := -1 if mb.button_index == MOUSE_BUTTON_RIGHT else (1 if mb.button_index == MOUSE_BUTTON_MIDDLE else 0)
 		if step == 0:
 			return
-		set_pic.call(posmod(MordorPics.portrait_of(c) - 1 + step, MordorPics.PORTRAITS) + 1))
+		set_pic.call(MordorPics.step_portrait(MordorPics.portrait_of(c), step)))
 	if pic.texture != null:
 		top.add_child(pic)
 	var tv := UI.vbox(2)

@@ -457,19 +457,80 @@ static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	return tex
 
 
-# --- Portrætter (fra Mordor II) ------------------------------------------------------
-## Mordor II's "Character Sketch": 24 portrætter (MGRAPH32.DLL, bitmap 1-24) i res://portraits.
-## 1-8 er kvinder, 9-24 mænd.
-const PORTRAITS := 24
+# --- Portrætter ---------------------------------------------------------------------
+## 1-24: Mordor II's "Character Sketch" (MGRAPH32.DLL, bitmap 1-24) i res://portraits, 1-8 kvinder og
+## 9-24 mænd. Med egne billeder vises de gamle own_art-portrætter 1-24 i stedet.
+## 25-78: moddens egne raceportrætter uden baggrund (own_art/portraits/races), seks pr. race i
+## RACE_KEYS' rækkefølge: kvinde 1-3 og mand 1-3. De bruges i begge tilstande.
+const M2_PORTRAITS := 24
+const RACE_KEYS := ["human", "elf", "giant", "gnome", "dwarf", "ogre", "morloch", "osiri", "troll"]
+const RACE_FIRST := 25
+const PER_RACE := 6
+const PORTRAITS := RACE_FIRST - 1 + PER_RACE * 9
 static var _portraits := {}
 
 
-static func default_portrait(gender: String) -> int:
-	return 1 if gender == "f" else 9
+## Racens nøgle i RACE_KEYS ud fra race-id'et ("human", "r_human" ...). Ukendte racer bliver mennesker.
+static func race_key(race: String) -> String:
+	var k := race.to_lower().trim_prefix("r_")
+	return k if k in RACE_KEYS else "human"
+
+
+## Raceportrættets nummer: k = 0-2 inden for køn.
+static func race_portrait(race: String, gender: String, k: int = 0) -> int:
+	return RACE_FIRST + RACE_KEYS.find(race_key(race)) * PER_RACE + (3 if gender == "m" else 0) + clampi(k, 0, 2)
+
+
+static func is_race_portrait(n: int) -> bool:
+	return n >= RACE_FIRST and n <= PORTRAITS
+
+
+## Startportrættet for en ny figur: racens første portræt af det køn.
+static func default_portrait(gender: String, race: String = "human") -> int:
+	return race_portrait(race, gender)
+
+
+## De portrætter, man kan vælge imellem. Med egne billeder kun raceportrætterne,
+## ellers også Mordor II's 24 foran dem.
+static func portrait_list() -> Array:
+	var first := RACE_FIRST if (Display.modern or use_own()) else 1
+	return range(first, PORTRAITS + 1)
+
+
+## Racens seks portrætter, eller kun de tre af det ene køn.
+static func race_portraits(race: String, gender: String = "") -> Array:
+	var out := []
+	for g in (["f", "m"] if gender == "" else [gender]):
+		for k in 3:
+			out.append(race_portrait(race, g, k))
+	return out
+
+
+## Tekst til portrættet, fx "Dwarf, Female 2".
+static func portrait_name(n: int) -> String:
+	if not is_race_portrait(n):
+		return "Portrait %d" % n
+	var r := n - RACE_FIRST
+	var sex := "Female" if (r % PER_RACE) < 3 else "Male"
+	return "%s, %s %d" % [String(RACE_KEYS[r / PER_RACE]).capitalize(), Lang.t(sex), (r % 3) + 1]
+
+
+## Det næste (step = 1) eller forrige (step = -1) portræt i listen.
+static func step_portrait(n: int, step: int) -> int:
+	var lst := portrait_list()
+	var i := lst.find(n)
+	if i < 0:
+		return lst[0]
+	return lst[posmod(i + step, lst.size())]
 
 
 static func portrait(n: int) -> Texture2D:
 	n = clampi(n, 1, PORTRAITS)
+	if is_race_portrait(n):
+		var r := n - RACE_FIRST
+		var g := "f" if (r % PER_RACE) < 3 else "m"
+		var name := "portrait_%s_%s%d" % [RACE_KEYS[r / PER_RACE], g, (r % 3) + 1]
+		return _own(OWN_DIR.path_join("portraits/races/%s.png" % name))
 	# Som ikonerne: Modern UI bruger altid vores egne portrætter, klassisk Mordor II's (hvis de findes).
 	if Display.modern or use_own():
 		return _own(OWN_DIR.path_join("portraits/portrait_%d.png" % n))
@@ -538,7 +599,7 @@ static func import_m2(folder: String) -> Dictionary:
 		if img != null:
 			img.save_png(ProjectSettings.globalize_path("%s/m2_icon_%d.png" % [DIR, i]))
 			icons += 1
-	for n in range(1, PORTRAITS + 1):
+	for n in range(1, M2_PORTRAITS + 1):
 		var img := decode_dib(res.get(n, PackedByteArray()))
 		if img != null:
 			img.save_png(ProjectSettings.globalize_path("%s/m2_portrait_%d.png" % [DIR, n]))
@@ -657,5 +718,14 @@ static func decode_dib(b: PackedByteArray) -> Image:
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGB8, rgb)
 
 
+## Figurens portræt. Figurer fra før raceportrætterne (1-24) får racens portræt, når egne
+## billeder bruges, for de gamle egne portrætter kan ikke længere vælges.
 static func portrait_of(c: Dictionary) -> int:
-	return int(c.get("portrait", default_portrait(String(c.get("gender", "m")))))
+	var g := String(c.get("gender", "m"))
+	var race := String(c.get("race", "human"))
+	var n := int(c.get("portrait", 0))
+	if is_race_portrait(n):
+		return n
+	if n >= 1 and n <= M2_PORTRAITS and not (Display.modern or use_own()):
+		return n
+	return default_portrait(g, race)
