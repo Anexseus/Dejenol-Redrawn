@@ -66,6 +66,11 @@ func _run() -> void:
 		ok = false
 	d._pad_toggle_sheet()
 	await _wait(3)
+	# Spell-ikonerne (own_art/icons/spells) findes og kan hentes.
+	var MPi = load("res://scripts/mordor_pics.gd")
+	if MPi.spell_icon("s1") == null or MPi.spell_icon("s93_102") == null or not MPi.has_spell_icons():
+		print("FEJL: spell-ikonerne mangler")
+		ok = false
 	# Buffer-hjulet: venstre pind skubbes (man går med D-pad'en).
 	var PadA = load("res://scripts/pad.gd")
 	PadA.active = true

@@ -45,6 +45,8 @@ func _ready() -> void:
 		var icon: Texture2D = null
 		if String(e["kind"]) != "spell" and Display.item_icons():
 			icon = MordorPics.item_icon(String(e["id"]))
+		elif String(e["kind"]) == "spell" and Display.modern:
+			icon = MordorPics.spell_icon(String(e["id"]))
 		list.add_item(String(e["label"]), icon)
 	if entries.is_empty():
 		list.add_item(Lang.t("Ingen besværgelser eller eliksirer."))

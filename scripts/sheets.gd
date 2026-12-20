@@ -976,6 +976,7 @@ func _obj_spells(c: Dictionary) -> void:
 		_changed())
 	top.add_child(UI.expand(opt))
 	spell_list = ItemList.new()
+	spell_list.fixed_icon_size = Vector2i(26, 26)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UI.INFO_BG
 	sb.border_color = UI.SHADOW
@@ -991,7 +992,8 @@ func _obj_spells(c: Dictionary) -> void:
 		spell_rows.append(sid)
 		var bi := Game.buffer_index(c, "spell", sid)
 		var tag := ("[%s] " % (str(bi + 1) if bi < 9 else "0")) if bi >= 0 else ""
-		spell_list.add_item("%s%s   (Lev %d, %d points)" % [tag, sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)])
+		spell_list.add_item("%s%s   (Lev %d, %d points)" % [tag, sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)],
+			MordorPics.spell_icon(String(sid)) if Display.modern else null)
 	if spell_rows.is_empty():
 		spell_list.add_item(Lang.t("(ingen besværgelser)"))
 		spell_list.set_item_disabled(0, true)
