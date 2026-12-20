@@ -42,9 +42,7 @@ var ex_b := ""
 ## Hovedmenuens knapper i rækkefølge (til controller-menuen): {text, cb, btn}.
 var _entries: Array = []
 ## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
-var pad_menu: PadBuilding
 var pad_opts: PadOptions
-var pad_bg: Control
 var reopen_options := false
 var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
 
@@ -143,7 +141,7 @@ func _ready() -> void:
 	dbox = UI.vbox(6)
 	UI.window_body(dialog).add_child(dbox)
 	if UI.pad_ui:
-		_build_pad_menu(cc, bl)
+		_pad_glow()
 
 	_start_update_check()
 	if reopen_options:
@@ -183,9 +181,6 @@ func _open_dialog(title: String, width: int = 460) -> void:
 	dbox.custom_minimum_size.x = width
 	menu.visible = false
 	overlay.visible = true
-	if pad_menu != null:
-		pad_menu.visible = false
-		pad_bg.visible = false
 	confirm_delete = false
 	dlg_msg = UI.wrap_label("", 14, UI.BAD)
 	dialog.reset_size()
@@ -193,12 +188,9 @@ func _open_dialog(title: String, width: int = 460) -> void:
 
 func _close() -> void:
 	overlay.visible = false
-	menu.visible = pad_menu == null
+	menu.visible = true
 	dlg_name = ""
-	if pad_menu != null:
-		pad_menu.visible = true
-		pad_bg.visible = true
-		pad_menu.refresh()
+	_refocus()
 
 
 ## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
@@ -1473,119 +1465,56 @@ func relayout() -> void:
 	Game.goto.call_deferred("title", {"options": pad_opts != null})
 
 
-func _build_pad_menu(cc: Control, bl: Control) -> void:
-	cc.visible = false
-	for n in [cc, bl]:
-		n.set_meta("pad_hidden", true)
-	for ch in get_children():
-		if ch != overlay:
-			ch.set_meta("pad_hidden", true)
-	pad_bg = Control.new()
-	pad_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pad_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad_bg.set_meta("pad_hidden", true)
-	var art := MordorPics.ui_texture("menu")
-	if art != null:
-		var tr := TextureRect.new()
-		tr.texture = art
-		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.modulate = Color(0.5, 0.5, 0.5)
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pad_bg.add_child(tr)
-	add_child(pad_bg)
-	move_child(pad_bg, overlay.get_index())
-	pad_menu = PadBuilding.new()
-	pad_menu.set_meta("pad_hidden", true)
-	add_child(pad_menu)
-	move_child(pad_menu, overlay.get_index())
-	pad_menu.setup(self, "Dejenol Redrawn", "")
-	pad_menu.offset_bottom = -14
+## Controller: hovedmenuen beholder sit eget layout; den valgte knap får en guldglød,
+## der holder sig inden for mellemrummet til nabo-knapperne (6 px).
+const GLOW := 5
+var _last_btn: Button
 
 
-func pad_gold() -> bool:
-	return false
-
-
-func pad_no_chars() -> void:
-	pass
-
-
-func pad_back() -> bool:
-	return true
-
-
-func pad_back_text() -> String:
-	return "-"
-
-
-func pad_tabs() -> Array:
-	return [["menu", Lang.t("Hovedmenu")]]
-
-
-func pad_rows(_tab: String) -> Array:
-	var out := []
-	if Updater.last_info.get("newer", false):
-		out.append({"text": Updater._t("Update available: %s", "Ny version: %s") % String(Updater.last_info["tag"]),
-			"key": "update", "col": UI.GOOD.lightened(0.3), "cb": _show_update.bind(Updater.last_info)})
+func _pad_glow() -> void:
 	for e in _entries:
 		var b: Button = e["btn"]
-		out.append({"text": tr(String(e["text"])), "key": String(e["text"]), "cb": e["cb"], "dim": b.disabled})
-	return out
+		b.focus_mode = Control.FOCUS_ALL
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.draw.connect(_draw_glow.bind(b))
+		b.focus_entered.connect(_glow_changed.bind(b))
+		b.focus_exited.connect(_glow_changed.bind(b))
+		b.pressed.connect(func(): _last_btn = b)
+	for e in _entries:
+		if not (e["btn"] as Button).disabled:
+			(e["btn"] as Button).call_deferred("grab_focus")
+			break
 
 
-func pad_detail(_tab: String, r: Dictionary) -> Variant:
-	var key := String(r.get("key", ""))
-	if key.begins_with("Run "):
-		var c: Dictionary = Game.roster.get(Game.loaded, {})
-		var v := UI.vbox(10)
-		var pic := TextureRect.new()
-		pic.texture = MordorPics.portrait(MordorPics.portrait_of(c)) if not c.is_empty() else null
-		pic.custom_minimum_size = Vector2(150, 150)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		v.add_child(pic)
-		var t := RichTextLabel.new()
-		t.bbcode_enabled = true
-		t.fit_content = true
-		t.add_theme_color_override("default_color", PadHud.TEXT)
-		t.add_theme_font_size_override("normal_font_size", 17)
-		t.add_theme_font_size_override("bold_font_size", 22)
-		var b := "[b]%s[/b]\n" % Game.loaded
-		if not c.is_empty():
-			b += "%s %s, level %d\n%s" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"],
-				int(c["level"]), Game.where_text(c)]
-		b += "\n\n" + Lang.t("Tryk A for at gå ned i byen med karakteren.")
-		t.text = b
-		v.add_child(t)
-		return v
-	return Lang.t(String(PAD_INFO.get(key, "")))
+func _glow_changed(b: Button) -> void:
+	b.self_modulate = Color(1.18, 1.12, 0.95) if b.has_focus() else Color.WHITE
+	b.queue_redraw()
 
 
-const PAD_INFO := {
-	"Create a Character": "Lav en ny karakter: race, køn, alignment, portræt og stat points.",
-	"Load Character": "Vælg en af dine karakterer, så den kan spilles.",
-	"Unload Character": "Læg karakteren fra dig og vælg en anden.",
-	"Exchange Items": "Flyt guld og ting mellem to af dine karakterer.",
-	"Change Password": "Skift karakterens kode.",
-	"Delete Character": "Slet en karakter for altid.",
-	"Character List": "Se alle dine karakterer, deres level og hvor de er.",
-	"Hall of Records": "De bedste karakterer og de største bedrifter.",
-	"Manual": "Spillets manual. Vælg et emne med pinden, og rul i teksten med højre pind.",
-	"HelpLesson": "Kort hjælp til at komme i gang.\n\nMed controller: venstre pind går og drejer, A handler, X kaster besværgelser og bruger ting (hold X for buffers), Y samler op, L3 åbner karakter og taske, LB/RB træder til siden, Start åbner Game Options.",
-	"Options...": "Lyd, skærm, spil og rettelser af fejl i originalen.",
-	"Exit": "Afslut spillet.",
-	"About...": "Om Dejenol Redrawn.",
-}
+func _draw_glow(b: Button) -> void:
+	if not b.has_focus():
+		return
+	var r := Rect2(Vector2.ZERO, b.size)
+	for i in range(GLOW, 0, -1):
+		var a := 0.75 * (1.0 - float(i - 1) / GLOW)
+		b.draw_rect(r.grow(i), Color(1.0, 0.62, 0.12, a * 0.7), false, 1.0)
+	b.draw_rect(r.grow(-1.5), Color(1.0, 0.88, 0.4), false, 2.0)
 
 
-func pad_actions(_tab: String, r: Dictionary) -> Array:
-	if r.is_empty() or bool(r.get("dim", false)):
-		return []
-	var cb: Callable = r.get("cb", Callable())
-	return [["A", "Choose", cb]]
+## Efter en dialog: markér den knap, der åbnede den (ellers den første).
+func _refocus() -> void:
+	if not UI.pad_ui:
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and f.is_visible_in_tree():
+		return
+	if is_instance_valid(_last_btn) and _last_btn.is_visible_in_tree():
+		_last_btn.call_deferred("grab_focus")
+		return
+	for e in _entries:
+		if not (e["btn"] as Button).disabled:
+			(e["btn"] as Button).call_deferred("grab_focus")
+			return
 
 
 func _show_pad_options() -> void:
@@ -1612,14 +1541,11 @@ func _show_pad_options() -> void:
 			_show_options(true),
 	})
 	add_child(pad_opts)
-	if pad_menu != null:
-		pad_menu.visible = false
 
 
 func _close_pad_options() -> void:
 	if pad_opts != null:
 		pad_opts.queue_free()
 		pad_opts = null
-	if pad_menu != null and not overlay.visible:
-		pad_menu.visible = true
-		pad_menu.refresh()
+	if not overlay.visible:
+		_refocus()

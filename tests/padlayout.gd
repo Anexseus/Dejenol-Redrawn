@@ -36,7 +36,9 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_dungeon.png")
-	# Karakterark (L3)
+	# Karakterark (L3), med et par ting i tasken.
+	for id in DBn.ITEMS.keys().slice(0, 4):
+		Gm.party[0]["bag"].append(String(id))
 	d._pad_toggle_sheet()
 	await _wait(10)
 	await RenderingServer.frame_post_draw
@@ -44,12 +46,21 @@ func _run() -> void:
 	if d.pad_sheet_ui == null or not d.pad_sheet_ui.visible:
 		print("FEJL: controller-arket blev ikke vist")
 		ok = false
+	# A på en ting i tasken tager den på (Wear), som Use/Wear med musen.
+	var nbag: int = Gm.party[0]["bag"].size()
+	var ab := InputEventJoypadButton.new()
+	ab.button_index = JOY_BUTTON_A
+	ab.pressed = true
+	Input.parse_input_event(ab)
+	await _wait(4)
+	if Gm.party[0]["bag"].size() != nbag - 1:
+		print("FEJL: A tog ikke tingen på (%d -> %d)" % [nbag, Gm.party[0]["bag"].size()])
+		ok = false
 	for t in d.pad_sheet_ui.TABS.size():
 		d.pad_sheet_ui.step_tab(1)
-		await _wait(2)
-		if t == 1:
-			await RenderingServer.frame_post_draw
-			root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_sheet2.png")
+		await _wait(3)
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_sheet_%d.png" % ((t + 1) % d.pad_sheet_ui.TABS.size()))
 	if d.pad_sheet_ui.cur != "items":
 		print("FEJL: fanerne går ikke rundt")
 		ok = false

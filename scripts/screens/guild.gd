@@ -325,6 +325,11 @@ func pad_tabs() -> Array:
 	return [["guilds", "Guilds"]]
 
 
+## Controlleren starter på det gilde, karakteren er med i.
+func pad_start_key(_tab: String) -> Variant:
+	return String(Game.active_char().get("guild", ""))
+
+
 func pad_rows(_tab: String) -> Array:
 	var c := Game.active_char()
 	var out := []

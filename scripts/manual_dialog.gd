@@ -125,6 +125,11 @@ func pad_gold() -> bool:
 	return false
 
 
+# Emnetitlerne er korte; tabellerne i teksten skal have pladsen.
+func pad_list_ratio() -> float:
+	return 0.5
+
+
 func pad_no_chars() -> void:
 	pass
 

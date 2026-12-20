@@ -6,10 +6,12 @@ extends Control
 ##   pad_tabs() -> [[id, titel], ...]
 ##   pad_rows(tab) -> [{"text", "sub", "icon", "dim", "col", "adjust": Callable(d), "key"}, ...]
 ##   pad_detail(tab, row) -> String (BBCode)
+##   (valgfri) pad_list_ratio() -> float: listens bredde i forhold til detaljerne (standard 1.15)
 ##   pad_actions(tab, row) -> [[knap, tekst, Callable], ...]   (knap: "A", "X", "Y", "R3")
 ##   pad_back() -> bool   (valgfri: B fortryder noget i bygningen i stedet for at gå ud)
 ##   pad_message() -> String  (valgfri: bygningens seneste besked)
 ##   pad_gold() -> bool  (valgfri: false skjuler guldet i skiltet, fx i Options og manualen)
+##   pad_start_key(tab) -> Variant  (valgfri: rækken, der er markeret, når skærmen åbner)
 ##   pad_no_alpha()  (valgfri: listen er ikke alfabetisk, så ◀▶ springer ikke til næste bogstav)
 ##   pad_no_chars()  (valgfri: findes den, vises "LT RT Other character" ikke)
 ## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
@@ -40,6 +42,8 @@ var _tex_keep: Array = []
 ## Rækkeikoner, der endnu ikke er hentet: række -> TextureRect. Hentes få pr. billede,
 ## nærmest markeringen først, så lange lister (Seer) åbner med det samme.
 var _icon_wait := {}
+## Første gang listen fyldes, markeres host.pad_start_key(tab), hvis den findes (fx dit eget gilde).
+var _start_pending := true
 const ICONS_PER_FRAME := 8
 
 
@@ -103,7 +107,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	v.add_child(UI.expand(body))
 	var lp := _panel()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lp.size_flags_stretch_ratio = 1.15
+	lp.size_flags_stretch_ratio = float(host.call("pad_list_ratio")) if host.has_method("pad_list_ratio") else 1.15
 	body.add_child(lp)
 	list_scroll = ScrollContainer.new()
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -136,6 +140,8 @@ func setup(h: Node, title: String, pic: String) -> void:
 	pchip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(pchip)
 	prompts = UI.hbox(18)
+	# Fast højde, så listen ikke hopper, når en linje ingen knapper har (fx en grå menulinje).
+	prompts.custom_minimum_size.y = 28
 	pchip.add_child(prompts)
 	tabs = host.call("pad_tabs")
 	tab = String(tabs[0][0]) if not tabs.is_empty() else ""
@@ -173,6 +179,13 @@ func refresh() -> void:
 			if _row_key(i) == keep:
 				sel = i
 				break
+	if _start_pending:
+		_start_pending = false
+		if host.has_method("pad_start_key"):
+			var want: Variant = host.call("pad_start_key", tab)
+			for i in rows.size():
+				if _row_key(i) == want:
+					sel = i
 	_fill_rows()
 	_show_sel()
 
@@ -353,6 +366,10 @@ func _fill_prompts() -> void:
 	var back := String(host.call("pad_back_text")) if host.has_method("pad_back_text") else ""
 	if back != "-":
 		list.append(["B", back if back != "" else "Leave"])
+	if list.is_empty():
+		var na := UI.label(Lang.t("Ikke muligt lige nu"), 15, PadHud.DIM)
+		na.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		prompts.add_child(na)
 	for e in list:
 		var row := UI.hbox(5)
 		for k in String(e[0]).split(" "):

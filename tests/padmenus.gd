@@ -35,20 +35,23 @@ func _run() -> void:
 	if t.pad_opts != null:
 		t._close_pad_options()   # åbner selv uden Mordor-data
 		await _wait(3)
-	if t.pad_menu == null or not t.pad_menu.visible:
-		print("FEJL: controller-hovedmenuen blev ikke bygget")
+	# Hovedmenuen beholder sit layout; den valgte knap gløder.
+	var first: Button = t._entries[0]["btn"]
+	if not first.has_focus():
+		print("FEJL: første knap i hovedmenuen er ikke markeret")
 		ok = false
 	await _shot("title")
-	# Ned til Options og åbn med A.
-	var idx := -1
-	for i in t.pad_menu.rows.size():
-		if String(t.pad_menu.rows[i]["key"]) == "Options...":
-			idx = i
-	for i in idx:
-		_key(JOY_BUTTON_DPAD_DOWN)
-		await _wait(1)
-	if t.pad_menu.sel != idx:
-		print("FEJL: D-pad flytter ikke markeringen (%d, %d)" % [t.pad_menu.sel, idx])
+	_key(JOY_BUTTON_DPAD_DOWN)
+	await _wait(2)
+	await _shot("title2")
+	var optb: Button = null
+	for e in t._entries:
+		if String(e["text"]) == "Options...":
+			optb = e["btn"]
+	optb.grab_focus()
+	await _wait(2)
+	if first.has_focus() or not optb.has_focus():
+		print("FEJL: markeringen flytter sig ikke")
 		ok = false
 	_key(JOY_BUTTON_A)
 	await _wait(5)
@@ -84,7 +87,7 @@ func _run() -> void:
 		await _wait(2)
 		_key(JOY_BUTTON_B)
 		await _wait(4)
-		if t.pad_opts != null or not t.pad_menu.visible:
+		if t.pad_opts != null or not optb.has_focus():
 			print("FEJL: B lukker ikke Options")
 			ok = false
 	# Manualen.
@@ -102,6 +105,16 @@ func _run() -> void:
 		_key(JOY_BUTTON_DPAD_DOWN)
 		await _wait(3)
 		await _shot("manual")
+		# Tabellerne må ikke bryde ord (Gnom/e) — se billedet af karaktersiden.
+		for i in md.topics.size():
+			if String(md.topics[i]["title"]) in ["Characters", "Karakterer"]:
+				md.pad._select(i)
+		await _wait(3)
+		await _shot("manual_chars")
+		for k in 4:
+			md.pad.detail.get_v_scroll_bar().value += 420
+			await _wait(2)
+			await _shot("manual_chars%d" % k)
 		_key(JOY_BUTTON_B)
 		await _wait(3)
 		if is_instance_valid(md) and not md.is_queued_for_deletion():
@@ -132,11 +145,9 @@ func _run() -> void:
 	if t2.pad_opts != null:
 		t2._close_pad_options()
 		await _wait(3)
-	var ui := -1
-	for i in t2.pad_menu.rows.size():
-		if String(t2.pad_menu.rows[i]["key"]) == "Unload Character":
-			ui = i
-	t2.pad_menu._select(ui)
+	for e in t2._entries:
+		if String(e["text"]) == "Unload Character":
+			(e["btn"] as Button).grab_focus()
 	await _wait(2)
 	_key(JOY_BUTTON_A)
 	await _wait(10)

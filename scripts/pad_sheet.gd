@@ -1,360 +1,456 @@
 class_name PadSheet
 extends Control
-## Karakterark og taske i controller-layoutet (dybet og byen). Faner med LB/RB, anden karakter
-## med LT/RT, B lukker. Indholdet er de samme Sheets som i det almindelige layout, bare lagt i
-## et nyt skelet: portrætkort til venstre, listen i midten og detaljerne til højre.
+## Karakterark og taske i controller-layoutet (dybet og byen), bygget som bygningerne
+## (PadBuilding): faner med LB/RB, en liste til venstre, detaljer til højre og knapperne nederst.
+## Anden karakter med LT/RT, B eller L3 lukker. Handlingerne er de samme som i Sheets
+## (Use/Wear, Drop, Give to, Set Buffer, Cast), men valg sker i listen i stedet for i menuer.
 
 const TABS := [["items", "Bag"], ["spells", "Spells"], ["stats", "Stats"], ["buffers", "Buffers"],
 	["resist", "Resist."], ["guild", "Guild"], ["char", "Char"], ["look", "Look"], ["comp", "Companions"]]
-const OBJ_TABS := ["items", "spells", "comp"]
 
 var sheets: Sheets
 var cur := "items"
-var tab_row: HBoxContainer
-var who_box: HBoxContainer
-var left: PanelContainer
-var mid: PanelContainer
-var right: PanelContainer
-var prompts: HBoxContainer
-var _cbody: Control
-var _obody: Control
-var _hooked_items: ItemList
-var _hooked_spells: ItemList
+var pad: PadBuilding
+## Et valg, der venter (Give to, Set Buffer, Drop?): {title, info, options: [[tekst, Callable]]}.
+var _pick := {}
+var _msg := ""
 
 
 func setup(s: Sheets) -> void:
 	sheets = s
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.015, 0.01, 0.82)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.02, 0.015, 0.01, 0.9)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.set_meta("pad_hidden", true)
 	add_child(bg)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_right"]:
-		margin.add_theme_constant_override(side, 40)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	add_child(margin)
-	var v := UI.vbox(10)
-	margin.add_child(v)
-	# Øverst: fanerne (LB/RB) og hvem arket viser (LT/RT).
-	var top := UI.hbox(12)
-	v.add_child(top)
-	var tchip := PadHud.chip()
-	top.add_child(tchip)
-	tab_row = UI.hbox(6)
-	tchip.add_child(tab_row)
-	top.add_child(UI.expand(Control.new()))
-	var wchip := PadHud.chip()
-	top.add_child(wchip)
-	who_box = UI.hbox(8)
-	wchip.add_child(who_box)
-	# Midten: portrætkort, liste og detaljer.
-	var body := UI.hbox(12)
-	v.add_child(UI.expand(body))
-	left = PanelContainer.new()
-	var tb := PadHud.box("frame_card", 26, [16, 16, 16, 16])
-	if tb != null:
-		left.add_theme_stylebox_override("panel", tb)
-	left.custom_minimum_size.x = 250
-	body.add_child(left)
-	mid = UI.window("")
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid.size_flags_stretch_ratio = 1.3
-	body.add_child(mid)
-	right = UI.window("")
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(right)
-	# De to Sheets-vinduers indhold flyttes herind; deres egne fanerækker skjules.
-	_cbody = UI.window_body(sheets.char_win).get_child(0)
-	_obody = UI.window_body(sheets.obj_win).get_child(0)
-	sheets.tab_rows.visible = false
-	sheets.obj_tabs.visible = false
-	# Nederst: knapperne.
-	var pchip := PadHud.chip()
-	pchip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(pchip)
-	prompts = UI.hbox(18)
-	pchip.add_child(prompts)
+	# Sheets' egne vinduer bruges ikke her; deres beskeder går stadig til skærmens log.
 	visible = false
+
+
+func _ensure_pad() -> void:
+	if pad != null:
+		return
+	pad = PadBuilding.new()
+	pad.focus_mode = Control.FOCUS_ALL   # så main.gd har noget at markere, mens arket er åbent
+	add_child(pad)
+	pad.setup(self, _title(), "")
+	pad.offset_bottom = -6
+
+
+func _title() -> String:
+	var c := Game.active_char()
+	if not c.has("name"):
+		return ""
+	return "%s   ·   %s %s %d" % [c["name"], DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])]
 
 
 func open() -> void:
 	visible = true
-	_show_tab()
-	focus_first()
+	_pick = {}
+	_msg = ""
+	_ensure_pad()
+	refresh()
 
 
 func close() -> void:
 	visible = false
-	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	if fo != null:
-		fo.release_focus()
+	_pick = {}
 
 
 func focus_first() -> void:
-	var f := first_focus()
-	if f != null:
-		f.grab_focus()
+	if pad != null and visible:
+		pad.grab_focus()
 
 
 func first_focus() -> Control:
-	var lst: Control = sheets.item_list if cur == "items" else (sheets.spell_list if cur == "spells" else null)
-	if lst != null and is_instance_valid(lst) and lst.is_visible_in_tree():
-		if lst is ItemList and (lst as ItemList).item_count > 0 and (lst as ItemList).get_selected_items().is_empty():
-			(lst as ItemList).select(0)
-			(lst as ItemList).item_selected.emit(0)
-		return lst
-	var f := Pad.first_focusable(mid)
-	return f if f != null else Pad.first_focusable(right)
+	return pad if visible else null
 
 
-## Efter en handling (fx en eliksir): kun kortet og navnet; listerne beholder markeringen.
+## Efter en handling (fx en eliksir i kamp).
 func update() -> void:
-	if visible:
-		_fill_who()
-		_fill_left()
+	if visible and pad != null:
+		pad.refresh()
 
 
-## Efter LT/RT: tegn det hele om.
+## Efter LT/RT: anden karakter.
 func refresh() -> void:
-	if not visible:
+	if not visible or pad == null:
 		return
-	_show_tab()
+	_pick = {}
+	pad.title_lbl.text = _title()
+	pad.refresh()
 
 
 func step_tab(d: int) -> void:
-	var i := 0
-	for k in TABS.size():
-		if TABS[k][0] == cur:
-			i = k
-	cur = String(TABS[posmod(i + d, TABS.size())][0])
-	_show_tab()
-	focus_first()
+	_ensure_pad()
+	pad.step_tab(d)
 
 
-func _show_tab() -> void:
-	var obj := cur in OBJ_TABS
-	if obj:
-		sheets.otab = cur
-		if sheets.tab != "misc":
-			sheets.tab = "misc"
-			sheets.info_text = ""
-			sheets.info_item = ""
-	else:
-		sheets.tab = cur
-	sheets.refresh()
-	_put(_obody if obj else _cbody, mid)
-	if obj:
-		_put(_cbody, right)
-	right.visible = obj
-	UI.set_window_title(mid, _tab_name(cur))
-	UI.set_window_title(right, Lang.t("Detaljer") if obj else "")
-	Pad.enable_focus(mid)
-	Pad.enable_focus(right)
-	_hook_lists()
-	_fill_tabs()
-	_fill_who()
-	_fill_left()
-	_fill_prompts()
+## Er et valg åbent? Så tager B det i stedet for at lukke arket.
+func busy() -> bool:
+	return not _pick.is_empty()
 
 
-func _put(node: Control, win: PanelContainer) -> void:
-	var dest := UI.window_body(win)
-	if node.get_parent() == dest:
+## Knapperne tages af PadBuilding; skærmen tager selv L3 og LT/RT.
+func handle(_event: InputEvent) -> bool:
+	return false
+
+
+func _say(t: String) -> void:
+	if t == "":
 		return
-	if node.get_parent() != null:
-		node.get_parent().remove_child(node)
-	dest.add_child(node)
+	_msg = t
+	if sheets != null and sheets.say_fn.is_valid():
+		sheets.say_fn.call(t)
 
 
-func _tab_name(t: String) -> String:
+func _changed() -> void:
+	Game.save_game()
+	if sheets != null and sheets.changed_fn.is_valid():
+		sheets.changed_fn.call()
+
+
+# --- PadBuilding-værten ------------------------------------------------------
+
+func pad_no_chars() -> void:
+	pass   # LT/RT vises af vores egne knapper nedenfor
+
+
+func pad_tab_icon(_id: String) -> Texture2D:
+	return null
+
+
+func pad_message() -> String:
+	return _msg
+
+
+func pad_back() -> bool:
+	if not _pick.is_empty():
+		_pick = {}
+		return true
+	var scr := get_parent()
+	while scr != null and not scr.has_method("_pad_toggle_sheet"):
+		scr = scr.get_parent()
+	if scr != null:
+		scr.call("_pad_toggle_sheet")
+	return true
+
+
+func pad_back_text() -> String:
+	return "Cancel" if not _pick.is_empty() else "Close"
+
+
+func pad_tabs() -> Array:
+	var out := []
 	for e in TABS:
-		if e[0] == t:
-			return String(e[1])
-	return t
+		out.append([e[0], String(e[1])])
+	return out
 
 
-## Markeres en ting eller besværgelse, vises den med det samme til højre (som Info).
-func _hook_lists() -> void:
-	var il := sheets.item_list
-	if il != null and is_instance_valid(il) and il != _hooked_items:
-		_hooked_items = il
-		il.item_selected.connect(func(_i: int):
-			if visible and cur == "items":
-				sheets.call("_item_info"))
-	var sl := sheets.spell_list
-	if sl != null and is_instance_valid(sl) and sl != _hooked_spells:
-		_hooked_spells = sl
-		sl.item_selected.connect(func(_i: int):
-			if visible and cur == "spells":
-				sheets.call("_spell_info", true))
-		sl.item_activated.connect(func(_i: int):
-			if visible and cur == "spells":
-				sheets.call("_spell_cast"))
-
-
-func _fill_tabs() -> void:
-	UI.clear(tab_row)
-	tab_row.add_child(PadHud.glyph("LB", 14))
-	for e in TABS:
-		var on := String(e[0]) == cur
-		var l := UI.label(String(e[1]), 16 if on else 14, UI.SKIN_TITLE if on else PadHud.DIM)
-		if on:
-			l.add_theme_color_override("font_outline_color", Color(0.4, 0.25, 0.05))
-			l.add_theme_constant_override("outline_size", 3)
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tab_row.add_child(l)
-	tab_row.add_child(PadHud.glyph("RB", 14))
-
-
-func _fill_who() -> void:
-	UI.clear(who_box)
-	if Game.party.size() > 1:
-		who_box.add_child(PadHud.glyph("LT", 14))
-	var n := UI.label(String(Game.active_char().get("name", "")), 17, UI.SKIN_TITLE)
-	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	who_box.add_child(n)
-	if Game.party.size() > 1:
-		var k := UI.label("%d/%d" % [Game.active + 1, Game.party.size()], 13, PadHud.DIM)
-		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		who_box.add_child(k)
-		who_box.add_child(PadHud.glyph("RT", 14))
-
-
-func _fill_left() -> void:
-	UI.clear(left)
+func pad_rows(tab: String) -> Array:
+	cur = tab
 	var c := Game.active_char()
 	if not c.has("name"):
-		return
-	var v := UI.vbox(6)
-	left.add_child(v)
-	var pic := TextureRect.new()
-	pic.texture = MordorPics.portrait(MordorPics.portrait_of(c))
-	pic.custom_minimum_size = Vector2(150, 150)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if not c["alive"]:
-		pic.modulate = Color(0.4, 0.4, 0.4)
-	v.add_child(pic)
-	var nm := UI.label(String(c["name"]), 20, UI.SKIN_TITLE)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.clip_text = true
-	v.add_child(nm)
-	var sub := UI.label("%s %s %d" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])],
-		14, PadHud.DIM)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	var st := Game.status_text(c)
-	if st != "OK":
-		var sl := UI.label(st, 14, Color(1.0, 0.5, 0.4))
-		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(sl)
-	v.add_child(_stat_line("HP", "%d / %d" % [int(c["hp"]), int(c["max_hp"])]))
-	v.add_child(PadHud.bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17)))
-	var mmax := Game.max_mp_total(c)
-	if mmax > 0:
-		v.add_child(_stat_line("MP", "%d / %d" % [int(c["mp"]), mmax]))
-		v.add_child(PadHud.bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84)))
-	v.add_child(_stat_line("Gold", str(int(c.get("gold", 0)))))
-	var pack: Array = c.get("bag", [])
-	v.add_child(_stat_line("Bag", "%d" % pack.size()))
-
-
-func _stat_line(a: String, b: String) -> Control:
-	var h := UI.hbox(6)
-	h.add_child(UI.expand(UI.label(a, 14, PadHud.DIM)))
-	var r := UI.label(b, 14, PadHud.TEXT)
-	r.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	h.add_child(r)
-	return h
-
-
-func _fill_prompts() -> void:
-	UI.clear(prompts)
-	var list := []
-	match cur:
+		return []
+	if not _pick.is_empty():
+		var out := []
+		var opts: Array = _pick["options"]
+		for i in opts.size():
+			out.append({"text": String(opts[i][0]), "key": "pick%d" % i, "pick": i})
+		return out
+	match tab:
 		"items":
-			list = [["A", "Use / Wear"], ["Y", "Give to…"], ["X", "Set buffer…"], ["R3", "Drop"]]
+			return _item_rows(c)
 		"spells":
-			list = [["A", "Cast"], ["X", "Set buffer…"]]
-	list += [["LB RB", "Tab"], ["LT RT", "Other character"], ["B", "Back"]]
-	for e in list:
-		var row := UI.hbox(5)
-		for k in String(e[0]).split(" "):
-			row.add_child(PadHud.glyph(k, 14))
-		var l := UI.label(String(e[1]), 14, PadHud.TEXT)
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(l)
-		prompts.add_child(row)
+			return _spell_rows(c)
+		"buffers":
+			return _buffer_rows(c)
+		"comp":
+			var out := []
+			var comps: Array = c.get("companions", [])
+			for i in comps.size():
+				var m: Dictionary = comps[i]
+				out.append({"text": "%d. %s" % [i + 1, Game.comp_name(m)], "key": "c%d" % i, "comp": i,
+					"sub": "%d/%d" % [int(m["hp"]), int(m["max_hp"])], "icon_fn": MordorPics.monster_texture.bind(m)})
+			return out
+	return _info_rows(tab, c)
 
 
-## Er en menu eller et spørgsmål fra arket åbent (Give to, buffer, Drop)? Så styrer det knapperne.
-func busy() -> bool:
-	for l in [sheets.item_list, sheets.spell_list]:
-		if l == null or not is_instance_valid(l):
+# --- Taske ---------------------------------------------------------------------
+
+func _item_rows(c: Dictionary) -> Array:
+	var out := []
+	for slot in DB.SLOTS:
+		var id := String(c.get(slot, ""))
+		if id == "":
 			continue
-		for ch in l.get_children():
-			if ch is Window and (ch as Window).visible:
-				return true
-	return false
+		var wl := Game.worn_id_level(c, slot)
+		var nm := String(DB.ITEMS[id]["name"]) if wl >= 3 else Game.label_for_level(id, wl)
+		var chs := ""
+		if Game.full_charges(id) > 0 and wl >= 3:
+			chs = " [%d]" % int(c.get("eqch", {}).get(slot, Game.full_charges(id)))
+		var cursed := bool(c.get("cursed", {}).get(slot, false))
+		out.append({"text": nm + chs, "key": "slot:" + slot, "kind": "slot", "slot": slot, "id": id, "wl": wl,
+			"sub": Lang.t("Forbandet") if cursed else Lang.t("Båret"),
+			"col": Color(1.0, 0.6, 0.5) if cursed else Color(1.0, 0.86, 0.55),
+			"icon_fn": MordorPics.item_icon.bind(id, wl < 2)})
+	var pack: Array = c["bag"]
+	for k in pack.size():
+		var id := String(pack[k])
+		var lv := Game.id_level_at(c, k)
+		var nm := String(DB.ITEMS[id]["name"]) if lv >= 3 else Game.label_for_level(id, lv)
+		out.append({"text": nm + Game.charge_suffix(c, k), "key": "bag:%d:%s" % [k, id], "kind": "bag", "id": id,
+			"k": k, "lv": lv, "icon_fn": MordorPics.item_icon.bind(id, lv < 2)})
+	return out
 
 
-## Controllerens knapper med arket åbent. LT/RT og B/L3 tager skærmen selv. true = brugt.
-func handle(event: InputEvent) -> bool:
-	var b := event as InputEventJoypadButton
-	if b == null or not b.pressed:
-		return false
-	match b.button_index:
-		JOY_BUTTON_LEFT_SHOULDER:
-			step_tab(-1)
-			return true
-		JOY_BUTTON_RIGHT_SHOULDER:
-			step_tab(1)
-			return true
-		JOY_BUTTON_Y:
-			if cur == "items" and _list_ok(sheets.item_list):
-				sheets.call("_item_give", sheets.item_list)
-				return true
-		JOY_BUTTON_RIGHT_STICK:
-			if cur == "items" and _list_ok(sheets.item_list):
-				sheets.call("_item_drop")
-				return true
-		JOY_BUTTON_X:
-			_buffer_menu()
-			return true
-	return false
+## Sheets' handlinger læser den valgte linje i item_list; her får de en lille liste med netop
+## den linje, så Use/Wear og Take off opfører sig præcis som med musen.
+func _sheets_item(r: Dictionary) -> void:
+	sheets.item_list = ItemList.new()
+	sheets.item_list.add_item("x")
+	sheets.item_list.select(0)
+	var row := {"kind": String(r["kind"]), "id": String(r["id"])}
+	if r.has("k"):
+		row["k"] = int(r["k"])
+	if r.has("slot"):
+		row["slot"] = String(r["slot"])
+	sheets.item_rows = [row]
 
 
-func _list_ok(l: ItemList) -> bool:
-	return l != null and is_instance_valid(l) and l.is_visible_in_tree() and not l.get_selected_items().is_empty()
+func _item_actions(c: Dictionary, r: Dictionary) -> Array:
+	var out := []
+	var id := String(r["id"])
+	if String(r["kind"]) == "slot":
+		out.append(["A", "Take off", func():
+			_sheets_item(r)
+			sheets.call("_item_equip")])
+		if Game.item_spell(id) != "":
+			out.append(["Y", "Use", func():
+				_sheets_item(r)
+				sheets.call("_item_use")])
+	else:
+		var lab := "Wear" if Game.item_slot(id) != "" and Game.item_spell(id) == "" else "Use"
+		out.append(["A", lab, func():
+			_sheets_item(r)
+			sheets.call("_item_use")])
+		var others: Array = Game.party.filter(func(pc): return pc != c)
+		if not others.is_empty():
+			out.append(["Y", "Give to…", func(): _pick_give(c, r, others)])
+		out.append(["R3", "Drop", func(): _pick_drop(c, r)])
+	if bool(sheets.call("_bufferable", id)):
+		out.append(["X", "Set buffer…", func(): _pick_buffer(c, "item", id, Game.item_label(id))])
+	return out
 
 
-## X: læg den markerede ting eller besværgelse på en buffer (samme menu som højreklik).
-func _buffer_menu() -> void:
-	var kind := ""
-	var id := ""
-	var host: ItemList = null
-	if cur == "items" and _list_ok(sheets.item_list):
-		var r: Dictionary = sheets.call("_sel_item")
-		if r.is_empty() or String(r["kind"]) == "hands":
-			return
-		id = String(r["id"])
-		if not bool(sheets.call("_bufferable", id)):
-			sheets.say_fn.call(Lang.t("Den ting kan ikke lægges på en buffer."))
-			return
-		kind = "item"
-		host = sheets.item_list
-	elif cur == "spells" and _list_ok(sheets.spell_list):
-		id = String(sheets.call("_sel_spell"))
-		kind = "spell"
-		host = sheets.spell_list
-	if id == "":
-		return
-	var pm: PopupMenu = sheets.call("_buffer_submenu", kind, id)
-	pm.process_mode = Node.PROCESS_MODE_ALWAYS
-	pm.popup_hide.connect(pm.queue_free, CONNECT_DEFERRED)
-	host.add_child(pm)
-	pm.popup(Rect2i(Vector2i(host.get_screen_position() + Vector2(40, 40)), Vector2i.ZERO))
+func _pick_give(c: Dictionary, r: Dictionary, others: Array) -> void:
+	var opts := []
+	for pc in others:
+		var to: Dictionary = pc
+		opts.append([String(to["name"]), func():
+			_say(ItemDrag.give(ItemDrag.payload(c, int(r["k"])), to, sheets.give_check))
+			_changed()])
+	_pick = {"title": Lang.t("Giv %s til hvem?") % String(r["text"]), "options": opts}
+
+
+func _pick_drop(c: Dictionary, r: Dictionary) -> void:
+	_pick = {"title": Lang.t("Smid %s væk? Den er væk for altid.") % String(r["text"]), "options": [
+		[Lang.t("Nej, behold den"), func(): pass],
+		[Lang.t("Ja, smid den væk"), func():
+			if Game.is_paralyzed(c):
+				_say(Lang.t("%s er lammet og kan ikke røre sine ting.") % c["name"])
+				return
+			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]}
+
+
+func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> void:
+	var opts := []
+	for i in Game.BUFFER_COUNT:
+		var n := i
+		var txt := Game.buffer_text(c, i)
+		opts.append(["%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"], func():
+			Game.set_buffer(c, n, kind, id)
+			_say(Lang.t("%s ligger nu på buffer %d hos %s.") % [label, n + 1, c["name"]])
+			_changed()])
+	_pick = {"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts}
+
+
+# --- Besværgelser ----------------------------------------------------------------
+
+func _spell_rows(c: Dictionary) -> Array:
+	var out := []
+	for sid in Game.spells_for(c):
+		var sp: Dictionary = DB.SPELLS[sid]
+		var bi := Game.buffer_index(c, "spell", sid)
+		var tag := ("[%s] " % (str(bi + 1) if bi < 9 else "0")) if bi >= 0 else ""
+		out.append({"text": tag + String(sp["name"]), "key": "sp:" + String(sid), "sid": String(sid),
+			"sub": "%d MP" % Game.spell_cost(c, sp)})
+	return out
+
+
+func _spell_detail(c: Dictionary, sid: String) -> String:
+	var sp: Dictionary = DB.SPELLS[sid]
+	var mc := int(sp.get("mclass", -1))
+	var kind := String(sp.get("type", ""))
+	return "[b]%s[/b]\n\nClass: %s\nPoints: %d (you have %d)\nLevel: %d\n\n%s" % [sp["name"],
+		Sheets.SPELL_CLASSES[mc] if mc >= 0 and mc < Sheets.SPELL_CLASSES.size() else "-",
+		Game.spell_cost(c, sp), int(c["mp"]), int(sp.get("level", 1)),
+		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
+
+
+# --- Buffers ---------------------------------------------------------------------
+
+func _buffer_rows(c: Dictionary) -> Array:
+	var out := []
+	for i in Game.BUFFER_COUNT:
+		var txt := Game.buffer_text(c, i)
+		out.append({"text": "%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"],
+			"key": "b%d" % i, "buf": i, "dim": txt == ""})
+	return out
+
+
+# --- Stats, Resist., Guild, Char og Look: Sheets' egne linjer, læst som rækker ----
+
+func _info_rows(tab: String, c: Dictionary) -> Array:
+	var s := Sheets.new()
+	s.char_box = UI.vbox(2)
+	match tab:
+		"stats":
+			s.call("_tab_stats", c)
+		"resist":
+			s.call("_tab_resist", c)
+		"guild":
+			s.call("_tab_guild", c)
+		"char":
+			s.call("_tab_char", c)
+		"look":
+			s.call("_tab_look")
+	var box: Control = s.char_box
+	s.free()
+	var out := []
+	if tab == "stats":
+		out.append({"text": Lang.t("Portræt"), "key": "portrait", "sub": "◀▶",
+			"adjust": func(d: int):
+				c["portrait"] = MordorPics.step_portrait(MordorPics.portrait_of(c), d)
+				Game.save_game()
+				if pad != null:
+					pad.call_deferred("refresh")})
+	_collect(box, out)
+	box.free()
+	for i in out.size():
+		if not (out[i] as Dictionary).has("key"):
+			out[i]["key"] = "%s%d" % [tab, i]
+	return out
+
+
+func _texts(n: Node, acc: Array) -> void:
+	if n is TextureRect:
+		return   # portrættet (og dets "No portrait")
+	if n is Label:
+		var t := (n as Label).text.strip_edges()
+		if t != "":
+			acc.append(t)
+	elif n is LineEdit:
+		var t := (n as LineEdit).text.strip_edges()
+		if t != "":
+			acc.append(t)
+	for ch in n.get_children():
+		_texts(ch, acc)
+
+
+func _collect(n: Node, out: Array) -> void:
+	for ch in n.get_children():
+		if ch is HSeparator or ch is TextureRect:
+			continue
+		if ch is VBoxContainer:
+			_collect(ch, out)
+			continue
+		var acc := []
+		_texts(ch, acc)
+		if acc.is_empty():
+			continue
+		var head := ch is Label and acc.size() == 1 and not (ch as Label).text.begins_with(" ")
+		var r := {"text": String(acc[0]), "sub": "  ".join(acc.slice(1))}
+		if head:
+			r["col"] = UI.SKIN_TITLE
+		out.append(r)
+
+
+# --- Detaljer og knapper -----------------------------------------------------------
+
+func pad_detail(tab: String, r: Dictionary) -> Variant:
+	var c := Game.active_char()
+	if not _pick.is_empty():
+		return "[b]%s[/b]" % String(_pick["title"])
+	if r.is_empty() or not c.has("name"):
+		return ""
+	match tab:
+		"items":
+			var known := int(r.get("lv", r.get("wl", 3))) >= 3
+			return PadBuilding.item_card(String(r["id"]), known, int(r.get("lv", r.get("wl", -1))))
+		"spells":
+			return _spell_detail(c, String(r["sid"]))
+		"buffers":
+			return Lang.t("Hold X i dybet for at åbne hjulet med dine buffers, og vælg en med pinden.") + "\n\n" \
+				+ Lang.t("Læg ting og besværgelser på en buffer med X under Bag og Spells. R3 tømmer bufferen her.")
+		"comp":
+			var comps: Array = c.get("companions", [])
+			var i := int(r["comp"])
+			if i < comps.size():
+				var m: Dictionary = comps[i]
+				return "[b]%s[/b]\n\nLP %d/%d\n\n%s" % [Game.comp_name(m), int(m["hp"]), int(m["max_hp"]),
+					Lang.t("Tryk A for at se mere om ledsageren.")]
+	if String(r.get("key", "")) == "portrait":
+		var v := UI.vbox(10)
+		var pic := TextureRect.new()
+		pic.texture = MordorPics.portrait(MordorPics.portrait_of(c))
+		pic.custom_minimum_size = Vector2(220, 220)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		v.add_child(pic)
+		var l := UI.label(Lang.t("Skift portræt med ◀▶."), 17, PadHud.TEXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+		return v
+	return "[b]%s[/b]\n%s" % [String(r.get("text", "")), String(r.get("sub", ""))]
+
+
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	var c := Game.active_char()
+	if not _pick.is_empty():
+		if r.is_empty():
+			return []
+		var opt: Array = (_pick["options"] as Array)[int(r["pick"])]
+		var cb: Callable = opt[1]
+		return [["A", "Choose", func():
+			_pick = {}
+			cb.call()]]
+	if r.is_empty() or not c.has("name"):
+		return []
+	match tab:
+		"items":
+			return _item_actions(c, r)
+		"spells":
+			var sid := String(r["sid"])
+			return [["A", "Cast", func():
+				sheets.spell_list = ItemList.new()
+				sheets.spell_list.add_item("x")
+				sheets.spell_list.select(0)
+				sheets.spell_rows = [sid]
+				sheets.call("_spell_cast")],
+				["X", "Set buffer…", func(): _pick_buffer(c, "spell", sid, String(DB.SPELLS[sid]["name"]))]]
+		"buffers":
+			if bool(r.get("dim", false)):
+				return []
+			var n := int(r["buf"])
+			return [["R3", "Clear", func():
+				Game.clear_buffer(c, n)
+				_changed()]]
+		"comp":
+			var comps: Array = c.get("companions", [])
+			var i := int(r["comp"])
+			if i < comps.size():
+				return [["A", "Info", func(): sheets.show_companion(c, comps[i])]]
+	return []
