@@ -43,6 +43,7 @@ var ex_b := ""
 var _entries: Array = []
 ## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
 var pad_opts: PadOptions
+var pad_create: PadCreate
 var reopen_options := false
 var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
 
@@ -188,6 +189,10 @@ func _open_dialog(title: String, width: int = 460) -> void:
 
 func _close() -> void:
 	overlay.visible = false
+	dialog.visible = true
+	if pad_create != null:
+		pad_create.queue_free()
+		pad_create = null
 	menu.visible = true
 	dlg_name = ""
 	_refocus()
@@ -844,6 +849,11 @@ func _show_create() -> void:
 	dbox.add_child(dlg_msg)
 	_buttons([["Save Character", _save_character], ["Exit", _close]])
 	_reset_stats()
+	if UI.pad_ui:
+		# Controller: egen skærm (PadCreate), der styrer felterne i den skjulte dialog.
+		dialog.visible = false
+		pad_create = PadCreate.make(self)
+		add_child(pad_create)
 
 
 func _portrait_grid() -> void:

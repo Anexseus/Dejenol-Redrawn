@@ -120,6 +120,48 @@ func _run() -> void:
 		if is_instance_valid(md) and not md.is_queued_for_deletion():
 			print("FEJL: B lukker ikke manualen")
 			ok = false
+	# Create Character med controller: egen skærm, ◀▶ skifter race, A åbner tastaturet.
+	t._show_create()
+	await _wait(6)
+	if t.pad_create == null:
+		print("FEJL: Create Character har ikke controller-udgaven")
+		ok = false
+	else:
+		var r0: int = t.race_opt.selected
+		t.pad_create.pad._select(1)   # Race
+		await _wait(2)
+		_key(JOY_BUTTON_DPAD_RIGHT)
+		await _wait(3)
+		if t.race_opt.selected == r0 and t.race_opt.item_count > 1:
+			print("FEJL: ◀▶ skifter ikke race")
+			ok = false
+		t.pad_create.pad._select(0)   # Navn
+		await _wait(2)
+		_key(JOY_BUTTON_A)
+		await _wait(4)
+		if not load("res://scripts/pad_keyboard.gd").is_open(self):
+			print("FEJL: A åbner ikke skærmtastaturet")
+			ok = false
+		await _shot("keyboard")
+		_key(JOY_BUTTON_A)   # Q (stort, første bogstav)
+		await _wait(2)
+		_key(JOY_BUTTON_DPAD_RIGHT)
+		await _wait(1)
+		_key(JOY_BUTTON_A)   # w
+		await _wait(2)
+		_key(JOY_BUTTON_START)
+		await _wait(4)
+		if t.name_edit.text != "Qw":
+			print("FEJL: tastaturet skrev ikke navnet (%s)" % t.name_edit.text)
+			ok = false
+		t.pad_create.pad.step_tab(1)
+		await _wait(3)
+		await _shot("create")
+		_key(JOY_BUTTON_B)
+		await _wait(4)
+		if t.pad_create != null or t.overlay.visible:
+			print("FEJL: B lukker ikke Create Character")
+			ok = false
 	# Game Options inde i spillet.
 	var stats := {"str": 17, "int": 16, "wis": 16, "con": 16, "cha": 15, "dex": 17}
 	var c: Dictionary = Gm.create_character("Aldric", root.get_node("DB").RACES.keys()[0], Gm.start_guild(), stats, "good")

@@ -229,6 +229,18 @@ func _overlay_open() -> bool:
 class PadWatch extends Node:
 	func _input(event: InputEvent) -> void:
 		Pad.note_input(event)
+		# Controller: A på et tekstfelt åbner skærmtastaturet.
+		var jb := event as InputEventJoypadButton
+		if jb == null or not jb.pressed or jb.button_index != JOY_BUTTON_A:
+			return
+		var le := get_viewport().gui_get_focus_owner() as LineEdit
+		for w in get_viewport().get_embedded_subwindows():
+			if w.visible and w.gui_get_focus_owner() is LineEdit:
+				le = w.gui_get_focus_owner() as LineEdit
+		if le == null or not le.editable or not le.is_visible_in_tree() or PadKeyboard.is_open(get_tree()):
+			return
+		get_viewport().set_input_as_handled()
+		PadKeyboard.for_line_edit(le)
 
 
 var _relayout_wait := 0.0
