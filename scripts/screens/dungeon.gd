@@ -122,7 +122,7 @@ func _ready() -> void:
 	if start_msg != "":
 		msg(start_msg)
 	if pad_mode and (not keep_log or _log_hist.size() <= 1):
-		msg(Lang.t("[color=#a09070]Controller: venstre pind = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, L3 = karakter og taske.[/color]"))
+		msg(Lang.t("[color=#a09070]Controller: D-pad = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, venstre pind = buffer-hjulet, L3 = karakter og taske.[/color]"))
 	elif not keep_log or _log_hist.size() <= 1:
 		msg(Lang.t("[color=#606060]Styring: W/S eller pile = frem/tilbage, A/D = drej, Q/E = sidelæns, ")
 		+ Lang.t("Mellemrum = trapper, F = angrib, O = åbn kiste.[/color]"))
@@ -1260,6 +1260,22 @@ var pad_sheet_ui: PadSheet
 var pad_mode := false   # denne skærm er bygget med controller-layoutet
 
 
+## Controller: et vindue (UI.window) i controllerens mørke ramme med guldtitel i stedet for
+## originalens blå titelbjælke. Afløses af egne billeder, når ChatGPT har lavet dem.
+func _pad_frame(w: PanelContainer) -> void:
+	var pb := PadHud.box("panel_dark", 40, [14, 10, 14, 14])
+	if pb != null:
+		w.add_theme_stylebox_override("panel", pb)
+	var bar := w.get_child(0).get_child(0) as PanelContainer
+	bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var tl: Label = bar.get_node("Title")
+	tl.add_theme_color_override("font_color", Color(1.0, 0.83, 0.42))
+	tl.add_theme_font_size_override("font_size", 15)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		UI.window_body(w).add_theme_constant_override(side, 2)
+
+
 func _build_pad_hud() -> void:
 	compact = true
 	desk = Control.new()
@@ -1362,6 +1378,7 @@ func _build_pad_hud() -> void:
 	map_win.offset_right = -12
 	map_win.offset_top = 12
 	map_win.offset_bottom = 248
+	_pad_frame(map_win)
 	view_frame.add_child(map_win)
 	automap = Automap.new()
 	automap.set("dungeon", self)
@@ -1432,11 +1449,11 @@ func _pad_update_prompts() -> void:
 	if pad_sheet:
 		list = [["B", "Close"], ["LT RT", "Other character"]]
 	elif in_combat:
-		list = [["A", "Fight"], ["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
+		list = [["A", "Fight"], ["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
 		if not (combat.get("join_offer") as Array).is_empty():
 			list.push_front(["R3", "Accept join"])
 	else:
-		list = [["X", "Cast / Use…"], ["X", "Hold: Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
+		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["VIEW", "Big map"], ["MENU", "Game Options"]]
 	PadHud.fill_prompts(pad_prompts, list)
 
@@ -1508,26 +1525,32 @@ func _pad_toggle_sheet() -> void:
 
 
 # --- Buffer-hjulet (controller-layout) ------------------------------------------------
-## Hold X: hjulet med den valgte karakters buffers. Pinden peger, slip X bruger bufferen,
-## B fortryder. Et kort tryk på X åbner Cast/Use-menuen som før.
+## Venstre pind: hjulet med den valgte karakters buffers åbner, når pinden skubbes. Pinden
+## peger, og når den slippes, bruges bufferen. B fortryder. X åbner Cast/Use-menuen.
+## Man går med D-pad'en; venstre pind bruges kun til hjulet (efter Christians ønske).
 
-const WHEEL_HOLD := 0.3
 var wheel: BufferWheel
-var _x_down := false
-var _x_time := 0.0
+var _wheel_block := false   # efter B: hjulet åbner først igen, når pinden har været i midten
 
 
-func _wheel_tick(delta: float) -> void:
-	if not _x_down:
+func _wheel_tick(_delta: float) -> void:
+	if not pad_mode or not Pad.active:
 		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
 	if wheel == null:
-		_x_time += delta
-		if _x_time >= WHEEL_HOLD and not Game.party.is_empty() and _overlay() == null:
+		if v.length() < 0.3:
+			_wheel_block = false
+		elif v.length() >= 0.6 and not _wheel_block and not Game.party.is_empty() and _overlay() == null:
 			_wheel_open()
+			wheel.set_dir(v)
 		return
-	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_Y))
-	if v.length() < 0.5:
-		v = Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
+	if v.length() < 0.3:
+		# Pinden sluppet: brug den buffer, den pegede på (tomt felt = ingenting).
+		var n := wheel.chosen()
+		_wheel_close()
+		if n >= 0:
+			_hotkey(n)
+		return
 	wheel.set_dir(v)
 
 
@@ -1548,23 +1571,14 @@ func _wheel_close() -> void:
 ## X sluppet, B, D-pad og pinde, mens hjulet er åbent. true = hændelsen er brugt.
 func _wheel_event(event: InputEvent) -> bool:
 	var b := event as InputEventJoypadButton
-	if b != null and b.button_index == JOY_BUTTON_X and not b.pressed and _x_down:
-		_x_down = false
-		if wheel == null:
-			if _overlay() == null:
-				_spell_button()
-			return true
-		var n := wheel.chosen()
-		_wheel_close()
-		if n >= 0:
-			_hotkey(n)
-		return true
+	var mo := event as InputEventJoypadMotion
 	if wheel == null:
-		return false
+		# Venstre pind går ikke længere; den åbner hjulet (_wheel_tick).
+		return mo != null and mo.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and _overlay() == null
 	if b != null and b.pressed:
 		match b.button_index:
 			JOY_BUTTON_B:
-				_x_down = false
+				_wheel_block = true
 				_wheel_close()
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP:
 				wheel.step(-1)
@@ -1572,8 +1586,7 @@ func _wheel_event(event: InputEvent) -> bool:
 				wheel.step(1)
 		return true
 	# Pindene styrer hjulet, ikke gruppen.
-	return event is InputEventJoypadMotion and (event as InputEventJoypadMotion).axis in \
-		[JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+	return mo != null and mo.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
 
 
 ## Med karakterarket åbent: B/L3 lukker, LT/RT skifter karakter. Resten styrer vinduerne.
@@ -2265,14 +2278,67 @@ func _big_map_gone(w: Control) -> void:
 		automap.queue_redraw()
 
 
+var _bm_step: Callable
+var _bm_show: Callable
+var _bm_zoom: Callable
+
+
+## Controller med det store kort åbent: LB/RB niveau, LT/RT zoom, Y det nuværende, B lukker.
+## true = knappen er brugt.
+func _pad_big_map(event: InputEvent) -> bool:
+	if not pad_mode or big_map == null or not is_instance_valid(big_map):
+		return false
+	var b := event as InputEventJoypadButton
+	if b != null and b.pressed:
+		match b.button_index:
+			JOY_BUTTON_LEFT_SHOULDER:
+				_bm_step.call(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_bm_step.call(1)
+			JOY_BUTTON_Y:
+				_bm_show.call(Game.depth)
+				_center_big_map.call_deferred()
+			JOY_BUTTON_B, JOY_BUTTON_BACK:
+				_close_big_map()
+			_:
+				return false
+		return true
+	var mo := event as InputEventJoypadMotion
+	if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if mo.axis_value < 0.5:
+			_trig[mo.axis] = false
+		elif not bool(_trig.get(mo.axis, false)):
+			_trig[mo.axis] = true
+			_bm_zoom.call(0.8 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1.25)
+		return true
+	return mo != null and mo.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+
+
+## Højre pind ruller det store kort (kaldes hver frame).
+func _pad_pan_big_map(delta: float) -> void:
+	if not pad_mode or big_scroll == null or not is_instance_valid(big_scroll):
+		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_Y))
+	if v.length() < 0.25:
+		return
+	big_scroll.scroll_horizontal += int(v.x * 900.0 * delta)
+	big_scroll.scroll_vertical += int(v.y * 900.0 * delta)
+
+
 func _open_big_map() -> void:
 	if big_map != null and is_instance_valid(big_map):
 		big_map.queue_free()
 	# Et flytbart vindue lidt større end minimappet, som erstatter det, mens det er åbent.
 	var win := UI.window("Automap")
-	UI.place(win, 0.50, 0.0, 1.0, 0.72)
-	add_child(win)
-	WinLayout.manage(win, "dungeon", "bigmap")
+	if pad_mode:
+		# Controller: stort kort midt på billedet i controllerens ramme; knapperne er LB/RB osv.
+		UI.place(win, 0.2, 0.02, 0.8, 1.0 - PAD_STRIP - 0.02)
+		_pad_frame(win)
+		add_child(win)
+	else:
+		UI.place(win, 0.50, 0.0, 1.0, 0.72)
+		add_child(win)
+		WinLayout.manage(win, "dungeon", "bigmap")
 	big_map = win
 	Game.big_map_on = true
 	map_win.visible = false
@@ -2328,6 +2394,29 @@ func _open_big_map() -> void:
 	var scroll := ScrollContainer.new()
 	big_scroll = scroll
 	body.add_child(UI.expand(scroll))
+	_bm_step = step
+	_bm_show = show
+	_bm_zoom = func(f: float) -> void:
+		am.set("cell", clampf(float(am.get("cell")) * f, 8.0, 48.0))
+		am.custom_minimum_size = Vector2.ZERO
+		am.queue_redraw()
+	if pad_mode:
+		bar.visible = false
+		scroll.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)
+		scroll.get_h_scroll_bar().self_modulate = Color(1, 1, 1, 0)
+		var pc := PadHud.chip()
+		pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		body.add_child(pc)
+		var pr := UI.hbox(16)
+		pc.add_child(pr)
+		for e in [["LB RB", "Level"], ["LT RT", "Zoom"], ["RS", "Move map"], ["Y", "Current"], ["B", "Close"]]:
+			var row := UI.hbox(5)
+			for k in String(e[0]).split(" "):
+				row.add_child(PadHud.glyph(k, 13))
+			var l := UI.label(String(e[1]), 15, PadHud.TEXT)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(l)
+			pr.add_child(row)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.5, 0.5, 0.5)
 	scroll.add_theme_stylebox_override("panel", bg)
@@ -3564,6 +3653,9 @@ func _pad_event(event: InputEvent) -> void:
 		return
 	if _overlay() != null:
 		return
+	if _pad_big_map(event):
+		get_viewport().set_input_as_handled()
+		return
 	var big_open := big_map != null and is_instance_valid(big_map)
 	var mo2 := event as InputEventJoypadMotion
 	if mo2 != null:
@@ -3611,12 +3703,7 @@ func _pad_event(event: InputEvent) -> void:
 			elif in_combat:
 				act = func(): combat.call("set_mode", Game.active, "none")
 		JOY_BUTTON_X:
-			if pad_mode:
-				# Kort tryk = Cast/Use-menuen, holdt nede = buffer-hjulet (_wheel_event/_wheel_tick).
-				_x_down = true
-				_x_time = 0.0
-			else:
-				act = _spell_button
+			act = _spell_button
 		JOY_BUTTON_Y:
 			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pickup
 		JOY_BUTTON_LEFT_SHOULDER:
@@ -3649,11 +3736,12 @@ var _pad_group := -1
 ## D-pad og venstre pind holdes nede: gå/drej igen og igen, som når en tast holdes.
 func _pad_move(delta: float) -> void:
 	_wheel_tick(delta)
+	_pad_pan_big_map(delta)
 	if wheel != null or not Pad.active or _overlay() != null:
 		return
 	var dev := _pad_dev
-	var y := Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
-	var x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
+	var y := 0.0 if pad_mode else Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
+	var x := 0.0 if pad_mode else Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
 	if absf(x) < 0.5 and absf(y) < 0.5:
 		_stick_dir = -1
 	_pad_wait = maxf(0.0, _pad_wait - delta)

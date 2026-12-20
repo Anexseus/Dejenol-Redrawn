@@ -33,6 +33,7 @@ var list_box: VBoxContainer
 var list_scroll: ScrollContainer
 var detail: RichTextLabel
 var detail_box: VBoxContainer
+var detail_pic: TextureRect   # pad_detail_pic(tab, row) -> Texture2D (valgfri), over teksten
 var msg_lbl: Label
 var prompts: HBoxContainer
 var _actions: Array = []
@@ -120,6 +121,12 @@ func setup(h: Node, title: String, pic: String) -> void:
 	body.add_child(rp)
 	var rv := UI.vbox(8)
 	rp.add_child(rv)
+	detail_pic = TextureRect.new()
+	detail_pic.custom_minimum_size = Vector2(0, 150)
+	detail_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	detail_pic.visible = false
+	rv.add_child(detail_pic)
 	detail = RichTextLabel.new()
 	detail.bbcode_enabled = true
 	detail.fit_content = false
@@ -335,6 +342,8 @@ func _show_sel() -> void:
 		detail.visible = true
 		detail_box.visible = false
 		detail.text = String(dres)
+	detail_pic.texture = host.call("pad_detail_pic", tab, r) as Texture2D if host.has_method("pad_detail_pic") and not r.is_empty() else null
+	detail_pic.visible = detail_pic.texture != null and detail.visible
 	_actions = host.call("pad_actions", tab, r)
 	gold_lbl.text = Lang.t("Guld: %s   Bank: %s") % [Game.fmt(Game.gold), Game.fmt(Game.bank_gold)]
 	if host.has_method("pad_message"):

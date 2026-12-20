@@ -286,11 +286,12 @@ func _spell_rows(c: Dictionary) -> Array:
 		var bi := Game.buffer_index(c, "spell", sid)
 		var tag := ("[%s] " % (str(bi + 1) if bi < 9 else "0")) if bi >= 0 else ""
 		out.append({"text": tag + String(sp["name"]), "key": "sp:" + String(sid), "sid": String(sid),
-			"sub": "%d MP" % Game.spell_cost(c, sp)})
+			"sub": "%d MP" % Game.spell_cost(c, sp),
+			"icon_fn": MordorPics.spell_icon.bind(String(sid)) if MordorPics.has_spell_icons() else Callable()})
 	return out
 
 
-func _spell_detail(c: Dictionary, sid: String) -> String:
+static func _spell_detail(c: Dictionary, sid: String) -> String:
 	var sp: Dictionary = DB.SPELLS[sid]
 	var mc := int(sp.get("mclass", -1))
 	var kind := String(sp.get("type", ""))

@@ -28,6 +28,9 @@ func _ready() -> void:
 	z_index = 50
 	_was_paused = get_tree().paused
 	get_tree().paused = true
+	if UI.pad_ui:
+		_build_pad()
+		return
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.35)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -169,6 +172,8 @@ func _show(i: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if pad != null:
+		return   # PadBuilding styrer controlleren
 	var jb := event as InputEventJoypadButton
 	if jb != null and jb.pressed:
 		match jb.button_index:
@@ -193,3 +198,82 @@ func _input(event: InputEvent) -> void:
 	if k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close()
+
+
+# --- Controller (UI.pad_ui): som bygningerne, monstre og ting som faner ------------------
+
+var pad: PadBuilding
+
+
+func _build_pad() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.6)
+	shade.custom_minimum_size = get_viewport().get_visible_rect().size
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.set_meta("pad_hidden", true)
+	add_child(shade)
+	pad = PadBuilding.new()
+	var vs := get_viewport().get_visible_rect().size
+	pad.custom_minimum_size = Vector2(minf(vs.x * 0.9, 1300.0), vs.y * 0.86)
+	add_child(pad)
+	pad.setup(self, "The Library", "")
+
+
+func pad_gold() -> bool:
+	return false
+
+
+func pad_no_chars() -> void:
+	pass
+
+
+func pad_back() -> bool:
+	close()
+	return true
+
+
+func pad_back_text() -> String:
+	return "Close"
+
+
+func pad_tabs() -> Array:
+	return [["monsters", "Monsters"], ["items", "Items"]]
+
+
+func pad_rows(tab: String) -> Array:
+	var out := []
+	for e in known_entries(tab):
+		var r := {"text": String(e[0]), "key": str(e[1]), "id": e[1]}
+		if tab == "items":
+			r["icon_fn"] = MordorPics.item_icon.bind(String(e[1]), Game.id_level(String(e[1])) < 2)
+		out.append(r)
+	return out
+
+
+func pad_message() -> String:
+	return Lang.t("Biblioteket deles af alle dine karakterer. Monstre kommer ind, når I ser dem for hvad de er; ting, når de er næsten eller helt identificeret.")
+
+
+func _monster(ref: int) -> Dictionary:
+	for m in Game.monster_table():
+		if int(m.get("ref", -1)) == ref:
+			return m
+	return {}
+
+
+func pad_detail(tab: String, r: Dictionary) -> String:
+	if r.is_empty():
+		return "Nothing has been recorded yet."
+	var t := Game.lib_monster_text(_monster(int(r["id"]))) if tab == "monsters" else Game.lib_item_text(String(r["id"]))
+	return t.replace("[", "[lb]")
+
+
+func pad_detail_pic(tab: String, r: Dictionary) -> Texture2D:
+	if tab == "monsters":
+		var m := _monster(int(r["id"]))
+		return MordorPics.monster_texture(m) if not m.is_empty() else null
+	return MordorPics.item_icon(String(r["id"]), Game.id_level(String(r["id"])) < 2)
+
+
+func pad_actions(_tab: String, _r: Dictionary) -> Array:
+	return []

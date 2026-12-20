@@ -481,3 +481,69 @@ class CardBox extends StyleBox:
 	func _draw(ci: RID, rect: Rect2) -> void:
 		RenderingServer.canvas_item_add_texture_rect(ci, rect.grow(-7.0), bg.get_rid())
 		frame.draw(ci, rect)
+
+
+## Controller: små Ja/Nej- og beskedvinduer (AcceptDialog/ConfirmationDialog) i samme stil som
+## resten af controller-layoutet: mørk ramme uden titelbjælke og luk-kryds, titlen i guld og
+## knapperne med A/B-mærker. Har vinduet kun tekst, gør A altid OK og B altid Annullér.
+static func style_dialog(d: AcceptDialog) -> void:
+	if d == null or d.has_meta("pad_styled"):
+		return
+	d.set_meta("pad_styled", true)
+	var custom := false
+	for ch in d.get_children():
+		if ch is Control:
+			custom = true
+	var title := String(d.title)
+	d.borderless = true
+	var pb := box("panel_dark", 40, [30, 24, 30, 22])
+	if pb != null:
+		d.add_theme_stylebox_override("panel", pb)
+	var lbl := d.get_label()
+	lbl.add_theme_color_override("font_color", TEXT)
+	lbl.add_theme_font_size_override("font_size", 17)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if title != "" and not custom:
+		# Titlen i guld over teksten (Label kan ikke blande farver, så to labels i en boks).
+		var v := UI.vbox(8)
+		var tl := UI.label(title.capitalize() if title == title.to_upper() else title, 19, Color(1.0, 0.83, 0.42))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(tl)
+		var body := UI.label(d.dialog_text, 17, TEXT)
+		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.autowrap_mode = lbl.autowrap_mode
+		if lbl.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			body.custom_minimum_size.x = 420
+		v.add_child(body)
+		lbl.visible = false
+		d.add_child(v)
+		custom = false
+	var buttons: Array = [[d.get_ok_button(), "A"]]
+	if d is ConfirmationDialog:
+		buttons.append([(d as ConfirmationDialog).get_cancel_button(), "B"])
+	var hb := d.get_ok_button().get_parent()
+	for b in hb.get_children():
+		if b is Button and b != d.get_ok_button() and not (d is ConfirmationDialog and b == (d as ConfirmationDialog).get_cancel_button()):
+			buttons.append([b, "B"])
+	var plate := box2("tab_plate", 18, 10, [46, 6, 18, 6])
+	for e in buttons:
+		var b: Button = e[0]
+		if plate != null:
+			for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+				b.add_theme_stylebox_override(st, plate)
+		for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(cn, TEXT)
+		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(120, 40)
+		var g := glyph(String(e[1]), 13)
+		g.position = Vector2(10, 7)
+		g.set_meta("pad_glyph", true)
+		b.add_child(g)
+		if not custom:
+			b.focus_mode = Control.FOCUS_NONE
+	if not custom:
+		d.window_input.connect(func(ev: InputEvent):
+			var jb := ev as InputEventJoypadButton
+			if jb != null and jb.pressed and jb.button_index == JOY_BUTTON_A and d.visible:
+				d.set_input_as_handled()
+				d.get_ok_button().pressed.emit())

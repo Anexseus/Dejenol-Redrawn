@@ -66,28 +66,85 @@ func _run() -> void:
 		ok = false
 	d._pad_toggle_sheet()
 	await _wait(3)
-	# Buffer-hjulet: hold X.
+	# Buffer-hjulet: venstre pind skubbes (man går med D-pad'en).
+	var PadA = load("res://scripts/pad.gd")
+	PadA.active = true
+	var pos0: Vector2i = Gm.pos
+	var mx := InputEventJoypadMotion.new()
+	mx.axis = JOY_AXIS_LEFT_X
+	mx.axis_value = 1.0
+	Input.parse_input_event(mx)
+	await _wait(4)
+	if d.wheel == null:
+		print("FEJL: buffer-hjulet åbnede ikke med venstre pind")
+		ok = false
+	else:
+		await _wait(3)
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_wheel.png")
+	var m0 := InputEventJoypadMotion.new()
+	m0.axis = JOY_AXIS_LEFT_X
+	m0.axis_value = 0.0
+	Input.parse_input_event(m0)
+	await _wait(4)
+	if d.wheel != null:
+		print("FEJL: buffer-hjulet lukkede ikke, da pinden blev sluppet")
+		ok = false
+	if Gm.pos != pos0 or d.moving:
+		print("FEJL: venstre pind flyttede gruppen")
+		ok = false
+	# X: Cast/Use-menuen i controller-stil.
 	var xb := InputEventJoypadButton.new()
 	xb.button_index = JOY_BUTTON_X
 	xb.pressed = true
 	d._pad_event(xb)
-	await create_timer(0.6).timeout
-	if d.wheel == null:
-		print("FEJL: buffer-hjulet åbnede ikke")
+	await _wait(6)
+	var cm = d._overlay()
+	if cm == null or not ("pad" in cm) or cm.pad == null:
+		print("FEJL: X åbnede ikke Cast/Use i controller-stil")
 		ok = false
 	else:
-		d.wheel.set_dir(Vector2(1, 0))
-		await _wait(3)
 		await RenderingServer.frame_post_draw
-		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_wheel.png")
-	var xr := InputEventJoypadButton.new()
-	xr.button_index = JOY_BUTTON_X
-	xr.pressed = false
-	d._pad_event(xr)
-	await _wait(3)
-	if d.wheel != null:
-		print("FEJL: buffer-hjulet lukkede ikke")
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_cast.png")
+		var bb := InputEventJoypadButton.new()
+		bb.button_index = JOY_BUTTON_B
+		bb.pressed = true
+		Input.parse_input_event(bb)
+		await _wait(4)
+		if is_instance_valid(cm) and not cm.is_queued_for_deletion():
+			print("FEJL: B lukker ikke Cast/Use")
+			ok = false
+	# Det store kort med controller: VIEW åbner, LT zoomer, B lukker.
+	var vb := InputEventJoypadButton.new()
+	vb.button_index = JOY_BUTTON_BACK
+	vb.pressed = true
+	d._pad_event(vb)
+	await _wait(6)
+	if d.big_map == null:
+		print("FEJL: VIEW åbnede ikke det store kort")
 		ok = false
+	else:
+		var c0 := float(d.big_am.get("cell"))
+		var lt := InputEventJoypadMotion.new()
+		lt.axis = JOY_AXIS_TRIGGER_LEFT
+		lt.axis_value = 1.0
+		d._pad_event(lt)
+		await _wait(3)
+		if float(d.big_am.get("cell")) >= c0:
+			print("FEJL: LT zoomer ikke ud på det store kort")
+			ok = false
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_bigmap.png")
+		lt.axis_value = 0.0
+		d._pad_event(lt)
+		var bb2 := InputEventJoypadButton.new()
+		bb2.button_index = JOY_BUTTON_B
+		bb2.pressed = true
+		d._pad_event(bb2)
+		await _wait(4)
+		if d.big_map != null and is_instance_valid(d.big_map):
+			print("FEJL: B lukker ikke det store kort")
+			ok = false
 	# Tilbage til mus: en tydelig musebevægelse skifter layoutet.
 	var mm := InputEventMouseMotion.new()
 	mm.relative = Vector2(200, 0)
@@ -157,6 +214,24 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_town.png")
+	# Ja/Nej-vinduet i controller-stil: B fortryder.
+	t._ask_quit()
+	await _wait(4)
+	var dq: ConfirmationDialog = null
+	for ch in t.get_children():
+		if ch is ConfirmationDialog:
+			dq = ch
+	if dq == null or not dq.has_meta("pad_styled"):
+		print("FEJL: Exit-vinduet er ikke i controller-stil")
+		ok = false
+	else:
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_exitdlg.png")
+		dq.get_cancel_button().pressed.emit()
+		await _wait(4)
+		if is_instance_valid(dq) and dq.visible:
+			print("FEJL: Nej lukker ikke Exit-vinduet")
+			ok = false
 	PadS.note_input(mm)
 	await _wait(90)
 	if main.current.pad_mode or UIs.pad_ui:

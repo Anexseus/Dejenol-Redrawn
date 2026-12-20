@@ -129,5 +129,7 @@ static func focus_dialog(d: AcceptDialog) -> void:
 	if not active or d == null:
 		return
 	enable_focus(d)
+	if d.get_ok_button().focus_mode == Control.FOCUS_NONE and d.has_meta("pad_styled"):
+		return   # PadHud.style_dialog: A og B virker uden markering
 	d.get_ok_button().focus_mode = Control.FOCUS_ALL
 	d.get_ok_button().call_deferred("grab_focus")

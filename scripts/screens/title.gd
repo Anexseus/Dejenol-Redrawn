@@ -1494,11 +1494,20 @@ func _glow_changed(b: Button) -> void:
 func _draw_glow(b: Button) -> void:
 	if not b.has_focus():
 		return
+	# Gløden følger knappens skårne hjørner (ottekant), så den ikke står som en firkant.
 	var r := Rect2(Vector2.ZERO, b.size)
 	for i in range(GLOW, 0, -1):
 		var a := 0.75 * (1.0 - float(i - 1) / GLOW)
-		b.draw_rect(r.grow(i), Color(1.0, 0.62, 0.12, a * 0.7), false, 1.0)
-	b.draw_rect(r.grow(-1.5), Color(1.0, 0.88, 0.4), false, 2.0)
+		b.draw_polyline(_octagon(r.grow(i), 3.0 + i * 0.8), Color(1.0, 0.68, 0.18, a * 0.75), 1.4, true)
+	b.draw_polyline(_octagon(r.grow(-2.0), 3.0), Color(1.0, 0.9, 0.45, 0.95), 2.0, true)
+
+
+static func _octagon(r: Rect2, c: float) -> PackedVector2Array:
+	var p := r.position
+	var e := r.end
+	return PackedVector2Array([Vector2(p.x + c, p.y), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c),
+		Vector2(e.x, e.y - c), Vector2(e.x - c, e.y), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c),
+		Vector2(p.x, p.y + c), Vector2(p.x + c, p.y)])
 
 
 ## Efter en dialog: markér den knap, der åbnede den (ellers den første).

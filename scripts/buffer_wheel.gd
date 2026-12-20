@@ -1,7 +1,7 @@
 class_name BufferWheel
 extends Control
-## Controller: hjulet med den valgte karakters ti buffers (hold X i dybet). Højre eller venstre
-## pind peger på et felt, D-pad venstre/højre går et felt, og når X slippes, bruges bufferen.
+## Controller: hjulet med den valgte karakters ti buffers (venstre pind i dybet). Pinden peger
+## på et felt, D-pad venstre/højre går et felt, og når pinden slippes, bruges bufferen.
 ## Felt 0 (buffer 1) står øverst, og resten følger med uret. Billeder: own_art/ui/pad/wheel*.png.
 
 const SLICES := 10
@@ -98,7 +98,7 @@ func _draw() -> void:
 				draw_circle(ic, isz / 2.0, Color(0.18, 0.44, 0.75))
 			_text(font, ic, _initials(String(e.get("label", ""))), int(isz * 0.36), Color.WHITE)
 	# Under hjulet: hvem og hvad.
-	var line := Lang.t("%s: vælg med pinden, slip X for at bruge") % who
+	var line := Lang.t("%s: peg med pinden, slip den for at bruge (B fortryder)") % who
 	var ch := chosen()
 	if ch >= 0:
 		line = "%s: %s" % [who, String((entries[ch] as Dictionary).get("label", ""))]
@@ -114,9 +114,9 @@ func _text(font: Font, at: Vector2, t: String, fs: int, col: Color) -> void:
 
 ## Tingens ikon (holdes i _icons, så det lever, til det er tegnet). null for besværgelser.
 func _icon(e: Dictionary) -> Texture2D:
-	if String(e.get("kind", "")) == "spell":
-		return null
 	var id := String(e.get("id", ""))
+	if String(e.get("kind", "")) == "spell":
+		return MordorPics.spell_icon(id)
 	if not _icons.has(id):
 		_icons[id] = MordorPics.item_icon(id) if DB.ITEMS.has(id) else null
 	return _icons[id]

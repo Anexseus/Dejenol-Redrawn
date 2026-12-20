@@ -706,6 +706,8 @@ static func popup_dialog(d: Window, min_size: Vector2i = Vector2i.ZERO) -> void:
 		_dialog_queue.append([d, min_size])
 		_watch(busy)
 		return
+	if pad_ui and d is AcceptDialog:
+		PadHud.style_dialog(d as AcceptDialog)
 	d.popup_centered(min_size)
 	if d is AcceptDialog:
 		Pad.focus_dialog(d as AcceptDialog)
@@ -749,6 +751,8 @@ static func _pump_dialogs() -> void:
 			_watch(busy)
 			rest.append(item)
 			continue
+		if pad_ui and d is AcceptDialog:
+			PadHud.style_dialog(d as AcceptDialog)
 		d.popup_centered(item[1])
 		_watch(d)
 		if d is AcceptDialog:
