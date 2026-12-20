@@ -9,15 +9,16 @@ var _quiet := false
 
 func _ready() -> void:
 	build("Bank", Lang.t("Guld og genstande i banken er sikre, også hvis gruppen falder i dybet."), "bank")
-	# Som i butikken: karaktervinduet til venstre (Info vises under Misc) og tasken under det.
+	# Som i butikken: karaktervinduet til venstre (Info vises under Misc). Tasken (Objects &
+	# Spells) er ikke med, for man indsætter direkte fra banklisten.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	add_child(sheets)
 	sheets.build()
-	UI.place(sheets.char_win, 0.0, 0.0, 0.30, 0.55)
+	UI.place(sheets.char_win, 0.0, 0.0, 0.30, 0.75)
 	add_child(sheets.char_win)
-	UI.place(sheets.obj_win, 0.0, 0.55, 0.30, 1.0)
 	add_child(sheets.obj_win)
+	sheets.obj_win.visible = false
 	# Ændres noget i karaktervinduet (fx tasken), bygges banken om; men ikke når man blot
 	# viser Info, så listen ikke hopper til toppen.
 	sheets.changed_fn = func():
