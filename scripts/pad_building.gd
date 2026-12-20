@@ -11,7 +11,10 @@ extends Control
 ##   pad_message() -> String  (valgfri: bygningens seneste besked)
 ## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
 
-const ROW_H := 40
+const ROW_H := 46
+## Indrykning i rækkerne, så ikon og navn står inden for markeringens guldspids.
+const ROW_PAD_L := 44
+const ROW_PAD_R := 30
 var host: Node
 var tabs: Array = []
 var tab := ""
@@ -235,12 +238,12 @@ func _row_ctrl(i: int) -> Control:
 	var h := UI.hbox(10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(h)
-	var icon: Texture2D = r.get("icon", null)
+	var icon: Texture2D = PadHud.cut_out(r.get("icon", null))
 	if icon != null:
 		_tex_keep.append(icon)
 		var tr := TextureRect.new()
 		tr.texture = icon
-		tr.custom_minimum_size = Vector2(32, 32)
+		tr.custom_minimum_size = Vector2(28, 28)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -254,6 +257,7 @@ func _row_ctrl(i: int) -> Control:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	h.add_child(UI.expand(l))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if r.has("adjust"):
 		h.add_child(PadHud.glyph("◀▶", 13))
 	var sub := String(r.get("sub", ""))
@@ -271,7 +275,8 @@ func _paint_sel() -> void:
 		if p == null:
 			continue
 		if i == sel:
-			var b := PadHud.box2("row_selected", 40, 14, [16, 4, 16, 4])
+			# Bjælken vokser ud om rækken, så ikoner og tekst holder sig inden for guldkanten.
+			var b := PadHud.box2("row_selected", 40, 14, [ROW_PAD_L, 0, ROW_PAD_R, 0])
 			if b != null:
 				p.add_theme_stylebox_override("panel", b)
 			else:
@@ -285,8 +290,8 @@ func _paint_sel() -> void:
 				p.add_theme_stylebox_override("panel", sb)
 		else:
 			var sb := StyleBoxEmpty.new()
-			sb.content_margin_left = 12
-			sb.content_margin_right = 12
+			sb.content_margin_left = ROW_PAD_L
+			sb.content_margin_right = ROW_PAD_R
 			p.add_theme_stylebox_override("panel", sb)
 
 

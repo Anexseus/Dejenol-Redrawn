@@ -61,6 +61,7 @@ const EN := {
 	"%s tilbyder at slutte sig til jer!\nTryk R3 for at tage imod.": "%s offer to join you!\nPress R3 to accept.",
 	"[color=#006000]%s tilbyder at slutte sig til jer! Tryk R3 for at tage imod.[/color]": "[color=#006000]%s offer to join you! Press R3 to accept.[/color]",
 	"Vælg et bogstav.": "Choose a letter.",
+	"Kan stige": "Level up",
 	"Den ting kan ikke lægges på en buffer.": "That item can't go on a buffer.",
 	"Detaljer": "Details",
 	"%s: vælg med pinden, slip X for at bruge": "%s: point with the stick, release X to use",

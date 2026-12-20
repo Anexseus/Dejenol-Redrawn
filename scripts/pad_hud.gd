@@ -121,7 +121,19 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	var card := PanelContainer.new()
 	var tb := box("frame_card_selected" if sel else "frame_card", 26, [12, 10, 12, 10])
 	if tb != null:
-		card.add_theme_stylebox_override("panel", tb)
+		# Rammen er gennemsigtig indeni; en varm læderbund tegnes under den.
+		var bgt := tex("card_bg_selected" if sel else "card_bg")
+		if bgt != null:
+			var cb := CardBox.new()
+			cb.frame = tb
+			cb.bg = bgt
+			cb.content_margin_left = tb.content_margin_left
+			cb.content_margin_top = tb.content_margin_top
+			cb.content_margin_right = tb.content_margin_right
+			cb.content_margin_bottom = tb.content_margin_bottom
+			card.add_theme_stylebox_override("panel", cb)
+		else:
+			card.add_theme_stylebox_override("panel", tb)
 	else:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.16, 0.11, 0.06) if sel else Color(0.09, 0.06, 0.04)
@@ -152,25 +164,91 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
+	var top := UI.hbox(6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(top)
 	var nm := UI.label(String(c["name"]), 16, UI.SKIN_TITLE)
 	nm.clip_text = true
-	col.add_child(nm)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(nm)
+	var lv := level_state(c)
+	if String(lv[0]) != "":
+		var tg := UI.label(String(lv[0]), 12, lv[2])
+		tg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		tg.add_theme_constant_override("outline_size", 4)
+		tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tg)
 	var st := Game.status_text(c)
 	var sub_t := st if st != "OK" else "%s %s %d" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])]
 	var sl := UI.label(sub_t, 12, Color(1.0, 0.5, 0.4) if st != "OK" else DIM)
 	sl.clip_text = true
 	col.add_child(sl)
-	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17)))
+	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17),
+		"HP %d / %d" % [int(c["hp"]), int(c["max_hp"])]))
 	var mmax := Game.max_mp_total(c)
 	if mmax > 0:
-		col.add_child(bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84)))
-	var ll := UI.label(line, 12, line_col)
-	ll.clip_text = true
-	col.add_child(ll)
+		col.add_child(bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84),
+			"MP %d / %d" % [int(c["mp"]), mmax]))
+	if c["alive"]:
+		col.add_child(xp_bar(float(lv[1]), lv[2]))
+	# Tallene står nu i barerne; linjen under bruges kun til andet (fx kampordrer).
+	if line != "" and line != hp_line(c):
+		var ll := UI.label(line, 12, line_col)
+		ll.clip_text = true
+		col.add_child(ll)
 	return card
 
 
-static func bar(frac: float, col: Color) -> Control:
+## [mærke, andel mod næste niveau, farve]: guld procent, grøn "Kan stige", lilla "Pinned".
+static func level_state(c: Dictionary) -> Array:
+	if not c.get("alive", true):
+		return ["", 0.0, DIM]
+	if Game.is_pinned(c):
+		return [Lang.t("Pinned"), 1.0, Color(0.85, 0.5, 1.0)]
+	if Game.can_train(c):
+		return [Lang.t("Kan stige"), 1.0, Color(0.45, 0.95, 0.4)]
+	var l := int(c["level"])
+	var lo := Game.xp_for(c, l - 1) if l > 1 else 0
+	var hi := Game.xp_for(c, l)
+	var f := clampf(float(int(c["xp"]) - lo) / float(maxi(1, hi - lo)), 0.0, 0.99)
+	return ["%d%%" % int(floor(f * 100.0)), f, Color(0.95, 0.78, 0.35)]
+
+
+## Tynd erfaringslinje under HP/MP.
+static func xp_bar(frac: float, col: Color) -> Control:
+	var bg := ColorRect.new()
+	bg.color = Color(0.08, 0.04, 0.02, 0.85)
+	bg.custom_minimum_size.y = 5
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fg := ColorRect.new()
+	fg.color = col
+	fg.anchor_top = 0.0
+	fg.anchor_bottom = 1.0
+	fg.anchor_right = clampf(frac, 0.0, 1.0)
+	fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(fg)
+	return bg
+
+
+static func bar(frac: float, col: Color, text: String = "") -> Control:
+	var b := _bar(frac, col)
+	if text == "":
+		return b
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 18)
+	var l := UI.label(text, 11, Color(1, 0.97, 0.9))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	l.add_theme_constant_override("outline_size", 4)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.offset_top = -1
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.add_child(l)
+	return b
+
+
+static func _bar(frac: float, col: Color) -> Control:
 	# Egne billeder (bar_frame + bar_fill_red/blue), når de findes.
 	var fill_name := "bar_fill_red" if col.r > col.b else "bar_fill_blue"
 	var frame_t := tex("bar_frame")
@@ -311,3 +389,76 @@ static func center_cards(cards: HBoxContainer) -> void:
 static func hp_line(c: Dictionary) -> String:
 	var mmax := Game.max_mp_total(c)
 	return "HP %d/%d" % [c["hp"], c["max_hp"]] + (" · MP %d/%d" % [c["mp"], mmax] if mmax > 0 else "")
+
+
+static var _cut_cache := {}
+
+## Liste-ikon uden sort baggrund: mørke pixels, der hænger sammen med kanten, gøres
+## gennemsigtige (monsterbillederne har sort bund). Små kopier gemmes.
+static func cut_out(t: Texture2D, px: int = 48) -> Texture2D:
+	if t == null:
+		return null
+	var key := t.resource_path if t.resource_path != "" else str(t.get_instance_id())
+	if _cut_cache.has(key):
+		return _cut_cache[key]
+	var img := t.get_image()
+	if img == null:
+		return t
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var sc := float(px) / float(maxi(img.get_width(), img.get_height()))
+	if sc < 1.0:
+		img.resize(maxi(1, roundi(img.get_width() * sc)), maxi(1, roundi(img.get_height() * sc)), Image.INTERPOLATE_BILINEAR)
+	var w := img.get_width()
+	var h := img.get_height()
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var st: Array[int] = []
+	for x in w:
+		st.append(x)
+		st.append((h - 1) * w + x)
+	for y in h:
+		st.append(y * w)
+		st.append(y * w + w - 1)
+	while not st.is_empty():
+		var i: int = st.pop_back()
+		if seen[i] != 0:
+			continue
+		var x := i % w
+		var y := i / w
+		var c := img.get_pixel(x, y)
+		if c.a > 0.1 and maxf(c.r, maxf(c.g, c.b)) > 0.09:
+			continue
+		seen[i] = 1
+		img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+		if x > 0: st.append(i - 1)
+		if x < w - 1: st.append(i + 1)
+		if y > 0: st.append(i - w)
+		if y < h - 1: st.append(i + w)
+	# Blød kant: mørke pixels lige op ad det fjernede bliver halvt gennemsigtige.
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			if seen[i] != 0:
+				continue
+			var near := (x > 0 and seen[i - 1] != 0) or (x < w - 1 and seen[i + 1] != 0) \
+				or (y > 0 and seen[i - w] != 0) or (y < h - 1 and seen[i + w] != 0)
+			if near:
+				var c := img.get_pixel(x, y)
+				if maxf(c.r, maxf(c.g, c.b)) < 0.2:
+					img.set_pixel(x, y, Color(c.r, c.g, c.b, c.a * 0.5))
+	var out := ImageTexture.create_from_image(img)
+	_cut_cache[key] = out
+	return out
+
+
+## Kortets stil: læderbund (lidt inde) med guldrammen ovenpå.
+class CardBox extends StyleBox:
+	var frame: StyleBox
+	var bg: Texture2D
+
+	func _draw(ci: RID, rect: Rect2) -> void:
+		RenderingServer.canvas_item_add_texture_rect(ci, rect.grow(-7.0), bg.get_rid())
+		frame.draw(ci, rect)
