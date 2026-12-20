@@ -56,6 +56,22 @@ func _run() -> void:
 	if Gm.party[0]["bag"].size() != nbag - 1:
 		print("FEJL: A tog ikke tingen på (%d -> %d)" % [nbag, Gm.party[0]["bag"].size()])
 		ok = false
+	# En tilstand (Poisoned) står i sit eget afsnit på Stats, ikke efter en evne.
+	var ail: Dictionary = Gm.party[0].get("ail", {})
+	ail["poison"] = 1
+	Gm.party[0]["ail"] = ail
+	var srows: Array = d.pad_sheet_ui._info_rows("stats", Gm.party[0])
+	var glued := false
+	var own := false
+	for r in srows:
+		if String(r.get("sub", "")).contains("Poison"):
+			glued = true
+		if String(r.get("text", "")).begins_with("Poison"):
+			own = true
+	if glued or not own:
+		print("FEJL: tilstanden står ikke for sig selv på Stats")
+		ok = false
+	ail.erase("poison")
 	for t in d.pad_sheet_ui.TABS.size():
 		d.pad_sheet_ui.step_tab(1)
 		await _wait(3)

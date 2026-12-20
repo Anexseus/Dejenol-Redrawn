@@ -338,17 +338,31 @@ func _info_rows(tab: String, c: Dictionary) -> Array:
 				Game.save_game()
 				if pad != null:
 					pad.call_deferred("refresh")})
+	_states = []
 	_collect(box, out)
 	box.free()
+	# Tilstande (fx See Invisible, Poisoned) i deres eget afsnit i stedet for efter en evne.
+	if not _states.is_empty():
+		out.append({"text": Lang.t("Tilstande"), "col": UI.SKIN_TITLE})
+		for st in _states:
+			out.append({"text": String(st), "col": Color(1.0, 0.45, 0.35)})
 	for i in out.size():
 		if not (out[i] as Dictionary).has("key"):
 			out[i]["key"] = "%s%d" % [tab, i]
 	return out
 
 
+var _states: Array = []
+
+
 func _texts(n: Node, acc: Array) -> void:
 	if n is TextureRect:
 		return   # portrættet (og dets "No portrait")
+	if n is Label and n.has_meta("pad_state"):
+		var t0 := (n as Label).text.strip_edges()
+		if t0 != "":
+			_states.append(t0)
+		return
 	if n is Label:
 		var t := (n as Label).text.strip_edges()
 		if t != "":
@@ -394,7 +408,7 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 		"spells":
 			return _spell_detail(c, String(r["sid"]))
 		"buffers":
-			return Lang.t("Hold X i dybet for at åbne hjulet med dine buffers, og vælg en med pinden.") + "\n\n" \
+			return Lang.t("Skub venstre pind i dybet for at åbne hjulet med dine buffers, og slip pinden på den, du vil bruge.") + "\n\n" \
 				+ Lang.t("Læg ting og besværgelser på en buffer med X under Bag og Spells. R3 tømmer bufferen her.")
 		"comp":
 			var comps: Array = c.get("companions", [])

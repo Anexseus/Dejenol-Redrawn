@@ -238,6 +238,7 @@ func _tab_stats(c: Dictionary) -> void:
 		v.custom_minimum_size.x = 40
 		r.add_child(v)
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
+		st.set_meta("pad_state", true)   # controller-arket viser tilstandene for sig (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(st)
