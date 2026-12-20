@@ -8,7 +8,7 @@ signal finished(result: String)
 ## Et monster i gruppe grp slår nu (til figurerne i 3D-gangen).
 signal monster_acted(grp: int)
 ## Et monster i gruppen tog skade (til slash-effekten i 3D-gangen).
-signal monster_hurt(grp: int)
+signal monster_hurt(grp: int, kind: String)
 
 const MonsterView := preload("res://scripts/monster_view.gd")
 
@@ -1046,13 +1046,13 @@ func _retarget(t: int) -> int:
 	return int(front[0]) if not front.is_empty() else -1
 
 
-func _hurt_monster(i: int, dmg: int, who: String, how: String, by: Dictionary = {}, companion: bool = false) -> void:
+func _hurt_monster(i: int, dmg: int, who: String, how: String, by: Dictionary = {}, companion: bool = false, kind: String = "weapon") -> void:
 	var m: Dictionary = monsters[i]
 	var before := int(m["hp"])
 	m["hp"] = int(m["hp"]) - dmg
 	var txt := Lang.t("%s %s %s for %d skade.") % [who, how, _mn(m), dmg]
 	if dmg > 0:
-		monster_hurt.emit(int(m.get("grp", 0)))
+		monster_hurt.emit(int(m.get("grp", 0)), kind)
 	# Erfaring til den der rammer (efter hvor meget skade) og den der dræber.
 	var payer: Dictionary = by if not by.is_empty() else Game.active_char()
 	if payer.has("name"):
@@ -1274,7 +1274,7 @@ func _cast_at_groups(c: Dictionary, sid: String, target: int) -> void:
 			if dmg <= 0:
 				break
 			any = true
-			_hurt_monster(t, dmg, Lang.t("Magien"), Lang.t("rammer"), c)
+			_hurt_monster(t, dmg, Lang.t("Magien"), Lang.t("rammer"), c, false, "magic")
 			if monsters[t]["alive"] and int(monsters[t]["hp"]) > 0:
 				break
 		if _alive_monsters().is_empty():
@@ -1529,7 +1529,7 @@ func _comp_cast(owner: Dictionary, comp: Dictionary, at: int, sid: String, owned
 				if dmg <= 0:
 					break
 				any = true
-				_hurt_monster(t, dmg, Game.comp_name(comp), Lang.t("rammer"), owner, true)
+				_hurt_monster(t, dmg, Game.comp_name(comp), Lang.t("rammer"), owner, true, "magic")
 				if monsters[t]["alive"] and int(monsters[t]["hp"]) > 0:
 					break
 			if _alive_monsters().is_empty():
@@ -1657,7 +1657,7 @@ func _comp_breath(owner: Dictionary, comp: Dictionary, st: Dictionary, owned: in
 			var dmg := Game.special_after_res(Game.special_raw(true, cg, int(m.get("glvl", 1))), Game._comp_res(m, ri))
 			if dmg > 0:
 				Sound.play("FIRE")
-			_hurt_monster(front, maxi(0, dmg), Game.comp_name(comp), "breathes on", owner, true)
+			_hurt_monster(front, maxi(0, dmg), Game.comp_name(comp), "breathes on", owner, true, "magic")
 			if monsters[front]["alive"]:
 				break
 			st["kills"] = int(st["kills"]) + 1
@@ -1751,7 +1751,7 @@ func _comp_strike(owner: Dictionary, comp: Dictionary, st: Dictionary, victim: i
 		return true
 	if hurt.is_empty():
 		# Erfaringen går til ejeren (Combat.cs:1455).
-		_hurt_monster(f, dmg, Game.comp_name(comp), Lang.t("bider"), owner, true)
+		_hurt_monster(f, dmg, Game.comp_name(comp), Lang.t("bider"), owner, true, "claw")
 	elif poor.is_empty():
 		log_fn.call("[color=#b00000]%s: You were accidently hit for %d![/color]" % [hurt["name"], dmg])
 		if not _comp_hurt_char(hurt, dmg, "a companion's blow"):
@@ -1807,7 +1807,7 @@ func _comp_strike(owner: Dictionary, comp: Dictionary, st: Dictionary, victim: i
 		if zap > 0:
 			Sound.play("SHOCK")
 		if mon >= 0:
-			_hurt_monster(mon, maxi(0, zap), Game.comp_name(comp), "electrocutes", owner, true)
+			_hurt_monster(mon, maxi(0, zap), Game.comp_name(comp), "electrocutes", owner, true, "magic")
 		elif poor.is_empty():
 			log_fn.call("[color=#b00000]%s: You were accidently electrocuted for %d![/color]" % [hurt["name"], zap])
 			if not _comp_hurt_char(hurt, maxi(0, zap), "a companion's shock"):
