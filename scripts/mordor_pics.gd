@@ -486,15 +486,27 @@ static func is_race_portrait(n: int) -> bool:
 
 
 ## Startportrættet for en ny figur: racens første portræt af det køn.
+## Classic mode med Mordor II's billeder: så kan kun Mordor II's 24 portrætter vælges.
+static func m2_mode() -> bool:
+	return not (Display.modern or use_own())
+
+
+## 0 = intet portræt (None).
+const NO_PORTRAIT := 0
+
+
 static func default_portrait(gender: String, race: String = "human") -> int:
+	if m2_mode():
+		return 1 if gender == "f" else 9
 	return race_portrait(race, gender)
 
 
-## De portrætter, man kan vælge imellem. Med egne billeder kun raceportrætterne,
-## ellers også Mordor II's 24 foran dem.
+## De portrætter, man kan vælge imellem: i classic mode med Mordor II kun dens 24,
+## ellers raceportrætterne. (None vælges med en knap for sig.)
 static func portrait_list() -> Array:
-	var first := RACE_FIRST if (Display.modern or use_own()) else 1
-	return range(first, PORTRAITS + 1)
+	if m2_mode():
+		return range(1, M2_PORTRAITS + 1)
+	return range(RACE_FIRST, PORTRAITS + 1)
 
 
 ## Racens seks portrætter, eller kun de tre af det ene køn.
@@ -553,6 +565,8 @@ static func step_portrait(n: int, step: int) -> int:
 
 
 static func portrait(n: int) -> Texture2D:
+	if n == NO_PORTRAIT:
+		return null
 	n = clampi(n, 1, PORTRAITS)
 	if is_race_portrait(n):
 		var r := n - RACE_FIRST
@@ -746,14 +760,15 @@ static func decode_dib(b: PackedByteArray) -> Image:
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGB8, rgb)
 
 
-## Figurens portræt. Figurer fra før raceportrætterne (1-24) får racens portræt, når egne
-## billeder bruges, for de gamle egne portrætter kan ikke længere vælges.
+## Figurens portræt. Classic mode med Mordor II viser kun dens 24, ellers raceportrætterne; et
+## portræt fra den anden tilstand vises som tilstandens startportræt. 0 = None.
 static func portrait_of(c: Dictionary) -> int:
 	var g := String(c.get("gender", "m"))
 	var race := String(c.get("race", "human"))
-	var n := int(c.get("portrait", 0))
-	if is_race_portrait(n):
-		return n
-	if n >= 1 and n <= M2_PORTRAITS and not (Display.modern or use_own()):
+	if c.has("portrait") and int(c["portrait"]) == NO_PORTRAIT:
+		return NO_PORTRAIT
+	var n := int(c.get("portrait", -1))
+	# Et portræt fra den anden tilstand bliver til tilstandens eget startportræt.
+	if n in portrait_list():
 		return n
 	return default_portrait(g, race)

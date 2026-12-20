@@ -61,5 +61,30 @@ func _run() -> void:
 	_ok(d2._buttons.size() == 54 and d2._race_opt.selected == 0, "uden race vises alle")
 	d2.close()
 	_ok(P.filter_portraits("", "f").size() == 27, "filter: alle kvinder")
+	# None
+	_ok(P.portrait(0) == null, "None giver intet billede")
+	_ok(P.portrait_of({"race": "r_elf", "gender": "f", "portrait": 0}) == 0, "None huskes")
+	var d3 = PP.open(root, 25, func(n: int): picked[0] = n)
+	await process_frame
+	picked[0] = -1
+	d3._pick(P.NO_PORTRAIT)
+	_ok(picked[0] == 0, "None-knappen vælger 0")
+	# Classic mode med Mordor II: kun dens 24. Kræver Mordor II's billeder (fx i en build-mappe).
+	D.own_pics = false
+	var was_modern: bool = D.modern
+	D.modern = false
+	if P.m2_state() != "":
+		_ok(P.m2_mode(), "classic mode med Mordor II")
+		_ok(P.portrait_list() == range(1, 25), "kun Mordor II's 24 kan vælges")
+		_ok(P.default_portrait("f", "r_elf") == 1 and P.default_portrait("m", "r_elf") == 9, "startportræt 1/9")
+		_ok(P.portrait_of({"race": "r_elf", "gender": "m", "portrait": 40}) == 9, "raceportræt vises som Mordor II's")
+		_ok(P.portrait_of({"race": "r_elf", "gender": "m", "portrait": 12}) == 12, "Mordor II-portræt beholdes")
+		var d4 = PP.open(root, 12, func(_n): pass, "r_elf", "m")
+		await process_frame
+		_ok(d4._buttons.size() == 16 and not d4._race_opt.visible, "vælgeren: 16 mænd, ingen race-dropdown")
+		d4.close()
+	else:
+		print("(Mordor II's billeder findes ikke her; classic-delen springes over)")
+	D.modern = was_modern
 	print("FEJL: %d" % fails)
 	quit(1 if fails > 0 else 0)

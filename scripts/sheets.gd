@@ -173,6 +173,14 @@ func _tab_stats(c: Dictionary) -> void:
 	pic.tooltip_text = "Click: choose from all portraits   Right-click: previous   Middle-click: next"
 	pic.mouse_filter = Control.MOUSE_FILTER_STOP
 	# Ingen ramme: raceportrætterne har ingen baggrund og fader ud forneden.
+	# Med None står der en svag tekst, så man stadig kan klikke og vælge et.
+	var none_lbl := UI.label("No portrait", 13, UI.DIM)
+	none_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	none_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	none_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	none_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	none_lbl.visible = pic.texture == null
+	pic.add_child(none_lbl)
 	pic.gui_input.connect(func(ev: InputEvent):
 		var mb := ev as InputEventMouseButton
 		if mb == null or not mb.pressed:
@@ -181,6 +189,7 @@ func _tab_stats(c: Dictionary) -> void:
 			c["portrait"] = n
 			if is_instance_valid(pic):
 				pic.texture = MordorPics.portrait(n)
+				none_lbl.visible = pic.texture == null
 			Game.save_game()
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			PortraitPicker.open(pic.get_tree().root, MordorPics.portrait_of(c), set_pic,
@@ -190,8 +199,7 @@ func _tab_stats(c: Dictionary) -> void:
 		if step == 0:
 			return
 		set_pic.call(MordorPics.step_portrait(MordorPics.portrait_of(c), step)))
-	if pic.texture != null:
-		top.add_child(pic)
+	top.add_child(pic)
 	var tv := UI.vbox(2)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.alignment = BoxContainer.ALIGNMENT_CENTER

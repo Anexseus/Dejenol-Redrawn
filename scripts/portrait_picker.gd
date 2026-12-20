@@ -58,8 +58,10 @@ func _ready() -> void:
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(row)
-	# Race: hver race + All. Køn: Male, Female + All.
-	row.add_child(UI.label("Race", 15))
+	# Race: hver race + All. Køn: Male, Female + All. Mordor II's portrætter (classic mode)
+	# har ingen race, så der er kun køn.
+	var rl := UI.label("Race", 15)
+	row.add_child(rl)
 	var ro := OptionButton.new()
 	ro.focus_mode = Control.FOCUS_NONE
 	ro.custom_minimum_size.x = 140
@@ -71,6 +73,11 @@ func _ready() -> void:
 		race = "" if i == 0 else String(MordorPics.RACE_KEYS[i - 1])
 		_fill())
 	row.add_child(ro)
+	if MordorPics.m2_mode():
+		race = ""
+		ro.select(0)
+		rl.visible = false
+		ro.visible = false
 	row.add_child(UI.label("Sex", 15))
 	var so := OptionButton.new()
 	so.focus_mode = Control.FOCUS_NONE
@@ -82,6 +89,7 @@ func _ready() -> void:
 		gender = ["", "m", "f"][i]
 		_fill())
 	row.add_child(so)
+	row.add_child(UI.button("None", _pick.bind(MordorPics.NO_PORTRAIT), 90))
 	row.add_child(UI.button("Cancel", close, 120))
 	_race_opt = ro
 	_sex_opt = so
