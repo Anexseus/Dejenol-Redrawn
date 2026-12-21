@@ -521,7 +521,8 @@ func _input(event: InputEvent) -> void:
 				_back.call_deferred()
 			_:
 				used = false
-		if used:
+		# En handling kan have fjernet vinduet fra træet (fx en ny skærm); så er der ingen viewport.
+		if used and is_inside_tree():
 			get_viewport().set_input_as_handled()
 		return
 	# Venstre pind: op/ned i listen.
