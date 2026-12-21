@@ -6,6 +6,20 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"A WARNING!": "EN ADVARSEL!",
+	"Your combined experience is below that which is recommended.": "Din samlede erfaring er under det anbefalede.",
+	"Our requirements for advancement may be too difficult for you at this point.": "Vores krav for at stige i niveau kan være for svære for dig lige nu.",
+	"Cost to join the %s's guild": "Indmeldelse i %s-lauget",
+	"is %s.": "koster %s.",
+	"Do you wish to join?": "Vil du melde dig ind?",
+	"Join the %s's guild?": "Meld dig ind i %s-lauget?",
+	"Welcome to the %s's guild!": "Velkommen til %s-lauget!",
+	"\"%s\" had his %s increased by %d.": "\"%s\" fik sin %s øget med %d.",
+	"\"%s\" had her %s increased by %d.": "\"%s\" fik sin %s øget med %d.",
+	"\"%s\" had his %s decreased by %d.": "\"%s\" fik sin %s sænket med %d.",
+	"\"%s\" had her %s decreased by %d.": "\"%s\" fik sin %s sænket med %d.",
+	"Item #%d Not Completely Identified!": "Ting nr. %d er ikke helt identificeret!",
+	"STORE: Item #%d combined to Item #%d.": "BUTIK: Ting nr. %d er lagt sammen med ting nr. %d.",
 	"You have also been assigned a Quest to complete.": "Du har også fået en opgave, der skal løses.",
 	"I also feel that they are among the dead.": "Jeg fornemmer også, at de er blandt de døde.",
 	"One or more items were unequipped due to lack of stats...": "En eller flere ting blev taget af på grund af for lave evner...",
@@ -852,6 +866,14 @@ const EXACT := {
 }
 
 const TEMPLATES := [
+	["^Cost\\ to\\ join\\ the\\ (.*?)'s\\ guild$", "Indmeldelse i {0}-lauget"],
+	["^is\\ (.*?)\\.$", "koster {0}."],
+	["^Item\\ \\#([-+]?[\\d.,]+)\\ Not\\ Completely\\ Identified!$", "Ting nr. {0} er ikke helt identificeret!"],
+	["^STORE:\\ Item\\ \\#([-+]?[\\d.,]+)\\ combined\\ to\\ Item\\ \\#([-+]?[\\d.,]+)\\.$", "BUTIK: Ting nr. {0} er lagt sammen med ting nr. {1}."],
+	["^\"(.*?)\"\\ had\\ his\\ (.*?)\\ increased\\ by\\ ([-+]?[\\d.,]+)\\.$", "\"{0}\" fik sin {1} øget med {2}."],
+	["^\"(.*?)\"\\ had\\ her\\ (.*?)\\ increased\\ by\\ ([-+]?[\\d.,]+)\\.$", "\"{0}\" fik sin {1} øget med {2}."],
+	["^\"(.*?)\"\\ had\\ his\\ (.*?)\\ decreased\\ by\\ ([-+]?[\\d.,]+)\\.$", "\"{0}\" fik sin {1} sænket med {2}."],
+	["^\"(.*?)\"\\ had\\ her\\ (.*?)\\ decreased\\ by\\ ([-+]?[\\d.,]+)\\.$", "\"{0}\" fik sin {1} sænket med {2}."],
 	["^I\\ can\\ sense\\ the\\ general\\ presense\\ of\\ a\\ creature\\ who\\ may\\ carry\\ the\\ item\\ known\\ as\\ '(.*?)'\\ somewhere\\ in\\ the\\ depths\\ below\\.\\ \\ A\\ small\\ fee\\ of\\ (.*?)\\ gold\\ will\\ be\\ required\\ to\\ do\\ the\\ search\\.\\\nDo\\ you\\ accept\\?$", "Jeg fornemmer et væsen, der måske bærer tingen kendt som '{0}', et sted i dybet. Søgningen koster et lille gebyr på {1} guld.\nSiger du ja?"],
 	["^I\\ can\\ sense\\ the\\ general\\ presense\\ of\\ a\\ creature\\ known\\ as\\ '(.*?)'\\ somewhere\\ in\\ the\\ depths\\ below\\.\\ \\ A\\ small\\ fee\\ of\\ (.*?)\\ gold\\ will\\ be\\ required\\ to\\ do\\ the\\ search\\.\\\nDo\\ you\\ accept\\?$", "Jeg fornemmer et væsen kendt som '{0}' et sted i dybet. Søgningen koster et lille gebyr på {1} guld.\nSiger du ja?"],
 	["^I\\ detect\\ the\\ possible\\ presense\\ of\\ the\\ creature\\ known\\ as\\ '(.*?)'\\ in\\ the\\ area\\ of\\ ([-+]?[\\d.,]+),([-+]?[\\d.,]+),([-+]?[\\d.,]+)\\.\\\nI\\ also\\ sense\\ that\\ creatures\\ of\\ this\\ general\\ type\\ are\\ (.*?)\\ in\\ this\\ area\\.$", "Jeg fornemmer måske væsenet kendt som '{0}' i området omkring {1},{2},{3}.\nJeg fornemmer også, at væsener af denne slags er {4} i området."],

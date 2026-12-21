@@ -2099,9 +2099,20 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 	for line in Game.companions_fall(c):
 		log_fn.call(line)
 	var caption := ""
+	var da := Lang.lang() == "da"
 	if dealt > 0:
 		if cast != "":
-			caption = "Monster cast \"%s\" for %d damage!" % [DB.SPELLS[cast]["name"], dealt]
+			caption = (("Monstret kastede \"%s\" og gav %d skade!" if da else "Monster cast \"%s\" for %d damage!")
+				% [DB.SPELLS[cast]["name"], dealt])
+		elif da:
+			var how := "ramte"
+			if crit and stab:
+				how = "gav et dødeligt hug"
+			elif crit:
+				how = "ramte kritisk"
+			elif stab:
+				how = "stak i ryggen og ramte"
+			caption = "%d %s %s for %d!" % [hits_on_char, _mn(m), how, dealt]
 		else:
 			caption = "%d %s" % [hits_on_char, _mn(m)]
 			if crit and stab:
@@ -2113,7 +2124,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 					caption += " Backstabbed and"
 			caption += " hit for %d!" % dealt
 	elif cast != "":
-		caption = "Monster's attempt to cast \"%s\" failed!" % DB.SPELLS[cast]["name"]
+		caption = ("Monstrets forsøg på at kaste \"%s\" mislykkedes!" if da else "Monster's attempt to cast \"%s\" failed!") % DB.SPELLS[cast]["name"]
 	else:
 		caption = "Monsters missed." if idx.size() > 1 else "Monster missed."
 	if char_targeted:
