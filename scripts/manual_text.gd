@@ -283,7 +283,7 @@ Kampen kører i realtid. En runde varer omkring to sekunder, og når timeren lø
 - Pause: stopper kampen, til du trykker Fortsæt.
 
 ## Kampordre
-Under Gruppevalg i byen kan du vælge, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde.
+Under Gruppevalg i byen kan du vælge, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde. Med controller ligger det samme under X på fanen Kampvalg (◀▶ skifter), også midt i en kamp.
 
 ## Slag og ekstra slag
 Nogle våben og gilder giver flere slag pr. runde. Et ekstra slag rammer kun videre, hvis det forrige dræbte sit mål.
@@ -735,7 +735,7 @@ Combat runs in real time. A round lasts about two seconds, and when the timer ru
 - Pause: stops the combat until you press Continue.
 
 ## Combat Setting
-Under Party Options in the city you can choose what each character does from the start: Nothing, Fight, Defend or a spell that is cast every round.
+Under Party Options in the city you can choose what each character does from the start: Nothing, Fight, Defend or a spell that is cast every round. With a controller the same choice is under X on the Combat Setting tab (◀▶ changes it), also in the middle of a fight.
 
 ## Swings and extra swings
 Some weapons and guilds give more blows per round. An extra swing only carries on if the previous one killed its target.
