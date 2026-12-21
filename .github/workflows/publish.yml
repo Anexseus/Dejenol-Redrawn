@@ -1,0 +1,24 @@
+name: Publish new version
+
+# The release button: Actions > Publish new version > Run workflow (also in the GitHub app).
+# It publishes the version that is on main: VERSION in scripts/updater.gd, with the notes in
+# release-notes/v<version>.md. It stops without doing anything if that version is already out or
+# the notes are missing. The release only becomes visible when the tests have passed and all
+# files are on it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: true
+    secrets: inherit
