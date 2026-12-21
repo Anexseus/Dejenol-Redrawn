@@ -20,7 +20,9 @@ var pic_thread: Thread
 var mordor_status: Label
 const BUILD := "dev"
 var path_edit: LineEdit
-var remove_btn: Button
+## Knapper, der kræver Mordor 1.1-data (Create, Load, Run, Exchange). Uden dataene kan
+## spillet ikke spilles: der er intet andet spil bagved.
+var play_btns: Array = []
 # opret
 var name_edit: LineEdit
 var race_opt: OptionButton
@@ -114,17 +116,21 @@ func _ready() -> void:
 	lv.add_child(l2)
 
 	# Knapperne står præcis hvor de står i originalen.
+	play_btns = []
 	if Game.loaded == "":
-		_mb(stage, "Create a Character", 177, 127, 247, _show_create)
+		play_btns.append(_mb(stage, "Create a Character", 177, 127, 247, _show_create))
 		var lb2 := _mb(stage, "Load Character", 177, 157, 247, _show_load)
-		lb2.disabled = Game.roster.is_empty()
+		lb2.set_meta("off", Game.roster.is_empty())
+		play_btns.append(lb2)
 	else:
-		_mb(stage, "Run \"%s\"" % Game.loaded, 177, 127, 247, _need_pw.bind(_run))
+		play_btns.append(_mb(stage, "Run \"%s\"" % Game.loaded, 177, 127, 247, _need_pw.bind(_run)))
 		_mb(stage, "Unload Character", 177, 157, 247, _unload)
 		var eb := _mb(stage, "Exchange Items", 177, 188, 247, _need_pw.bind(_show_exchange))
-		eb.disabled = Game.roster.size() < 2
+		eb.set_meta("off", Game.roster.size() < 2)
+		play_btns.append(eb)
 		_mb(stage, "Change Password", 177, 218, 247, _need_pw.bind(_show_pw))
 		_mb(stage, "Delete Character", 177, 249, 247, _need_pw.bind(_show_delete))
+	_update_play()
 	_mb(stage, "Character List", 28, 187, 118, _show_list)
 	_mb(stage, "Hall of Records", 453, 187, 118, _show_records)
 	_mb(stage, "Manual", 177, 290, 247, func(): ManualDialog.open(self))
@@ -302,6 +308,9 @@ func _show_list() -> void:
 
 
 func _show_load() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	_open_dialog("Load Character")
 	if UI.pad_ui:
 		_pad_pick("Load Character", "Load", _pad_load_one)
@@ -358,6 +367,9 @@ func _need_pw(then: Callable) -> void:
 
 
 func _run() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	var nm := Game.loaded
 	# Husk karakteren til næste gang spillet startes (også hvis den blev indlæst før denne funktion fandtes).
 	Game.remember_loaded(nm)
@@ -603,8 +615,6 @@ func _show_options(classic: bool = false) -> void:
 	var brow := UI.hbox(6)
 	b2.add_child(brow)
 	brow.add_child(UI.button(Lang.t("Indlæs Mordor-data"), _import))
-	remove_btn = UI.button(Lang.t("Brug spillets egne data"), _remove)
-	brow.add_child(remove_btn)
 	_update_status()
 	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
@@ -797,6 +807,9 @@ func _exchange_view() -> void:
 # --- Create Character ------------------------------------------------------
 
 func _show_create() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	_open_dialog("Create Character", 700)
 	var cols := UI.hbox(14)
 	dbox.add_child(cols)
@@ -1105,15 +1118,22 @@ func _update_status() -> void:
 		mordor_status.text = Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
 		mordor_status.add_theme_color_override("font_color", UI.GOOD)
 	else:
-		mordor_status.text = (Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ")
-			+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."))
-		mordor_status.add_theme_color_override("font_color", UI.DIM)
+		mordor_status.text = (Lang.t("Spillet kræver filerne fra din Mordor 1.1. Peg på mappen (fx C:/MORDOR) ")
+			+ Lang.t("eller på installeren. Dataene læses kun lokalt."))
+		mordor_status.add_theme_color_override("font_color", UI.BAD)
 		# Karakterer lavet med Mordor-data er parkeret (Game.parked): sig det tydeligt.
 		if not Game.parked.is_empty():
 			mordor_status.text = Lang.t("Karakterer lavet med Mordor-data er skjult (%d), indtil dataene er indlæst igen. Intet er slettet.") % Game.parked.size() \
 				+ "\n" + mordor_status.text
 			mordor_status.add_theme_color_override("font_color", UI.BAD)
-	remove_btn.disabled = not DB.mordor_loaded
+	_update_play()
+
+
+## Create/Load/Run/Exchange virker kun med Mordor 1.1-data indlæst.
+func _update_play() -> void:
+	for b in play_btns:
+		if is_instance_valid(b):
+			b.disabled = not DB.mordor_loaded or bool(b.get_meta("off", false))
 
 
 var m2_status: Label
@@ -1271,33 +1291,6 @@ func _setup_done(kind: String, r: Dictionary, dest: String) -> void:
 	else:
 		path_edit.text = dest
 		_import()
-
-
-func _remove() -> void:
-	# Karakterer lavet med Mordor-data kan ikke bruges uden dataene. Sig det, før der skiftes.
-	var n := 0
-	for nm in Game.roster:
-		if Game.uses_mordor(Game.roster[nm]):
-			n += 1
-	if n == 0:
-		_do_remove()
-		return
-	var dlg := ConfirmationDialog.new()
-	dlg.title = Lang.t("Brug spillets egne data")
-	dlg.dialog_text = Lang.t("%d karakterer er lavet med Mordor-data. De bliver skjult, indtil Mordor-data er indlæst igen.\nIntet bliver slettet. Vil du fortsætte?") % n
-	dlg.ok_button_text = Lang.t("Fortsæt")
-	dlg.cancel_button_text = "Cancel"
-	dlg.confirmed.connect(_do_remove)
-	add_child(dlg)
-	UI.popup_dialog(dlg)
-
-
-func _do_remove() -> void:
-	MordorImport.clear_cache()
-	DB.use_base()
-	# Tegn hovedmenuen igen: karaktererne læses forfra, og dem, der kræver Mordor-data, parkeres
-	# urørt (Game.load_roster). Uden dette kunne en indlæst Mordor-karakter stadig køres.
-	Game.goto.call_deferred("title", {"options": true})
 
 
 func _fmt(n: int) -> String:

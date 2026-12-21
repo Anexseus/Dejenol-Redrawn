@@ -28,6 +28,8 @@ func _run() -> void:
 	await _wait(5)
 	Dp.pad_layout = "auto"
 	PadS.layout_pad = true
+	# Spillet kræver Mordor 1.1-data (ellers åbner Options af sig selv); testen lader som om.
+	root.get_node("DB").mordor_loaded = true
 	Gm.goto("title", {})
 	await _wait(20)
 	var t = main.current
@@ -223,6 +225,13 @@ func _run() -> void:
 		if Gm.loaded != "Bryn":
 			print("FEJL: Load Character med kode virkede ikke (%s)" % Gm.loaded)
 			ok = false
+	# Ryd op: ingen indlæst testkarakter til de næste tests.
+	Gm.loaded = ""
+	Gm.loaded_verified = false
+	Gm.remember_loaded("")
+	Gm.roster.erase("Bryn")
+	Gm.save_roster()
+	root.get_node("DB").mordor_loaded = false
 	if ok:
 		print("OK padmenus")
 	quit(0 if ok else 1)
