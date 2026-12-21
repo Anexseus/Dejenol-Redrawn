@@ -318,6 +318,7 @@ static func _table_text(key: String) -> String:
 	return ""
 const ABILITY_NAMES := ["Thief", "Back", "Crit", "Swing", "Fight", "Perc"]
 const RESIST_SHORT := ["Fire", "Cold", "Elec", "Mind", "Dis", "Pois", "Mag", "Stone", "Para", "Drain", "Acid"]
+const RESIST_SHORT_DA := ["Ild", "Kul", "Elek", "Sind", "Syg", "Gift", "Magi", "Sten", "Lam", "Dræn", "Syre"]
 
 static func _cell(s: String, head: bool = false) -> String:
 	var t := s.replace("[", "[lb]")
@@ -423,7 +424,7 @@ static func _race_res_table() -> String:
 	if DB.RACE_ORDER.is_empty():
 		return ""
 	var heads := ["Race", "Exp"]
-	heads += RESIST_SHORT
+	heads += RESIST_SHORT_DA if Lang.lang() == "da" else RESIST_SHORT
 	var b := "[table=%d]" % heads.size()
 	for h in heads:
 		b += _cell(h, true)
@@ -493,7 +494,7 @@ static func _spells_tables() -> String:
 			continue
 		var ids: Array = by_class[c]
 		ids.sort_custom(func(a, b2): return int(DB.SPELLS[a]["level"]) < int(DB.SPELLS[b2]["level"]))
-		lines.append("## " + String(Sheets.SPELL_CLASSES[c]))
+		lines.append("## " + Sheets.school_name(c))
 		var b := "[table=4]"
 		for h in [Lang.t("Besværgelse"), "Level", "Mana", Lang.t("Gilder")]:
 			b += _cell(h, true)

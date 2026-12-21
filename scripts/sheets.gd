@@ -8,6 +8,27 @@ const RESIST_NAMES := ["Fire", "Cold", "Electrical", "Mind", "Disease", "Poison"
 const SPELL_CLASSES := ["Fire", "Cold", "Electrical", "Mind", "Damage", "Element", "Kill", "Charm",
 	"Bind", "Heal", "Movement", "Banish", "Dispell", "Resistant", "Visual", "Magical", "Location",
 	"Protection"]
+const RESIST_DA := ["Ild", "Kulde", "Elektricitet", "Sind", "Sygdom", "Gift", "Magi", "Sten",
+	"Lammelse", "Dræn", "Syre"]
+const SPELL_CLASSES_DA := ["Ild", "Kulde", "Elektricitet", "Sind", "Skade", "Element", "Drab", "Charme",
+	"Binding", "Helbredelse", "Bevægelse", "Forvisning", "Fordrivelse", "Modstand", "Syn", "Magi", "Sted",
+	"Beskyttelse"]
+
+
+## A kind of resistance in the chosen language.
+static func resist_name(i: int) -> String:
+	if i < 0 or i >= RESIST_NAMES.size():
+		return "-"
+	return RESIST_DA[i] if Lang.lang() == "da" else RESIST_NAMES[i]
+
+
+## A school of magic in the chosen language.
+static func school_name(i: int) -> String:
+	if i < 0 or i >= SPELL_CLASSES.size():
+		return "-"
+	return SPELL_CLASSES_DA[i] if Lang.lang() == "da" else SPELL_CLASSES[i]
+
+
 const STAT_EN := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution",
 	"cha": "Charisma", "dex": "Dexterity"}
 
@@ -258,7 +279,7 @@ func _tab_resist(c: Dictionary) -> void:
 	var res: Array = DB.RACES[c["race"]].get("resist", [])
 	for i in RESIST_NAMES.size():
 		var v := Game.resist_of(c, i) if i < 12 else (int(res[i]) if i < res.size() else 0)
-		_row("   " + RESIST_NAMES[i], "%d%%" % v if v > 0 else "-")
+		_row("   " + resist_name(i), "%d%%" % v if v > 0 else "-")
 
 
 func _tab_char(c: Dictionary) -> void:
@@ -892,7 +913,7 @@ func _tab_item(id: String) -> void:
 	var rf := int(it.get("resfl", 0))
 	for k in RESIST_NAMES.size():
 		if rf & (1 << k):
-			gifts.append("%s Res" % RESIST_NAMES[k])
+			gifts.append("%s Res" % resist_name(k))
 	for g in gifts:
 		var gl := UI.label("  " + String(g), 15, UI.GOOD)
 		lft.add_child(gl)
@@ -969,7 +990,7 @@ func _obj_spells(c: Dictionary) -> void:
 	opt.focus_mode = Control.FOCUS_NONE
 	opt.add_item("All")
 	for mc in classes:
-		opt.add_item(SPELL_CLASSES[mc] if mc < SPELL_CLASSES.size() else str(mc))
+		opt.add_item(school_name(mc) if mc < SPELL_CLASSES.size() else str(mc))
 		if mc == spell_class:
 			opt.select(opt.item_count - 1)
 	opt.item_selected.connect(func(i: int):
@@ -1053,7 +1074,7 @@ func _spell_info(quiet := false) -> void:
 	var kind := String(sp.get("type", ""))
 	info_item = ""
 	info_text = "Spell: \"%s\"\nClass: %s\nPoints: %d\nLevel: %d\n\n%s" % [sp["name"],
-		SPELL_CLASSES[mc] if mc >= 0 and mc < SPELL_CLASSES.size() else "-", Game.spell_cost(_cur(), sp),
+		school_name(mc), Game.spell_cost(_cur(), sp),
 		int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 	tab = "misc"

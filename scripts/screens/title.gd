@@ -1331,6 +1331,7 @@ func _ex_item(from: String, to: String, k: int) -> void:
 func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
+	Game.refresh_all_names()
 	Game.goto("title")
 
 
