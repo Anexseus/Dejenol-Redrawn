@@ -157,6 +157,15 @@ func pad_rows(tab: String) -> Array:
 				func(i: int): Display.set_pad_layout(String(Display.PAD_LAYOUTS[i][0])),
 				("Auto: skærmen skifter til controller-layoutet, når du trykker på controlleren,\nog tilbage, når du bruger musen eller tastaturet." if da
 				else "Auto: the screen switches to the controller layout when you press the controller,\nand back when you use the mouse or keyboard.")))
+			var gl := []
+			var gc := 0
+			for i in Display.PAD_GUIDES.size():
+				gl.append(String(Display.PAD_GUIDES[i][2 if da else 1]))
+				if String(Display.PAD_GUIDES[i][0]) == Display.pad_guide:
+					gc = i
+			out.append(_choice("Knapguide" if da else "Button Guide", gl, gc,
+				func(i: int): Display.set_pad_guide(String(Display.PAD_GUIDES[i][0])),
+				Display.PAD_GUIDE_TIP_DA if da else Display.PAD_GUIDE_TIP))
 			var rd: Callable = ctx.get("redraw", Callable())
 			out.append(_toggle(tr("Own Pictures (not Mordor II)"), Display.own_pics, func(on: bool):
 				Display.set_own_pics(on)

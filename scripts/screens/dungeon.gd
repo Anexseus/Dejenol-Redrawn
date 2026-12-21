@@ -537,6 +537,7 @@ func _process(delta: float) -> void:
 	_sync_compact()
 	_update_idle_warn(delta)
 	_pad_move(delta)
+	_pad_guide_tick(delta)
 	_hide_stairs_if_inside()
 	if torch_light == null:
 		return
@@ -1464,7 +1465,36 @@ func _pad_update_prompts() -> void:
 	else:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+	if list != _guide_list:
+		# Noget nyt (kamp, kiste, arket): guiden kommer frem med det samme.
+		_guide_list = list
+		_guide_quiet = GUIDE_WAIT
 	PadHud.fill_prompts(pad_prompts, list)
+
+
+## Knapguiden toner ud, mens gruppen går eller drejer, og frem igen efter GUIDE_WAIT sekunders
+## ro (Display.pad_guide "auto"). "always" = altid fremme, "off" = aldrig.
+const GUIDE_WAIT := 2.0
+var _guide_quiet := GUIDE_WAIT
+var _guide_list: Array = []
+
+
+func _pad_guide_tick(delta: float) -> void:
+	if pad_prompts == null:
+		return
+	var target := 1.0
+	match Display.pad_guide:
+		"off":
+			target = 0.0
+		"auto":
+			if moving:
+				_guide_quiet = 0.0
+			else:
+				_guide_quiet += delta
+			target = 1.0 if _guide_quiet >= GUIDE_WAIT else 0.0
+	var a := pad_prompts.modulate.a
+	# Hurtigt væk (0,15 s), roligt frem (0,4 s).
+	pad_prompts.modulate.a = move_toward(a, target, delta * (7.0 if target < a else 2.5))
 
 
 ## Hvad A (eller Y) gør på dette felt, med controllerens ord.

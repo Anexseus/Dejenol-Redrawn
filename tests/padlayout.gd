@@ -36,6 +36,31 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_dungeon.png")
+	# Knapguiden: væk, mens gruppen går, frem igen efter lidt ro; "off" = aldrig, "always" = altid.
+	Dp.pad_guide = "auto"
+	d.moving = true
+	await _wait(30)
+	if d.pad_prompts.modulate.a > 0.05:
+		print("FEJL: knapguiden toner ikke ud, mens man går (%.2f)" % d.pad_prompts.modulate.a)
+		ok = false
+	d.moving = false
+	await create_timer(d.GUIDE_WAIT + 0.8).timeout
+	if d.pad_prompts.modulate.a < 0.95:
+		print("FEJL: knapguiden kommer ikke frem igen (%.2f)" % d.pad_prompts.modulate.a)
+		ok = false
+	Dp.pad_guide = "off"
+	await create_timer(0.5).timeout
+	if d.pad_prompts.modulate.a > 0.05:
+		print("FEJL: knapguiden er ikke slået fra")
+		ok = false
+	Dp.pad_guide = "always"
+	d.moving = true
+	await create_timer(0.8).timeout
+	if d.pad_prompts.modulate.a < 0.95:
+		print("FEJL: knapguiden er ikke altid fremme")
+		ok = false
+	d.moving = false
+	Dp.pad_guide = "auto"
 	# Karakterark (L3), med et par ting i tasken.
 	for id in DBn.ITEMS.keys().slice(0, 4):
 		Gm.party[0]["bag"].append(String(id))
