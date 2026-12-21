@@ -6,6 +6,7 @@ extends Translation
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"Charm of Opening": "Åbningsformular",
 	"character": "personen",
 	"item": "tingen",
 	"creature": "væsenet",
@@ -544,6 +545,7 @@ const EXACT := {
 }
 
 const TEMPLATES := [
+	["^\"(.*?)\"\\ is\\ Dead!\\ \\ Cast\\ a\\ Resurrect\\ spell\\ on\\ the\\ character\\ to\\ have\\ them\\ re\\-join!$", "\"{0}\" er død! Kast Genopstandelse på karakteren for at få den med igen."],
 	["^Using\\ Mordor's\\ monsters\\ and\\ items\\ \\(([-+]?[\\d.,]+)\\ items,\\ ([-+]?[\\d.,]+)\\ monsters,\\ ([-+]?[\\d.,]+)\\ spells,\\ ([-+]?[\\d.,]+)\\ guilds,\\ ([-+]?[\\d.,]+)\\ levels\\)\\.$", "Bruger Mordors monstre og ting ({0} ting, {1} monstre, {2} besværgelser, {3} laug, {4} niveauer)."],
 	["^Bounty\\ fulfilled:\\ the\\ (.*?)\\ is\\ dead!\\ Return\\ to\\ the\\ Tavern\\ for\\ your\\ reward\\.$", "Dusøren er opfyldt: {0} er død! Gå tilbage til kroen for at få belønningen."],
 	["^Distribute\\ stat\\ points\\ automatically\\ to\\ meet\\ the\\ (.*?)\\ requirements$", "Fordel evnepoint automatisk, så kravene til {0} er opfyldt"],

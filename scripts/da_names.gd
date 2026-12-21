@@ -1,6 +1,6 @@
 class_name DaNames
 extends RefCounted
-## Danish names for the items and monsters in Mordor 1.1's data (MDATA3/MDATA5), used when
+## Danish names for the items, monsters and spells in Mordor 1.1's data, used when
 ## the game runs in Danish. Proper names that cannot be translated are kept as they are.
 ## DB._localize puts the Danish name in "name" and keeps the original in "name_en".
 
@@ -775,6 +775,110 @@ const MONSTERS := {
 }
 
 
+const SPELLS := {
+	"Abolish Undead": "Udslet udøde",
+	"Acidic Spray": "Syresprøjt",
+	"Arctic Storm": "Polarstorm",
+	"Banish Demon": "Forvis dæmon",
+	"Banish Devil": "Forvis djævel",
+	"Blue Flame": "Blå flamme",
+	"Burning Air": "Brændende luft",
+	"Cause Death": "Forvold død",
+	"Cause Fatal Wounds": "Forvold dødelige sår",
+	"Cause Heavy Wounds": "Forvold svære sår",
+	"Cause Wounds": "Forvold sår",
+	"Charm Animal": "Charmér dyr",
+	"Charm Dragon": "Charmér drage",
+	"Charm Elemental": "Charmér elementar",
+	"Charm Giant": "Charmér kæmpe",
+	"Charm Humanoid": "Charmér humanoid",
+	"Charm Insect": "Charmér insekt",
+	"Charm Monster": "Charmér monster",
+	"Charm Undead": "Charmér udød",
+	"Charm of Opening": "Åbningsformular",
+	"Cold Blast": "Kuldestød",
+	"Control": "Kontrol",
+	"Control Animal": "Kontrollér dyr",
+	"Control Elemental": "Kontrollér elementar",
+	"Cure": "Kur",
+	"Cure Disease": "Kurér sygdom",
+	"Cure Paralysis": "Kurér lammelse",
+	"Cure Poison": "Kurér forgiftning",
+	"Dazzle": "Blænd",
+	"Depth Perception": "Dybdesans",
+	"Detect Rock": "Find klippe",
+	"Dispell Elemental": "Fordriv elementar",
+	"Dispell Undead": "Fordriv udøde",
+	"Displacement": "Forskydning",
+	"Dominate Demon": "Betving dæmon",
+	"Dominate Devil": "Betving djævel",
+	"Dominate Giant": "Betving kæmpe",
+	"Dominate Humanoid": "Betving humanoid",
+	"Dominate Undead": "Betving udød",
+	"Domination": "Herredømme",
+	"Draining Touch": "Drænende berøring",
+	"Electric Field": "Elektrisk felt",
+	"Electrical Resistance": "Modstand mod elektricitet",
+	"Ethereal Portal": "Æterisk portal",
+	"Feather Essense": "Fjerlethed",
+	"Field of Death": "Dødens mark",
+	"Find Direction": "Find retning",
+	"Firebolt": "Ildpil",
+	"Flamesheet": "Flammetæppe",
+	"Flesh to Stone": "Kød til sten",
+	"Flickering Doom": "Flakkende undergang",
+	"Hail Storm": "Haglstorm",
+	"Harm": "Skad",
+	"Heal": "Helbred",
+	"Ice Spray": "Issprøjt",
+	"Leprosy": "Spedalskhed",
+	"Light Spray": "Lyssprøjt",
+	"Lightning Bolt": "Lynnedslag",
+	"Mass Heal": "Massehelbredelse",
+	"Mass Levitate": "Massesvæv",
+	"Mass Protection": "Massebeskyttelse",
+	"Mass Sight Veil": "Masse-synsslør",
+	"Mental Resistance": "Modstand mod sindet",
+	"Minor Heal": "Lille helbredelse",
+	"Nerve Blank": "Nervelammelse",
+	"Paralyzing Death": "Lammende død",
+	"Piercing Darkness": "Gennemborende mørke",
+	"Pillar of Fire": "Ildsøjle",
+	"Poison": "Gift",
+	"Power": "Kraft",
+	"Precognative Death": "Forudanet død",
+	"Protection": "Beskyttelse",
+	"Raise Dead": "Genopliv død",
+	"Resist Acidity": "Modstå syre",
+	"Resist Cold": "Modstå kulde",
+	"Resist Disease": "Modstå sygdom",
+	"Resist Draining": "Modstå dræn",
+	"Resist Fire": "Modstå ild",
+	"Resist Magic": "Modstå magi",
+	"Resist Paralysis": "Modstå lammelse",
+	"Resist Poison": "Modstå gift",
+	"Resist Stoning": "Modstå forstening",
+	"Restoration": "Genoprettelse",
+	"Restore Flesh": "Genskab kød",
+	"Restrain": "Fasthold",
+	"Resurrect": "Genopstandelse",
+	"Retrieve Soul": "Hent sjæl",
+	"Sanctuary": "Helligdom",
+	"See Invisible": "Se usynlige",
+	"Set Sanctuary": "Sæt helligdom",
+	"Shock": "Stød",
+	"Sight Veil": "Synsslør",
+	"Sleep": "Søvn",
+	"Soul Entrapment": "Sjælefangst",
+	"Soul Search": "Sjælesøgning",
+	"Sphere of Flames": "Flammekugle",
+	"Static Mesh": "Statisk net",
+	"Summon Shade": "Tilkald skygge",
+	"Teleport": "Teleportér",
+	"Thunder Bolt": "Tordenkile",
+	"Word of Death": "Dødens ord",
+}
+
 ## Danish plurals of the Danish monster names ("3 Kæmpeedderkopper"). Names that are the
 ## same in the plural, and names kept from the original, are not listed.
 const PLURALS := {
@@ -1079,3 +1183,7 @@ static func monster(name: String) -> String:
 ## The plural of a Danish monster name; a name not in the table stays as it is.
 static func plural(name: String) -> String:
 	return String(PLURALS.get(name, name))
+
+
+static func spell(name: String) -> String:
+	return String(SPELLS.get(name, name))
