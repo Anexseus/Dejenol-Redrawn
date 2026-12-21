@@ -96,6 +96,7 @@ func _ready() -> void:
 			on_immersive.call(on))
 	bd.add_child(im)
 	bd.add_child(Display.pad_layout_row())
+	bd.add_child(Display.pad_guide_row())
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool):
 		Display.set_own_pics(on)
 		_redraw_lists())

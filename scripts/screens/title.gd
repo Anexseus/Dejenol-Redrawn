@@ -540,6 +540,7 @@ func _show_options(classic: bool = false) -> void:
 	bd.add_child(mo)
 	bd.add_child(Display.immersive_check())
 	bd.add_child(Display.pad_layout_row())
+	bd.add_child(Display.pad_guide_row())
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
 	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
 	bd.add_child(op)

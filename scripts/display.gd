@@ -94,6 +94,10 @@ const PAD_LAYOUTS := [["auto", "Auto", "Auto"], ["always", "Always", "Altid"], [
 ## Immersive dybet med mus og tastatur (kun Modern UI): 3D-billedet over hele skærmen og gruppen
 ## som kort nederst, som i controller-layoutet. Karakterark, taske og kort åbnes med taster.
 static var immersive := false
+## Knapguiden i dybet (controller-layout): "auto" = toner ud, når man går, og frem igen, når
+## man står stille; "always" = altid fremme; "off" = slået fra.
+static var pad_guide := "auto"
+const PAD_GUIDES := [["auto", "Hide While Walking", "Skjul når man går"], ["always", "Always", "Altid"], ["off", "Off", "Fra"]]
 static var _loaded := false
 
 
@@ -145,12 +149,15 @@ static func load_settings() -> void:
 		pad_layout = String(d.get("pad_layout", "auto"))
 		if not pad_layout in ["auto", "always", "never"]:
 			pad_layout = "auto"
+		pad_guide = String(d.get("pad_guide", "auto"))
+		if not pad_guide in ["auto", "always", "off"]:
+			pad_guide = "auto"
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "immersive": immersive}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide, "immersive": immersive}))
 		f.close()
 
 
@@ -429,6 +436,30 @@ static func pad_layout_row() -> Control:
 	pick.tooltip_text = ("Auto: skærmen skifter til controller-layoutet, når du trykker på controlleren,\nog tilbage, når du bruger musen eller tastaturet." if da
 		else "Auto: the screen switches to the controller layout when you press the controller,\nand back when you use the mouse or keyboard.")
 	pick.item_selected.connect(func(i: int): set_pad_layout(String(PAD_LAYOUTS[i][0])))
+	row.add_child(pick)
+	return row
+
+
+static func set_pad_guide(v: String) -> void:
+	pad_guide = v
+	save_settings()
+
+
+const PAD_GUIDE_TIP_DA := "Knapguiden til højre i dybet med controller.\nSkjul når man går: den toner ud, når I går eller drejer, og frem igen, når I står stille."
+const PAD_GUIDE_TIP := "The button guide on the right in the dungeon with a controller.\nHide While Walking: it fades out while you walk or turn, and back when you stand still."
+
+
+static func pad_guide_row() -> Control:
+	var row := UI.hbox(6)
+	var da := Lang.lang() == "da"
+	row.add_child(UI.label("Knapguide" if da else "Button Guide", 14))
+	var pick := OptionButton.new()
+	for i in PAD_GUIDES.size():
+		pick.add_item(String(PAD_GUIDES[i][2 if da else 1]))
+		if String(PAD_GUIDES[i][0]) == pad_guide:
+			pick.select(i)
+	pick.tooltip_text = PAD_GUIDE_TIP_DA if da else PAD_GUIDE_TIP
+	pick.item_selected.connect(func(i: int): set_pad_guide(String(PAD_GUIDES[i][0])))
 	row.add_child(pick)
 	return row
 
