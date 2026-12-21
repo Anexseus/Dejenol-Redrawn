@@ -370,7 +370,8 @@ func _fill_prompts() -> void:
 		list.append(["LB RB", "Tab"])
 	if Game.party.size() > 1 and not host.has_method("pad_no_chars"):
 		list.append(["LT RT", "Other character"])
-	if detail.visible and detail.get_v_scroll_bar().max_value > detail.size.y + 4.0:
+	_rs_shown = _can_scroll_detail()
+	if _rs_shown:
 		list.append(["RS", "Scroll text"])
 	var back := String(host.call("pad_back_text")) if host.has_method("pad_back_text") else ""
 	if back != "-":
@@ -552,14 +553,49 @@ func _load_icons() -> void:
 			tr.texture = t
 
 
+var _rs_shown := false
+
+
+func _can_scroll_detail() -> bool:
+	var vb := _detail_vbar()
+	return vb != null and vb.max_value > vb.page + 4.0
+
+
+## The vertical scroll bar of whatever is shown on the right: the text, or the first
+## ScrollContainer inside a custom detail control (e.g. the item card in shops).
+func _detail_vbar() -> VScrollBar:
+	if detail.visible:
+		return detail.get_v_scroll_bar()
+	if detail_box.visible:
+		var sc := _find_scroll(detail_box)
+		if sc != null:
+			return sc.get_v_scroll_bar()
+	return null
+
+
+static func _find_scroll(n: Node) -> ScrollContainer:
+	for c in n.get_children():
+		if c is ScrollContainer:
+			return c
+		var f := _find_scroll(c)
+		if f != null:
+			return f
+	return null
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_load_icons()
+	# The detail card is laid out after _show_sel, so show/hide the RS hint once it is known.
+	if _can_scroll_detail() != _rs_shown:
+		_fill_prompts()
 	# Højre pind ruller teksten til højre (lange forklaringer, manualen).
 	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
-	if absf(ry) > 0.25 and detail.visible and not _dialog_open():
-		detail.get_v_scroll_bar().value += ry * 900.0 * delta
+	if absf(ry) > 0.25 and not _dialog_open():
+		var vb := _detail_vbar()
+		if vb != null:
+			vb.value += ry * 900.0 * delta
 	var y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
 	var x := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
 	var d := 0
