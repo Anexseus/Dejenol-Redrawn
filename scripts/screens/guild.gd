@@ -253,7 +253,7 @@ func _join() -> void:
 		ask += "Join the %s's guild?" % DB.GUILDS[g]["name"]
 	var dlg := ConfirmationDialog.new()
 	dlg.title = "JOIN GUILD"
-	dlg.dialog_text = ask
+	dlg.dialog_text = Lang.msg(ask)
 	dlg.ok_button_text = "Yes"
 	dlg.cancel_button_text = "No"
 	add_child(dlg)
@@ -291,7 +291,7 @@ func _popup_chain(boxes: Array) -> void:
 		return
 	var dlg := AcceptDialog.new()
 	dlg.title = String(boxes[0][0])
-	dlg.dialog_text = String(boxes[0][1])
+	dlg.dialog_text = Lang.msg(String(boxes[0][1]))
 	add_child(dlg)
 	var rest := boxes.slice(1)
 	var next := func():
@@ -305,7 +305,7 @@ func _popup_chain(boxes: Array) -> void:
 func _popup(title: String, text: String) -> void:
 	var dlg := AcceptDialog.new()
 	dlg.title = title
-	dlg.dialog_text = text
+	dlg.dialog_text = Lang.msg(text)
 	add_child(dlg)
 	dlg.confirmed.connect(dlg.queue_free)
 	dlg.canceled.connect(dlg.queue_free)

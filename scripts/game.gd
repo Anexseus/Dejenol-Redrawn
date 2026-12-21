@@ -3652,7 +3652,7 @@ func resolve_raise(c: Dictionary, kind: String, chance: int) -> String:
 		if cause != "rock" and rng.randi_range(0, 99) >= complication_chance(c):
 			_age_days(c, 54)
 			lines.append(age_text(54))
-			return " ".join(lines)
+			return join_msgs(lines)
 		lines.append(_apply_complications(c))
 	else:
 		lines.append("Success!")
@@ -3672,7 +3672,7 @@ func resolve_raise(c: Dictionary, kind: String, chance: int) -> String:
 	c.erase("stoned")
 	c.erase("raise")
 	c["hp"] = int(c["max_hp"]) if kind in ["resurrect", "morgue"] else 1
-	return " ".join(lines)
+	return join_msgs(lines)
 
 
 ## En genoplivning, der venter på at den døde siger ja (PendingRaise / sub0A7C).
@@ -4160,7 +4160,7 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 	for v in party:
 		if int(v["hp"]) < 1 and v["alive"]:
 			v["hp"] = 0
-	out["text"] = " ".join(lines)
+	out["text"] = join_msgs(lines)
 	return out
 
 
@@ -5779,7 +5779,7 @@ func spend_charge(c: Dictionary, id: String, slot: String, k: int = -1) -> Strin
 	set_charges_at(c, i, left)
 	if left <= 0 and consumed_when_empty(id):
 		remove_item_at(c, i)
-		return " The %s is used up." % DB.ITEMS[id]["name"]
+		return " " + Lang.msg("The %s is used up." % DB.ITEMS[id]["name"])
 	return ""
 
 
@@ -5803,6 +5803,16 @@ func item_cast(e: Dictionary, f: Callable) -> String:
 	if spent and e.has("item"):
 		t += spend_charge(c, String(e["item"]), String(e.get("slot", "")), int(e.get("k", -1)))
 	return t
+
+
+## Flere beskeder på én linje: hver sætning oversættes for sig, før de sættes sammen
+## (ellers kan den danske oversættelse ikke genkende dem).
+func join_msgs(lines: Array) -> String:
+	var out := []
+	for l in lines:
+		if String(l) != "":
+			out.append(Lang.msg(String(l)))
+	return " ".join(out)
 
 
 ## Særlige ting uden besværgelse: 1 evner, 11 +50 SP, 12 +200 SP, 13/14 yngre.
@@ -5856,7 +5866,7 @@ func use_special(c: Dictionary, id: String, slot: String, k: int = -1) -> String
 			_age_days(c, 28)
 			lines.append(age_text(28))
 	lines.append(spend_charge(c, id, slot, k).strip_edges())
-	return " ".join(lines).strip_edges()
+	return join_msgs(lines).strip_edges()
 
 
 ## Combine Items (FRMCTYS.BAS:647-678): alle eksemplarer af samme ting hældes sammen i det første.
@@ -6703,7 +6713,7 @@ func guild_requirements(g: String) -> Dictionary:
 ## stats i den rækkefølge. Returnerer [tekst, afvist].
 func guild_greeting(c: Dictionary, g: String) -> Array:
 	if c.get("guild_levels", {}).has(g):
-		return ["Welcome, Sister." if String(c.get("gender", "m")) == "f" else "Welcome, Brother.", false]
+		return [Lang.msg("Welcome, Sister." if String(c.get("gender", "m")) == "f" else "Welcome, Brother."), false]
 	var said := ""
 	var refused := false
 	if not guild_allows_race(g, String(c["race"])):
@@ -6718,7 +6728,7 @@ func guild_greeting(c: Dictionary, g: String) -> Array:
 			said += "Your natural stats are too low to join!"
 			refused = true
 			break
-	return [said.strip_edges() if refused else "Welcome, Visitor.", refused]
+	return [Lang.msg(said.strip_edges() if refused else "Welcome, Visitor."), refused]
 
 
 ## Exp. Info (FRMCTYG.BAS:45-81).
@@ -6730,7 +6740,7 @@ func guild_info_text(c: Dictionary) -> String:
 	var q := quest_text(c)
 	if q != "":
 		t += "\n\nYou have also been assigned a Quest to complete.\n" + q
-	return t
+	return Lang.msg(t)
 
 
 ## Gildets log: hvem der er meldt ind og har nået hvilke niveauer.
