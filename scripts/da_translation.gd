@@ -1,11 +1,12 @@
 class_name DaTranslation
 extends Translation
 ## Dansk brugerflade: engelske tekster i knapper, overskrifter og beskeder slås op her,
-## når dansk er valgt. Navne på ting, monstre, besværgelser, racer og laug forbliver engelske.
+## når dansk er valgt. Navne på besværgelser forbliver engelske; Mordors ting og monstre får danske navne fra DaNames.
 ## Tekster med tal og navne (%s, %d) matches som mønstre. Mønstre, der starter med fast
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 
 const EXACT := {
+	"Charm of Opening": "Åbningsformular",
 	"character": "personen",
 	"item": "tingen",
 	"creature": "væsenet",
@@ -101,8 +102,8 @@ const EXACT := {
 	"Click to see all portraits": "Klik for at se alle portrætter",
 	"Click: choose from all portraits   Right-click: previous   Middle-click: next": "Klik: vælg blandt alle portrætter   Højreklik: forrige   Midterklik: næste",
 	"Close": "Luk",
-	"Con": "Kon",
-	"Constitution": "Konstitution",
+	"Con": "Udh",
+	"Constitution": "Udholdenhed",
 	"Controls": "Styring",
 	"Cost": "Pris",
 	"Create Character": "Opret karakter",
@@ -253,7 +254,7 @@ const EXACT := {
 	"When several monsters attack you and one of them casts a spell, the original throws away\nthe damage of the blows that came before the spell. Turn on to count both the blows and the spell.": "Når flere monstre angriber dig, og et af dem kaster en besværgelse, smider originalen\nskaden fra slagene før besværgelsen væk. Slå til for at tælle både slagene og besværgelsen.",
 	"In the original a thieving monster can never take the item in the first slot of your pack.\nTurn on to let it reach every slot.": "I originalen kan et tyvagtigt monster aldrig tage tingen på den første plads i din taske.\nSlå til for at lade det nå alle pladser.",
 	"In the original a companion's spell tests the companion's own immunity to magic instead of the monster's:\nan immune companion's spells do nothing, and an immune monster takes them in full. Turn on to test the monster.": "I originalen prøves en ledsagers besværgelse mod ledsagerens egen immunitet over for magi i stedet for monstrets:\nen immun ledsagers besværgelser gør ingenting, og et immunt monster får dem fuldt ud. Slå til for at prøve mod monstret.",
-	"When a companion tries to turn a monster to stone, the original tests the companion's own Constitution\ninstead of the monster's. Turn on to test the monster's.": "Når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen Constitution\ni stedet for monstrets. Slå til for at bruge monstrets.",
+	"When a companion tries to turn a monster to stone, the original tests the companion's own Constitution\ninstead of the monster's. Turn on to test the monster's.": "Når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen udholdenhed\ni stedet for monstrets. Slå til for at bruge monstrets.",
 	"When the original picks the kind of monster for a room, the first kind on its list counts twice,\nand every later kind gets the odds of the kind before it. Turn on to give each kind its own odds.": "Når originalen vælger, hvilken slags monster et rum får, tæller den første slags på listen dobbelt,\nog hver senere slags får chancen fra slagsen før. Slå til for at give hver slags sin egen chance.",
 	"Giving up a quest takes back the hit points of the lost levels. The original takes back two too few\nof the random part (it can even give one back). Turn on to take back what a level-up gives.": "En opgivet quest tager de tabte niveauers hits tilbage. Originalen tager to for lidt tilbage\naf den tilfældige del (den kan endda give et hit). Slå til for at tage det tilbage, et niveau giver.",
 	"The original's poison gas and disease spore traps work backwards: with no resistance you are never hit,\nand high resistance makes it more likely. Turn on to let resistance protect you, as in combat.": "Originalens giftgas- og sporefælde virker bagvendt: uden modstand bliver man aldrig ramt,\nog høj modstand gør det mere sandsynligt. Slå til for at lade modstanden beskytte, som i kamp.",
@@ -535,9 +536,16 @@ const EXACT := {
 	"Modern UI": "Moderne udseende",
 	"Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen.": "Pergamentvinduer og træknapper, egne bybilleder, dungeon-teksturer og monsterbilleder,\nog monstrene som animerede figurer i 3D-billedet. Slå fra for originalens udseende.\nVirker helt, når du skifter skærm.",
 	"Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nThe screen is redrawn at once (in a fight: when the fight is over). Shortcut: F8.": "Pergamentvinduer og træknapper, egne bybilleder, dungeon-teksturer og monsterbilleder,\nog monstrene som animerede figurer i 3D-billedet. Slå fra for originalens udseende.\nSkærmen tegnes om med det samme (i kamp: når kampen er slut). Genvej: F8.",
+	"Immersive Dungeon": "Immersive dyb",
+	"Modern UI with mouse and keyboard: the 3D view fills the screen and the party stands as cards\nat the bottom, like the controller layout. C = character, B = bag, X = Cast / Use, M = big map.\nShortcut in the dungeon: V.": "Moderne udseende med mus og tastatur: 3D-billedet fylder skærmen, og gruppen står som kort\nnederst, som i controller-layoutet. C = karakter, B = taske, X = kast / brug, M = stort kort.\nGenvej i dybet: V.",
+	"Character": "Karakter",
+	"Close character": "Luk karakter",
+	"Close bag": "Luk taske",
+	"Windowed view": "Vinduer",
 }
 
 const TEMPLATES := [
+	["^\"(.*?)\"\\ is\\ Dead!\\ \\ Cast\\ a\\ Resurrect\\ spell\\ on\\ the\\ character\\ to\\ have\\ them\\ re\\-join!$", "\"{0}\" er død! Kast Genopstandelse på karakteren for at få den med igen."],
 	["^Using\\ Mordor's\\ monsters\\ and\\ items\\ \\(([-+]?[\\d.,]+)\\ items,\\ ([-+]?[\\d.,]+)\\ monsters,\\ ([-+]?[\\d.,]+)\\ spells,\\ ([-+]?[\\d.,]+)\\ guilds,\\ ([-+]?[\\d.,]+)\\ levels\\)\\.$", "Bruger Mordors monstre og ting ({0} ting, {1} monstre, {2} besværgelser, {3} laug, {4} niveauer)."],
 	["^Bounty\\ fulfilled:\\ the\\ (.*?)\\ is\\ dead!\\ Return\\ to\\ the\\ Tavern\\ for\\ your\\ reward\\.$", "Dusøren er opfyldt: {0} er død! Gå tilbage til kroen for at få belønningen."],
 	["^Distribute\\ stat\\ points\\ automatically\\ to\\ meet\\ the\\ (.*?)\\ requirements$", "Fordel evnepoint automatisk, så kravene til {0} er opfyldt"],
@@ -582,7 +590,7 @@ const TEMPLATES := [
 	["^Du\\ sælger\\ (.*?)\\ for\\ (.*?)\\ guld\\.$", "Du sælger {0} for {1} guld."],
 	["^\"(.*?)\"\\ has\\ no\\ free\\ slots!$", "\"{0}\" har ingen ledige pladser!"],
 	["^Requires\\ alignment:\\ (.*?)$", "Kræver livssyn: {0}"],
-	["^With\\ a\\ (.*?)\\ Constitution$", "Med {0} i konstitution"],
+	["^With\\ a\\ (.*?)\\ Constitution$", "Med {0} i udholdenhed"],
 	["^With\\ a\\ (.*?)\\ Intelligence$", "Med {0} i intelligens"],
 	["^at\\ a\\ Spell\\ Level\\ of\\ ([-+]?[\\d.,]+)$", "på besværgelsesniveau {0}"],
 	["^Your\\ companions\\ \\(([-+]?[\\d.,]+)/([-+]?[\\d.,]+)\\)$", "Dine ledsagere ({0}/{1})"],

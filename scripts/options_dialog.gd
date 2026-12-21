@@ -7,6 +7,8 @@ var on_lang: Callable
 var allow_lang := true
 ## Kaldes med det ønskede Modern UI (on: bool) i stedet for at skifte selv. Ellers bruges on_lang.
 var on_ui: Callable
+## Kaldes med det ønskede Immersive Dungeon (on: bool), så dybet kan bygges om med det samme.
+var on_immersive: Callable
 ## Fanerne i vinduet med mus og tastatur.
 var tabs: OptionTabs
 
@@ -87,6 +89,12 @@ func _ready() -> void:
 			on_lang.call())
 	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nThe screen is redrawn at once (in a fight: when the fight is over). Shortcut: F8."
 	bd.add_child(mo)
+	var im := Display.immersive_check()
+	im.toggled.connect(func(on: bool):
+		if on_immersive.is_valid():
+			close()
+			on_immersive.call(on))
+	bd.add_child(im)
 	bd.add_child(Display.pad_layout_row())
 	bd.add_child(Display.pad_guide_row())
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool):
@@ -195,6 +203,7 @@ func _input(event: InputEvent) -> void:
 func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
+	Game.refresh_all_names()
 	close()
 	if on_lang.is_valid():
 		on_lang.call()

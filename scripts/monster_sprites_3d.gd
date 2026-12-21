@@ -88,7 +88,7 @@ static func type_fits(m: Dictionary) -> bool:
 	var t := int(m.get("mtype", -1))
 	if not TYPE_FITS.has(t):
 		return true
-	var nm := String(m.get("name", "")).to_lower()
+	var nm := String(m.get("name_en", m.get("name", ""))).to_lower()
 	for w in TYPE_FITS[t]:
 		if nm.contains(String(w).to_lower()):
 			return true

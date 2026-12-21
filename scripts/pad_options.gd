@@ -211,7 +211,9 @@ func pad_rows(tab: String) -> Array:
 			var lr := _choice(Lang.t("Sprog / Language"), ["English", "Dansk"], 1 if da else 0,
 				func(i: int):
 					if lcb.is_valid() and i != (1 if Lang.lang() == "da" else 0):
-						lcb.call(i),
+						# Udsat til efter input-behandlingen: sprogskiftet bygger skærmen om og
+						# fjerner dette vindue, mens det stadig står midt i sin egen _input.
+						lcb.call_deferred(i),
 				"" if lcb.is_valid() else Lang.t("Sproget kan skiftes i byen."))
 			if not lcb.is_valid():
 				lr.erase("adjust")

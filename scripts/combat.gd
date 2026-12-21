@@ -605,15 +605,15 @@ func _join_label() -> String:
 	var nm := _mn(m)
 	var n := join_offer.size()
 	if n >= total:
-		return nm if n == 1 else "%d %s" % [n, nm if nm.ends_with("s") else nm + "s"]
+		return nm if n == 1 else "%d %s" % [n, Game.monster_plural(nm)]
 	return Lang.t("%s (%d af %d)") % [nm, n, total]
 
 
 func _group_name(g: Array) -> String:
 	var idx: Array = g[1]
 	var nm := _mn(monsters[int(idx[0])])
-	if idx.size() > 1 and not nm.ends_with("s"):
-		nm += "s"
+	if idx.size() > 1:
+		nm = Game.monster_plural(nm)
 	return "%d %s" % [idx.size(), nm]
 
 
