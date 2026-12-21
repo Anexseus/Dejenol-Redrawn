@@ -10,6 +10,9 @@ name: Release
 # pack from there is used again, and new or changed pictures go into the exe
 # (see tools/build_packs.sh).
 #
+# publish.yml ("Publish new version") calls this workflow with publish: true. Then the release is
+# made here as the last step, when the tests have passed and the files are built.
+#
 # Kan også startes i hånden (Actions > Release > Run workflow); så lægges filerne kun som
 # artefakter på kørslen, ikke på en release.
 #
@@ -28,6 +31,12 @@ on:
         description: "Version til titelskærmen (fx 0.3.0-test)"
         required: false
         default: ""
+  # The button in publish.yml: build main and make the release at the end.
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -43,6 +52,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Is there a new version to publish?
+        id: new
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(tools/publish_release.sh check)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Cache Godot og export templates
         id: cache-godot
@@ -72,6 +91,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             tools/stamp_version.sh "${{ github.event.release.tag_name }}"
+          elif [ "${{ inputs.publish }}" = "true" ]; then
+            tools/stamp_version.sh "${{ steps.new.outputs.tag }}"
           else
             tools/stamp_version.sh "${{ github.event.inputs.version }}"
           fi
@@ -95,7 +116,7 @@ jobs:
             tools/build_packs.sh info
           elif grep -q "HTTP 404" /tmp/media.err; then
             tools/build_packs.sh media ~/godot/godot
-            if [ "${{ github.event_name }}" = "release" ]; then
+            if [ "${{ github.event_name }}" = "release" ] || [ "${{ inputs.publish }}" = "true" ]; then
               # A draft until both files are there, so a failed upload never leaves half a pack.
               gh release delete "media-$n" --repo "$GITHUB_REPOSITORY" --yes 2> /dev/null || true
               gh release create "media-$n" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
@@ -173,8 +194,14 @@ jobs:
             gh release upload "${{ github.event.release.tag_name }}" "$f" --clobber
           done
 
+      - name: Make the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/publish_release.sh publish dist
+
       - name: Artefakter (kørsel i hånden)
-        if: github.event_name != 'release'
+        if: github.event_name != 'release' && !inputs.publish
         uses: actions/upload-artifact@v4
         with:
           name: Mordor-builds
