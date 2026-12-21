@@ -422,6 +422,18 @@ static func _own(path: String) -> Texture2D:
 ## (Game.ITEM_TYPE_NAMES). Mana-drikke får kun den blå flaske, når de er identificeret, så farven ikke
 ## afslører dem.
 const OWN_ITEM_DIR := "res://own_art/icons/items"
+const OWN_SPELL_DIR := "res://own_art/icons/spells"
+
+
+## Er besværgelsesikonerne lagt ind? (Ellers reserveres der ikke plads til dem i listerne.)
+static func has_spell_icons() -> bool:
+	return ResourceLoader.exists(OWN_SPELL_DIR.path_join("spell_s1.png"))
+
+
+## Besværgelsens eget ikon (own_art/icons/spells/spell_<nøgle>.png, Christians egne billeder), eller null.
+static func spell_icon(sid: String) -> Texture2D:
+	var p := OWN_SPELL_DIR.path_join("spell_%s.png" % sid)
+	return _own(p) if ResourceLoader.exists(p) else null
 
 
 static func own_item_icon(it: Dictionary, base: String = "", generic: bool = false) -> Texture2D:

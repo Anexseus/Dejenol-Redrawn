@@ -86,7 +86,8 @@ func _ready() -> void:
 	if from_town and level["mordor"]:
 		# Som i originalen: man står på trappen og kigger mod nord.
 		Game.facing = 0
-	elif arrive or not Levels.can_move(level, Game.pos, Game.facing):
+	elif arrive or (not (keep_log and not enter_room) and not Levels.can_move(level, Game.pos, Game.facing)):
+		# Et skift af udseende (keep_log uden enter_room) bevarer retningen, også mod en væg.
 		for i in 4:
 			if Levels.can_move(level, Game.pos, Game.facing):
 				break
@@ -118,10 +119,12 @@ func _ready() -> void:
 	# Niveauskift: de tidligere beskeder vises igen.
 	if keep_log and not _log_hist.is_empty():
 		for t in _log_hist:
-			log_label.append_text(String(t) + "\n")
+			log_label.append_text(_log_look(String(t)) + "\n")
 	if start_msg != "":
 		msg(start_msg)
-	if not keep_log or _log_hist.size() <= 1:
+	if pad_mode and (not keep_log or _log_hist.size() <= 1):
+		msg(Lang.t("[color=#a09070]Controller: D-pad = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, venstre pind = buffer-hjulet, L3 = karakter og taske.[/color]"))
+	elif not keep_log or _log_hist.size() <= 1:
 		msg(Lang.t("[color=#606060]Styring: W/S eller pile = frem/tilbage, A/D = drej, Q/E = sidelæns, ")
 		+ Lang.t("Mellemrum = trapper, F = angrib, O = åbn kiste.[/color]"))
 	Game.save_game()
@@ -478,7 +481,8 @@ func _update_idle_warn(delta: float) -> void:
 	var offer: Array = combat.get("join_offer")
 	var jshow := combat.visible and not offer.is_empty() and not idle_warn.visible
 	if jshow:
-		var txt := Lang.t("%s tilbyder at slutte sig til jer!\nTryk J for at tage imod.") % String(combat.get("join_name"))
+		var txt := Lang.t("%s tilbyder at slutte sig til jer!\nTryk R3 for at tage imod." if pad_mode
+			else "%s tilbyder at slutte sig til jer!\nTryk J for at tage imod.") % String(combat.get("join_name"))
 		if join_note.text != txt:
 			join_note.text = txt
 	join_note.visible = jshow
@@ -894,6 +898,10 @@ func _add_boss_marker(p: Vector2i) -> void:
 # --- HUD -------------------------------------------------------------------
 
 func _build_hud() -> void:
+	pad_mode = UI.pad_ui
+	if pad_mode:
+		_build_pad_hud()
+		return
 	add_child(UI.desktop())
 	# Klassisk: værktøjslinje øverst som i originalen (og i byen), vinduerne under den.
 	desk = self
@@ -963,74 +971,7 @@ func _build_hud() -> void:
 	var view_frame := Control.new()
 	holder.add_child(view_frame)
 	# Sort bund under 3D-billedet, så der aldrig ses andet end sort, mens det bygges.
-	var view_bg := ColorRect.new()
-	view_bg.color = Color.BLACK
-	view_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	view_frame.add_child(view_bg)
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view_frame.add_child(svc)
-	# Klik på en monsterfigur i gangen under kamp: gå efter den gruppe.
-	svc.gui_input.connect(func(ev: InputEvent):
-		var mb := ev as InputEventMouseButton
-		if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or not in_combat:
-			return
-		if m3d == null or not is_instance_valid(m3d) or camera == null:
-			return
-		var g: int = m3d.call("group_at", mb.position, camera)
-		if g >= 0:
-			combat.call("select_grp", g)
-			svc.accept_event())
-	sub = SubViewport.new()
-	sub.own_world_3d = true
-	svc.add_child(sub)
-	# Et nyt SubViewport (ved skift af level bygges skærmen forfra) viser i de første billeder
-	# en tekstur, der ikke er tegnet endnu, og den skifter størrelse, når layoutet falder på
-	# plads: det gav støj og sorte felter i ét billede. Vis det først, når det er tegnet.
-	svc.modulate.a = 0.0
-	_reveal_view.call_deferred(svc)
-	# Originalens billede er 100x100: i tåge fire FOG-fliser (2x2) over det hele, og i vand
-	# eller kviksand en stribe nederst (MODULE3.BAS:1355-1358 og 1449-1460).
-	fog_rect = _overlay_rect()
-	fog_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view_frame.add_child(fog_rect)
-	floor_rect = _overlay_rect()
-	floor_rect.anchor_left = 0.0
-	floor_rect.anchor_right = 1.0
-	floor_rect.anchor_top = 0.8
-	floor_rect.anchor_bottom = 1.0
-	view_frame.add_child(floor_rect)
-	# HD: tågeslør i vores egen 3D-stil (driver langsomt hen over billedet).
-	fog_wisps = ColorRect.new()
-	fog_wisps.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fog_wisps.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/fog_wisps.gdshader")
-	fog_wisps.material = wm
-	fog_wisps.visible = false
-	view_frame.add_child(fog_wisps)
-	# Tydelig besked midt i billedet, når man bliver angrebet uden at slå igen.
-	idle_warn = _ol(UI.label("You are not attacking!\nPress F to fight.", 22), Color(1.0, 0.82, 0.4))
-	idle_warn.add_theme_constant_override("outline_size", 7)
-	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	idle_warn.visible = false
-	view_frame.add_child(idle_warn)
-	join_note = _ol(UI.label("", 22), Color(0.3, 1.0, 0.3))
-	join_note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	join_note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
-	join_note.add_theme_constant_override("outline_size", 8)
-	join_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	join_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	join_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	join_note.set_anchors_preset(Control.PRESET_FULL_RECT)
-	join_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	join_note.visible = false
-	view_frame.add_child(join_note)
+	_build_view(view_frame)
 	var arrows := UI.hbox(2)
 	var arrow_row := UI.hbox(12)
 	arrow_row.alignment = BoxContainer.ALIGNMENT_CENTER if UI.skinned else BoxContainer.ALIGNMENT_BEGIN
@@ -1234,6 +1175,480 @@ func _build_hud() -> void:
 	UI.window_body(mw).add_child(log_label)
 
 
+## 3D-udsynet med tåge, vand/kviksand, advarslen og Join-teksten (begge layouts).
+func _build_view(view_frame: Control) -> void:
+	var view_bg := ColorRect.new()
+	view_bg.color = Color.BLACK
+	view_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_frame.add_child(view_bg)
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_frame.add_child(svc)
+	# Klik på en monsterfigur i gangen under kamp: gå efter den gruppe.
+	svc.gui_input.connect(func(ev: InputEvent):
+		var mb := ev as InputEventMouseButton
+		if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or not in_combat:
+			return
+		if m3d == null or not is_instance_valid(m3d) or camera == null:
+			return
+		var g: int = m3d.call("group_at", mb.position, camera)
+		if g >= 0:
+			combat.call("select_grp", g)
+			svc.accept_event())
+	sub = SubViewport.new()
+	sub.own_world_3d = true
+	svc.add_child(sub)
+	# Et nyt SubViewport (ved skift af level bygges skærmen forfra) viser i de første billeder
+	# en tekstur, der ikke er tegnet endnu, og den skifter størrelse, når layoutet falder på
+	# plads: det gav støj og sorte felter i ét billede. Vis det først, når det er tegnet.
+	svc.modulate.a = 0.0
+	_reveal_view.call_deferred(svc)
+	# Originalens billede er 100x100: i tåge fire FOG-fliser (2x2) over det hele, og i vand
+	# eller kviksand en stribe nederst (MODULE3.BAS:1355-1358 og 1449-1460).
+	fog_rect = _overlay_rect()
+	fog_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view_frame.add_child(fog_rect)
+	floor_rect = _overlay_rect()
+	floor_rect.anchor_left = 0.0
+	floor_rect.anchor_right = 1.0
+	floor_rect.anchor_top = 0.8
+	floor_rect.anchor_bottom = 1.0
+	view_frame.add_child(floor_rect)
+	# HD: tågeslør i vores egen 3D-stil (driver langsomt hen over billedet).
+	fog_wisps = ColorRect.new()
+	fog_wisps.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fog_wisps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wm := ShaderMaterial.new()
+	wm.shader = load("res://shaders/fog_wisps.gdshader")
+	fog_wisps.material = wm
+	fog_wisps.visible = false
+	view_frame.add_child(fog_wisps)
+	# Tydelig besked midt i billedet, når man bliver angrebet uden at slå igen.
+	idle_warn = _ol(UI.label("You are not attacking!\nPress F to fight.", 22), Color(1.0, 0.82, 0.4))
+	idle_warn.add_theme_constant_override("outline_size", 7)
+	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	idle_warn.visible = false
+	view_frame.add_child(idle_warn)
+	join_note = _ol(UI.label("", 22), Color(0.3, 1.0, 0.3))
+	join_note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	join_note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	join_note.add_theme_constant_override("outline_size", 8)
+	join_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	join_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	join_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	join_note.set_anchors_preset(Control.PRESET_FULL_RECT)
+	join_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	join_note.visible = false
+	view_frame.add_child(join_note)
+
+
+# --- Controller-layout --------------------------------------------------------------
+## Når controlleren bruges (pad_mode): 3D-billedet fylder skærmen, gruppen står som kort
+## nederst, og knapperne vises ved det, de gør. Samme variabler som det normale layout, så
+## resten af dybet virker uændret.
+
+const PAD_STRIP := 0.17   # gruppens bånd nederst (andel af skærmhøjden)
+var pad_party: HBoxContainer
+var pad_prompts: VBoxContainer
+var pad_hint: PanelContainer
+var pad_sheet := false
+var pad_sheet_ui: PadSheet
+var pad_mode := false   # denne skærm er bygget med controller-layoutet
+
+
+## Controller: et vindue (UI.window) i controllerens mørke ramme med guldtitel i stedet for
+## originalens blå titelbjælke. Afløses af egne billeder, når ChatGPT har lavet dem.
+func _pad_frame(w: PanelContainer, big: bool = false) -> void:
+	# KortUI-grafikken: kortramme (stor/lille) og titelplade; ellers controllerens mørke panel.
+	var pb := PadHud.box("bigmap_frame", 48, [30, 26, 30, 30]) if big else PadHud.box("map_frame", 30, [18, 16, 18, 18])
+	if pb == null:
+		pb = PadHud.box("panel_dark", 40, [14, 10, 14, 14])
+	if pb != null:
+		w.add_theme_stylebox_override("panel", pb)
+	var bar := w.get_child(0).get_child(0) as PanelContainer
+	var tp := PadHud.box2("map_title", 18, 8, [18, 2, 18, 3])
+	bar.add_theme_stylebox_override("panel", tp if tp != null else StyleBoxEmpty.new())
+	var tl: Label = bar.get_node("Title")
+	tl.add_theme_color_override("font_color", Color(1.0, 0.83, 0.42))
+	tl.add_theme_font_size_override("font_size", 15)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		UI.window_body(w).add_theme_constant_override(side, 2)
+
+
+func _build_pad_hud() -> void:
+	compact = true
+	desk = Control.new()
+	desk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(desk)
+
+	# 3D-billedet over hele skærmen (undtagen gruppens bånd).
+	var view_frame := Control.new()
+	view_frame.anchor_right = 1.0
+	view_frame.anchor_bottom = 1.0 - PAD_STRIP
+	view_frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	desk.add_child(view_frame)
+	_build_view(view_frame)
+	idle_warn.text = "You are not attacking!\nPress A to fight."
+
+	# Kampen og kisten: listen øverst på billedet, knapperne nederst i midten.
+	var mon_frame := PanelContainer.new()
+	mon_frame.visible = false
+	desk.add_child(mon_frame)
+	right_col = mon_frame
+	var idle := Label.new()
+	idle.name = "Idle"
+	mon_frame.add_child(idle)
+	chest_panel = UI.vbox(6)
+	chest_panel.visible = false
+	mon_frame.add_child(chest_panel)
+	combat = Combat.new()
+	combat.set("log_fn", msg_quiet)
+	combat.set("refresh_fn", _refresh_party)
+	combat.set("open_fn", _open_from_combat)
+	combat.set("teleport_fn", _ask_teleport)
+	combat.connect("finished", _on_combat_finished)
+	mon_frame.add_child(combat)
+	combat.call("make_compact")
+	var hd: VBoxContainer = combat.get("header")
+	hd.reparent(view_frame)
+	hd.anchor_left = 0.28
+	hd.anchor_right = 0.72
+	hd.offset_top = 10
+	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pr: Label = combat.get("prompt")
+	pr.reparent(hd)
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ol(pr)
+	var tb: PanelContainer = combat.get("trap_box")
+	tb.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_ol(combat.get("trap_lbl"))
+	_ol(combat.get("status_lbl"), Color(1.0, 0.45, 0.35))
+	var bottom := UI.vbox(4)
+	bottom.anchor_left = 0.25
+	bottom.anchor_right = 0.75
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.offset_bottom = -10
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	view_frame.add_child(bottom)
+	(combat.get("footer") as Control).reparent(bottom)
+	# Kampens knapper (Fight (F) osv.) skjules: A, Y, B og LT gør det samme, og det står nederst til højre.
+	(combat.get("buttons") as HFlowContainer).visible = false
+	chest_panel.reparent(view_frame)
+	chest_panel.anchor_left = 0.28
+	chest_panel.anchor_right = 0.72
+	chest_panel.offset_top = 10
+	chest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chest_btns = HFlowContainer.new()
+	chest_btns.alignment = FlowContainer.ALIGNMENT_CENTER
+	chest_btns.add_theme_constant_override("h_separation", 5)
+	chest_btns.visible = false
+	bottom.add_child(chest_btns)
+	# Hvad A gør her (trapper, kiste, lig), midt nederst på billedet.
+	pad_hint = PadHud.chip()
+	var hint_row := UI.hbox(8)
+	pad_hint.add_child(hint_row)
+	hint_label = _ol(UI.label("", 17), Color(0.95, 0.9, 0.8))
+	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_row.add_child(hint_label)
+	pad_hint.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pad_hint.visible = false
+	bottom.add_child(pad_hint)
+
+	# Øverst til venstre: niveau, retning og felt.
+	var loc := PadHud.chip()
+	var lp := PadHud.box2("level_plaque", 22, 18, [22, 10, 24, 12])
+	if lp != null:
+		loc.add_theme_stylebox_override("panel", lp)
+	loc.position = Vector2(16, 14)
+	view_frame.add_child(loc)
+	var lv := UI.vbox(0)
+	loc.add_child(lv)
+	depth_label = _ol(UI.label("", 17))
+	lv.add_child(depth_label)
+	facing_label = _ol(UI.label("", 14), Color(0.8, 0.72, 0.57))
+	lv.add_child(facing_label)
+
+	# Øverst til højre: minimappet.
+	map_win = UI.window("Automap (Level %d)" % Game.depth)
+	map_win.anchor_left = 1.0
+	map_win.anchor_right = 1.0
+	map_win.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	map_win.offset_left = -236
+	map_win.offset_right = -12
+	map_win.offset_top = 12
+	map_win.offset_bottom = 248
+	_pad_frame(map_win)
+	view_frame.add_child(map_win)
+	automap = Automap.new()
+	automap.set("dungeon", self)
+	automap.set("pad_style", true)
+	automap.set("on_double", _open_big_map)
+	UI.window_body(map_win).add_child(UI.expand(automap))
+	mini_shown = Game.depth
+	_mini_show(Game.depth)
+
+	# Nederst til venstre: de seneste beskeder, uden ramme. Højre pind ruller.
+	log_label = RichTextLabel.new()
+	log_label.bbcode_enabled = true
+	log_label.scroll_following = true
+	log_label.anchor_top = 1.0
+	log_label.anchor_bottom = 1.0
+	log_label.offset_left = 16
+	log_label.offset_right = 470
+	log_label.offset_top = -150
+	log_label.offset_bottom = -8
+	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_label.add_theme_font_size_override("normal_font_size", 15)
+	log_label.add_theme_color_override("default_color", Color(0.95, 0.9, 0.8))
+	log_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	log_label.add_theme_constant_override("outline_size", 5)
+	log_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # ingen gul rullebjælke midt i billedet
+	view_frame.add_child(log_label)
+
+	# Nederst til højre: knapperne.
+	pad_prompts = UI.vbox(6)
+	pad_prompts.anchor_left = 1.0
+	pad_prompts.anchor_right = 1.0
+	pad_prompts.anchor_top = 1.0
+	pad_prompts.anchor_bottom = 1.0
+	pad_prompts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pad_prompts.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pad_prompts.offset_right = -14
+	pad_prompts.offset_bottom = -10
+	pad_prompts.alignment = BoxContainer.ALIGNMENT_END
+	pad_prompts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_frame.add_child(pad_prompts)
+
+	# Gruppens bånd.
+	pad_party = PadHud.strip(desk, PAD_STRIP)
+	party_box = UI.vbox(0)   # bruges ikke her, men andre dele rydder den
+
+	# Karakterark og taske (L3): de samme vinduer som i det normale layout, midt på skærmen.
+	sheets = Sheets.new()
+	sheets.say_fn = msg
+	sheets.give_check = func() -> String:
+		return "You cannot trade items during combat!" if in_combat else ""
+	sheets.changed_fn = _sheet_changed
+	sheets.use_fn = _use_entry
+	add_child(sheets)
+	sheets.build()
+	# Arket i controllerens eget design: faner, portrætkort, liste og detaljer (PadSheet).
+	pad_sheet_ui = PadSheet.new()
+	pad_sheet_ui.setup(sheets)
+	desk.add_child(pad_sheet_ui)
+	pad_sheet_ui.anchor_bottom = 1.0 - PAD_STRIP
+	_pad_update_prompts()
+
+
+## Knapperne nederst til højre, efter hvad der sker lige nu.
+func _pad_update_prompts() -> void:
+	if pad_prompts == null:
+		return
+	var list: Array
+	if pad_sheet:
+		list = [["B", "Close"], ["LT RT", "Other character"]]
+	elif in_combat:
+		list = [["A", "Fight"], ["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Defend"], ["B", "Clear order"], ["LT", "Target group"]]
+		if not (combat.get("join_offer") as Array).is_empty():
+			list.push_front(["R3", "Accept join"])
+	else:
+		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
+			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+	PadHud.fill_prompts(pad_prompts, list)
+
+
+## Hvad A (eller Y) gør på dette felt, med controllerens ord.
+func _pad_hint_text() -> String:
+	var p := Game.pos
+	var bodies := Game.bodies_at(Game.depth, p)
+	if not bodies.is_empty():
+		return Lang.t("Y: saml op (%s)") % ", ".join(bodies)
+	if level["up"].has(p):
+		return Lang.t("A: gå op%s") % (Lang.t(" til byen") if Game.depth == 1 else "")
+	if level["down"].has(p):
+		return Lang.t("A: gå ned")
+	if Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
+		return Lang.t("A: tag faldskakten")
+	if _chest_here():
+		return Lang.t("A: åbn kisten")
+	if _carrying() != "":
+		return Lang.t("Y: læg %s fra") % _carrying()
+	return ""
+
+
+## Gruppen som kort i båndet nederst.
+func _refresh_pad_party() -> void:
+	if sheets != null:
+		if in_combat:
+			sheets.refresh_char()
+		else:
+			sheets.refresh()
+	UI.clear(pad_party)
+	for i in Game.party.size():
+		var c: Dictionary = Game.party[i]
+		var line := PadHud.hp_line(c)
+		var lc := PadHud.DIM
+		if in_combat and c["alive"]:
+			line = _pad_order_text(i)
+			lc = Color(1.0, 0.48, 0.36) if line == Lang.t("Ingen ordre!") else Color(0.62, 0.85, 0.54)
+		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, _pick_char.bind(i)))
+	PadHud.center_cards(pad_party)
+	_pad_update_prompts()
+
+
+func _pad_order_text(i: int) -> String:
+	var m := String(combat.call("mode_of", i))
+	if m == "fight":
+		return Lang.t("Kamp")
+	if m == "defend":
+		return Lang.t("Forsvar")
+	if m.begins_with("spell:"):
+		var sid := m.substr(6)
+		if DB.SPELLS.has(sid):
+			return String(DB.SPELLS[sid]["name"])
+		if DB.SPELLS.has(int(sid)):
+			return String(DB.SPELLS[int(sid)]["name"])
+	if m != "none" and m != "":
+		return m.capitalize()
+	return Lang.t("Ingen ordre!")
+
+
+## L3: karakterark og taske frem/væk (controlleren styrer så vinduerne).
+func _pad_toggle_sheet() -> void:
+	pad_sheet = not pad_sheet
+	pad_hint.visible = not pad_sheet and hint_label.text != "" and not in_combat
+	pad_prompts.visible = not pad_sheet
+	if pad_sheet:
+		pad_sheet_ui.open()
+	else:
+		pad_sheet_ui.close()
+	_pad_update_prompts()
+
+
+# --- Buffer-hjulet (controller-layout) ------------------------------------------------
+## Venstre pind: hjulet med den valgte karakters buffers åbner, når pinden skubbes. Pinden
+## peger, og når den slippes, bruges bufferen. B fortryder. X åbner Cast/Use-menuen.
+## Man går med D-pad'en; venstre pind bruges kun til hjulet (efter Christians ønske).
+
+var wheel: BufferWheel
+var _wheel_block := false   # efter B: hjulet åbner først igen, når pinden har været i midten
+
+
+func _wheel_tick(_delta: float) -> void:
+	if not pad_mode or not Pad.active:
+		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
+	if wheel == null:
+		if v.length() < 0.3:
+			_wheel_block = false
+		elif v.length() >= 0.6 and not _wheel_block and not Game.party.is_empty() and _overlay() == null:
+			_wheel_open()
+			wheel.set_dir(v)
+		return
+	if v.length() < 0.3:
+		# Pinden sluppet: brug den buffer, den pegede på (tomt felt = ingenting).
+		var n := wheel.chosen()
+		_wheel_close()
+		if n >= 0:
+			_hotkey(n)
+		return
+	wheel.set_dir(v)
+
+
+func _wheel_open() -> void:
+	wheel = BufferWheel.new()
+	wheel.setup(Game.active_char(), Game.hotkeys())
+	add_child(wheel)
+	pad_hint.visible = false
+
+
+func _wheel_close() -> void:
+	if wheel != null:
+		wheel.queue_free()
+		wheel = null
+		pad_hint.visible = hint_label.text != "" and not in_combat
+
+
+## X sluppet, B, D-pad og pinde, mens hjulet er åbent. true = hændelsen er brugt.
+func _wheel_event(event: InputEvent) -> bool:
+	var b := event as InputEventJoypadButton
+	var mo := event as InputEventJoypadMotion
+	if wheel == null:
+		# Venstre pind går ikke længere; den åbner hjulet (_wheel_tick).
+		return mo != null and mo.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and _overlay() == null
+	if b != null and b.pressed:
+		match b.button_index:
+			JOY_BUTTON_B:
+				_wheel_block = true
+				_wheel_close()
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP:
+				wheel.step(-1)
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN:
+				wheel.step(1)
+		return true
+	# Pindene styrer hjulet, ikke gruppen.
+	return mo != null and mo.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+
+
+## Med karakterarket åbent: B/L3 lukker, LT/RT skifter karakter. Resten styrer vinduerne.
+func _pad_sheet_event(event: InputEvent) -> bool:
+	if pad_sheet_ui.busy():
+		return false
+	var b := event as InputEventJoypadButton
+	if b != null and b.pressed and b.button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_STICK]:
+		_pad_toggle_sheet()
+		return true
+	if pad_sheet_ui.handle(event):
+		return true
+	var mo := event as InputEventJoypadMotion
+	if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if bool(_trig.get(mo.axis, false)):
+			return true
+		_trig[mo.axis] = true
+		if mo.axis == JOY_AXIS_TRIGGER_LEFT:
+			_prev_char()
+		else:
+			_next_char()
+		pad_sheet_ui.refresh()
+		pad_sheet_ui.focus_first()
+		return true
+	return false
+
+
+## main.gd: med arket åbent markeres tasken først.
+func pad_first() -> Control:
+	if pad_sheet:
+		return pad_sheet_ui.first_focus()
+	return null
+
+
+## main.gd: byg dybet om i det andet layout (samme sted, beskederne og kampen bevares).
+func relayout() -> void:
+	if in_combat and combat.visible:
+		_carry_combat = {"snap": combat.call("snapshot"), "room_key": room_key}
+		(combat.get("timer") as Timer).stop()
+		combat.visible = false
+	UI.crossfade(get_tree())
+	Game.save_game()
+	Game.goto.call_deferred("dungeon", {"keep_log": true})
+
+
+## Ikke midt i et skridt eller en Gå hertil-tur, og ikke med det store kort åbent.
+func can_relayout() -> bool:
+	return not moving and walk_path.is_empty() and not pad_sheet \
+		and (big_map == null or not is_instance_valid(big_map))
+
+
 var map_win: PanelContainer
 var mini_shown := 0
 
@@ -1346,14 +1761,30 @@ func msg_quiet(text: String) -> void:
 	_log_add(Lang.msg(text))
 
 
+## Controller-layoutet har loggen direkte på 3D-billedet: de mørke farver (lavet til det lyse
+## vindue) bliver lyse, så de kan læses.
+func _log_look(t: String) -> String:
+	if pad_mode:
+		for k in PAD_LOG_COLS:
+			t = t.replace(k, String(PAD_LOG_COLS[k]))
+	return t
+
+
+const PAD_LOG_COLS := {"#000080": "#9fc0ff", "#0000a0": "#9fc0ff", "#0000c0": "#ffd75e", "#606060": "#c8b89a",
+	"#808000": "#e8d060", "#008000": "#8fe08f", "#800000": "#ff8a7a"}
+
+
 func _log_add(t: String) -> void:
-	log_label.append_text(t + "\n")
+	log_label.append_text(_log_look(t) + "\n")
 	_log_hist.append(t)
 	if _log_hist.size() > LOG_KEEP:
 		_log_hist = _log_hist.slice(_log_hist.size() - LOG_KEEP)
 
 
 func _refresh_party() -> void:
+	if pad_mode:
+		_refresh_pad_party()
+		return
 	_update_classic()
 	if sheets != null:
 		if in_combat:
@@ -1435,15 +1866,9 @@ func _ui_set(on: bool) -> void:
 	_ui_pending = false
 	if on == Display.modern:
 		return
-	if in_combat and combat.visible:
-		# Kampen fortsætter på den nye skærm: samme monstre, samme tilstand.
-		_carry_combat = {"snap": combat.call("snapshot"), "room_key": room_key}
-		(combat.get("timer") as Timer).stop()
-		combat.visible = false
-	UI.crossfade(get_tree())
+	# Kampen fortsætter på den nye skærm: samme monstre, samme tilstand (relayout).
 	Display.set_modern(on)
-	Game.save_game()
-	Game.goto.call_deferred("dungeon", {"keep_log": true})
+	relayout()
 
 
 func _pick_char(i: int) -> void:
@@ -1457,6 +1882,8 @@ func _pick_char(i: int) -> void:
 
 
 func _sheet_changed() -> void:
+	if pad_sheet_ui != null:
+		pad_sheet_ui.update()
 	_refresh_party()
 	_update_hotkeys()
 
@@ -1569,6 +1996,31 @@ func _ask_join() -> void:
 		_join_named(nm, code))
 	dlg.canceled.connect(dlg.queue_free)
 	UI.popup_dialog(dlg)
+
+
+## R3 med controller: samme Ask to Join som en liste, og koden skrives på skærmtastaturet.
+func _pad_join() -> void:
+	if in_combat:
+		msg("[color=#c00000]Cannot do that while monsters are in the area![/color]")
+		return
+	if Game.party.size() >= Game.MAX_PARTY:
+		msg("Your party is too full!")
+		return
+	var names := Game.joinable_here(level)
+	if names.is_empty():
+		msg("There is nobody here to join.")
+		return
+	add_child(PadJoin.make(names, _pad_join_one, Callable(), true))
+
+
+func _pad_join_one(nm: String, pw: String) -> String:
+	if not Game.check_pw(Game.roster[nm], pw):
+		return Lang.t("Forkert kode!")
+	for ch in get_children():
+		if ch is PadJoin:
+			ch.queue_free()
+	_join_named(nm, pw)
+	return ""
 
 
 func _join_named(nm: String, code: String) -> void:
@@ -1699,6 +2151,9 @@ func _update_labels() -> void:
 	if not bodies.is_empty():
 		hint = (Lang.t("Der ligger et lig her: %s. Tryk P for at samle op.") if bodies.size() == 1
 			else Lang.t("Der ligger lig her: %s. Tryk P for at samle op.")) % ", ".join(bodies)
+	if pad_mode:
+		hint = _pad_hint_text()
+		pad_hint.visible = hint != "" and not in_combat
 	hint_label.text = hint
 	_redraw_maps()
 
@@ -1859,14 +2314,67 @@ func _big_map_gone(w: Control) -> void:
 		automap.queue_redraw()
 
 
+var _bm_step: Callable
+var _bm_show: Callable
+var _bm_zoom: Callable
+
+
+## Controller med det store kort åbent: LB/RB niveau, LT/RT zoom, Y det nuværende, B lukker.
+## true = knappen er brugt.
+func _pad_big_map(event: InputEvent) -> bool:
+	if not pad_mode or big_map == null or not is_instance_valid(big_map):
+		return false
+	var b := event as InputEventJoypadButton
+	if b != null and b.pressed:
+		match b.button_index:
+			JOY_BUTTON_LEFT_SHOULDER:
+				_bm_step.call(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_bm_step.call(1)
+			JOY_BUTTON_Y:
+				_bm_show.call(Game.depth)
+				_center_big_map.call_deferred()
+			JOY_BUTTON_B, JOY_BUTTON_BACK:
+				_close_big_map()
+			_:
+				return false
+		return true
+	var mo := event as InputEventJoypadMotion
+	if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if mo.axis_value < 0.5:
+			_trig[mo.axis] = false
+		elif not bool(_trig.get(mo.axis, false)):
+			_trig[mo.axis] = true
+			_bm_zoom.call(0.8 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1.25)
+		return true
+	return mo != null and mo.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+
+
+## Højre pind ruller det store kort (kaldes hver frame).
+func _pad_pan_big_map(delta: float) -> void:
+	if not pad_mode or big_scroll == null or not is_instance_valid(big_scroll):
+		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_Y))
+	if v.length() < 0.25:
+		return
+	big_scroll.scroll_horizontal += int(v.x * 900.0 * delta)
+	big_scroll.scroll_vertical += int(v.y * 900.0 * delta)
+
+
 func _open_big_map() -> void:
 	if big_map != null and is_instance_valid(big_map):
 		big_map.queue_free()
 	# Et flytbart vindue lidt større end minimappet, som erstatter det, mens det er åbent.
 	var win := UI.window("Automap")
-	UI.place(win, 0.50, 0.0, 1.0, 0.72)
-	add_child(win)
-	WinLayout.manage(win, "dungeon", "bigmap")
+	if pad_mode:
+		# Controller: stort kort midt på billedet i controllerens ramme; knapperne er LB/RB osv.
+		UI.place(win, 0.2, 0.02, 0.8, 1.0 - PAD_STRIP - 0.02)
+		_pad_frame(win, true)
+		add_child(win)
+	else:
+		UI.place(win, 0.50, 0.0, 1.0, 0.72)
+		add_child(win)
+		WinLayout.manage(win, "dungeon", "bigmap")
 	big_map = win
 	Game.big_map_on = true
 	map_win.visible = false
@@ -1883,6 +2391,7 @@ func _open_big_map() -> void:
 	am.set("dungeon", self)
 	am.set("show_depth", Game.depth)
 	am.set("cell", 22.0)
+	am.set("pad_style", pad_mode)
 	am.set("on_cell", _map_cell_menu)
 	big_am = am
 	am.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1922,8 +2431,31 @@ func _open_big_map() -> void:
 	var scroll := ScrollContainer.new()
 	big_scroll = scroll
 	body.add_child(UI.expand(scroll))
+	_bm_step = step
+	_bm_show = show
+	_bm_zoom = func(f: float) -> void:
+		am.set("cell", clampf(float(am.get("cell")) * f, 8.0, 48.0))
+		am.custom_minimum_size = Vector2.ZERO
+		am.queue_redraw()
+	if pad_mode:
+		bar.visible = false
+		scroll.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)
+		scroll.get_h_scroll_bar().self_modulate = Color(1, 1, 1, 0)
+		var pc := PadHud.chip()
+		pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		body.add_child(pc)
+		var pr := UI.hbox(16)
+		pc.add_child(pr)
+		for e in [["LB RB", "Level"], ["LT RT", "Zoom"], ["RS", "Move map"], ["Y", "Current"], ["B", "Close"]]:
+			var row := UI.hbox(5)
+			for k in String(e[0]).split(" "):
+				row.add_child(PadHud.glyph(k, 13))
+			var l := UI.label(String(e[1]), 15, PadHud.TEXT)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(l)
+			pr.add_child(row)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.5, 0.5, 0.5)
+	bg.bg_color = Color(0.13, 0.08, 0.05) if pad_mode else Color(0.5, 0.5, 0.5)
 	scroll.add_theme_stylebox_override("panel", bg)
 	scroll.add_child(am)
 	show.call(Game.depth)
@@ -3027,6 +3559,21 @@ func _pickup() -> void:
 	_update_labels()
 
 
+## Y med controller: samler et lig op her, ellers lægges det lig, gruppen bærer, fra sig.
+func _pad_pickup() -> void:
+	if Game.bodies_at(Game.depth, Game.pos).is_empty() and _carrying() != "":
+		_drop_body()
+	else:
+		_pickup()
+
+
+func _carrying() -> String:
+	for c in Game.party:
+		if String(c.get("carrying", "")) != "":
+			return String(c["carrying"])
+	return ""
+
+
 func _chest_here() -> bool:
 	return not Game.chest_at(Game.depth, Game.pos).is_empty()
 
@@ -3125,8 +3672,10 @@ var _stick_dir := -1
 
 ## Er der et vindue åbent (Cast-menu, Options, stort kort)? Så styrer det controlleren.
 func _overlay() -> Control:
+	if pad_sheet:
+		return pad_sheet_ui
 	for ch in get_children():
-		if ch is CastMenu or ch is OptionsDialog:
+		if ch is CastMenu or ch is OptionsDialog or ch is PadJoin:
 			return ch
 		# En dialog (fx teleport): så går controlleren til dialogen.
 		if ch is Window and (ch as Window).visible:
@@ -3140,6 +3689,9 @@ func pad_owns_input() -> bool:
 
 
 func _pad_event(event: InputEvent) -> void:
+	if pad_mode and _wheel_event(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not Pad.is_pad(event):
 		# Aftrækkerne sluppet: klar til næste tryk.
 		var mo := event as InputEventJoypadMotion
@@ -3148,7 +3700,13 @@ func _pad_event(event: InputEvent) -> void:
 		return
 	Pad.active = true
 	_pad_dev = event.device
+	if pad_sheet and _pad_sheet_event(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _overlay() != null:
+		return
+	if _pad_big_map(event):
+		get_viewport().set_input_as_handled()
 		return
 	var big_open := big_map != null and is_instance_valid(big_map)
 	var mo2 := event as InputEventJoypadMotion
@@ -3199,7 +3757,7 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_X:
 			act = _spell_button
 		JOY_BUTTON_Y:
-			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pickup
+			act = (func(): combat.call("set_mode", Game.active, "defend")) if in_combat else _pad_pickup
 		JOY_BUTTON_LEFT_SHOULDER:
 			act = _step.bind(3)
 		JOY_BUTTON_RIGHT_SHOULDER:
@@ -3209,7 +3767,16 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_START:
 			act = func(): _open_options()
 		JOY_BUTTON_RIGHT_STICK:
-			act = _next_char
+			# R3: tag imod et tilbud om at slutte sig til jer (ellers næste karakter).
+			if in_combat and not (combat.get("join_offer") as Array).is_empty():
+				act = func():
+					combat.call("accept_join")
+					_pad_update_prompts()
+			else:
+				act = _pad_join
+		JOY_BUTTON_LEFT_STICK:
+			if pad_mode:
+				act = _pad_toggle_sheet
 	if act.is_valid():
 		get_viewport().set_input_as_handled()
 		act.call()
@@ -3220,11 +3787,13 @@ var _pad_group := -1
 
 ## D-pad og venstre pind holdes nede: gå/drej igen og igen, som når en tast holdes.
 func _pad_move(delta: float) -> void:
-	if not Pad.active or _overlay() != null:
+	_wheel_tick(delta)
+	_pad_pan_big_map(delta)
+	if wheel != null or not Pad.active or _overlay() != null:
 		return
 	var dev := _pad_dev
-	var y := Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
-	var x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
+	var y := 0.0 if pad_mode else Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
+	var x := 0.0 if pad_mode else Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
 	if absf(x) < 0.5 and absf(y) < 0.5:
 		_stick_dir = -1
 	_pad_wait = maxf(0.0, _pad_wait - delta)

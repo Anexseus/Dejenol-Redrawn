@@ -243,3 +243,153 @@ func _bind(i: int) -> void:
 	say("%s is now bound at level %d." % [Game.comp_name(c), int(c["binding"])])
 	_refresh()
 	Game.save_game()
+
+
+# --- Controller (PadBuilding) -----------------------------------------------------------
+
+var _pad_align := {}   # væsnets navn -> valgt tilbøjelighed (g/n/e) under Til salg
+var _pad_to := {}      # ledsagerens plads -> ny tilbøjelighed under Realign
+
+
+func pad_tabs() -> Array:
+	return [["sale", "For sale"], ["mine", "Your companions"], ["realign", "Realign"]]
+
+
+func _pad_aligns(m: Dictionary) -> Array:
+	if not DB.mordor_loaded:
+		return ["n"]
+	return Game.ALIGN_LETTER.filter(func(a): return Game.pen_count(m, a) > 0)
+
+
+func _pad_buy_align(m: Dictionary) -> String:
+	var al := _pad_aligns(m)
+	var a := String(_pad_align.get(String(m["name"]), ""))
+	return a if al.has(a) else (String(al[0]) if not al.is_empty() else "n")
+
+
+func _pad_price(m: Dictionary, a: String) -> int:
+	return Game.pen_buy_price(m, a) if DB.mordor_loaded else int(m.get("price", 1000))
+
+
+func pad_rows(tab: String) -> Array:
+	var out := []
+	match tab:
+		"sale":
+			for m in _stock():
+				var a := _pad_buy_align(m)
+				var r := {"text": "%s  (Lvl %d)" % [m["name"], int(m.get("glvl", 1))], "m": m, "key": String(m["name"]),
+					"icon_fn": MordorPics.monster_texture.bind(m),
+					"sub": "%s  %s" % [a.to_upper(), Game.fmt(_pad_price(m, a))]}
+				if _pad_aligns(m).size() > 1:
+					var mm: Dictionary = m
+					r["adjust"] = func(d: int):
+						var al := _pad_aligns(mm)
+						_pad_align[String(mm["name"])] = al[posmod(al.find(_pad_buy_align(mm)) + d, al.size())]
+				out.append(r)
+		"mine", "realign":
+			for i in Game.companions.size():
+				var c: Dictionary = Game.companions[i]
+				var dead := int(c["hp"]) <= 0
+				var r := {"text": "%s (%s)" % [Game.comp_name(c), _align_of(c).to_upper()], "i": i, "key": "c%d" % i,
+					"icon_fn": MordorPics.monster_texture.bind(_src(c)) if not _src(c).is_empty() else Callable(), "dim": dead,
+					"sub": ("Dead" if dead else "LP %d/%d" % [c["hp"], c["max_hp"]])}
+				if tab == "realign" and not dead and not _src(c).is_empty():
+					var to := _pad_target(i)
+					r["sub"] = "→ %s  %s" % [to.to_upper(), Game.fmt(Game.pen_realign_price(_src(c), _align_of(c), to))]
+					var ii := i
+					r["adjust"] = func(d: int):
+						var opts: Array = Game.ALIGN_LETTER.filter(func(a): return a != _align_of(Game.companions[ii]))
+						_pad_to[ii] = opts[posmod(opts.find(_pad_target(ii)) + d, opts.size())]
+				out.append(r)
+	return out
+
+
+func _pad_target(i: int) -> String:
+	var cur := _align_of(Game.companions[i])
+	var t := String(_pad_to.get(i, ""))
+	if t == "" or t == cur:
+		for a in Game.ALIGN_LETTER:
+			if a != cur:
+				return a
+	return t
+
+
+func _pad_pic(tex: Texture2D, text: String) -> Control:
+	var v := UI.vbox(8)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(0, 220)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		v.add_child(tr)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.add_theme_color_override("default_color", PadHud.TEXT)
+	l.add_theme_font_size_override("normal_font_size", 17)
+	l.text = text
+	v.add_child(l)
+	return v
+
+
+func pad_detail(tab: String, r: Dictionary) -> Variant:
+	if r.is_empty():
+		return Lang.t("Ingen.")
+	if tab == "sale":
+		var m: Dictionary = r["m"]
+		var lines := ["[b]%s[/b]  (Lvl %d)" % [m["name"], int(m.get("glvl", 1))], ""]
+		if DB.mordor_loaded:
+			for a in Game.ALIGN_LETTER:
+				var n := Game.pen_count(m, a)
+				lines.append("%s: %d  %s" % [a.to_upper(), n, Game.fmt(Game.pen_buy_price(m, a)) if n > 0 else "-"])
+		lines.append("")
+		lines.append(Lang.t("Jeres ledsagere (%d/%d)") % [Game.companions.size(), Game.MAX_COMPANIONS])
+		return _pad_pic(MordorPics.monster_texture(m), "\n".join(lines))
+	var c: Dictionary = Game.companions[int(r["i"])]
+	var src := _src(c)
+	var a := _align_of(c)
+	var dead := int(c["hp"]) <= 0
+	var lines := ["[b]%s[/b] (%s)" % [Game.comp_name(c), a.to_upper()], Lang.t("%s (%s)  LP %d/%d") % [Game.comp_name(c), a, c["hp"], c["max_hp"]],
+		"Dead" if dead else Game.bind_describe(c)]
+	if int(c.get("idl", 0)) > 0:
+		lines.append(Game.ID_LEVEL_NAMES[3 - int(c["idl"])])
+	if not src.is_empty():
+		lines.append("")
+		lines.append(Lang.t("Sælg (%s)") % Game.fmt(Game.pen_sell_price(src, a, int(c.get("idl", 0)))))
+		if int(c.get("idl", 0)) > 0:
+			lines.append("ID (%s)" % Game.fmt(_id_price(c, src)))
+		var bl := int(c.get("binding", 0))
+		if bl >= 0 and bl < Game.BIND_MAX:
+			lines.append("Bind (%s)" % Game.fmt(Game.bind_cost(c)))
+	return _pad_pic(MordorPics.monster_texture(src) if not src.is_empty() else null, "\n".join(lines))
+
+
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if r.is_empty():
+		return []
+	if tab == "sale":
+		var m: Dictionary = r["m"]
+		var a := _pad_buy_align(m)
+		return [["A", "Buy", _buy.bind(m, a, _pad_price(m, a))]]
+	var i := int(r["i"])
+	var c: Dictionary = Game.companions[i]
+	var src := _src(c)
+	if tab == "realign":
+		if src.is_empty() or int(c["hp"]) <= 0:
+			return []
+		return [["A", "Realign", func(): _realign(i, _pad_target(i))]]
+	var out := []
+	if not src.is_empty() and int(c["hp"]) > 0:
+		out.append(["A", "Sell", _sell.bind(i)])
+		if int(c.get("idl", 0)) > 0:
+			out.append(["X", "Identify", _identify.bind(i)])
+		var bl := int(c.get("binding", 0))
+		if bl >= 0 and bl < Game.BIND_MAX:
+			out.append(["Y", "Bind", _bind.bind(i)])
+	out.append(["R3", "Release", _release.bind(i)])
+	return out
+
+
+func pad_message() -> String:
+	return msg_label.text

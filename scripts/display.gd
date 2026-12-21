@@ -88,6 +88,9 @@ static var check_updates := true
 static var combat_speed := 1.0
 const COMBAT_SPEEDS := [[1.0, "Normal (original)", "Normal (originalen)"], [1.5, "Fast", "Hurtig"],
 	[2.0, "Faster", "Hurtigere"], [3.0, "Fastest", "Hurtigst"]]
+## Controller-layout: "auto" (skift, når controlleren eller musen bruges), "always" eller "never".
+static var pad_layout := "auto"
+const PAD_LAYOUTS := [["auto", "Auto", "Auto"], ["always", "Always", "Altid"], ["never", "Never", "Aldrig"]]
 static var _loaded := false
 
 
@@ -135,12 +138,15 @@ static func load_settings() -> void:
 		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
 		check_updates = bool(d.get("check_updates", true))
 		combat_speed = clampf(float(d.get("combat_speed", 1.0)), 1.0, 3.0)
+		pad_layout = String(d.get("pad_layout", "auto"))
+		if not pad_layout in ["auto", "always", "never"]:
+			pad_layout = "auto"
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout}))
 		f.close()
 
 
@@ -350,6 +356,37 @@ static func combat_speed_row() -> Control:
 	pick.tooltip_text = ("Hvor hurtigt kamprunderne kommer. Originalen har én runde i sekundet." if da
 		else "How fast the combat rounds come. The original has one round per second.")
 	pick.item_selected.connect(func(i: int): set_combat_speed(float(COMBAT_SPEEDS[i][0])))
+	row.add_child(pick)
+	return row
+
+
+## Skal skærmene bygges med controller-layoutet nu?
+static func use_pad_ui() -> bool:
+	match pad_layout:
+		"always":
+			return true
+		"never":
+			return false
+	return Pad.layout_pad
+
+
+static func set_pad_layout(v: String) -> void:
+	pad_layout = v
+	save_settings()
+
+
+static func pad_layout_row() -> Control:
+	var row := UI.hbox(6)
+	var da := Lang.lang() == "da"
+	row.add_child(UI.label("Controller-layout" if da else "Controller Layout", 14))
+	var pick := OptionButton.new()
+	for i in PAD_LAYOUTS.size():
+		pick.add_item(String(PAD_LAYOUTS[i][2 if da else 1]))
+		if String(PAD_LAYOUTS[i][0]) == pad_layout:
+			pick.select(i)
+	pick.tooltip_text = ("Auto: skærmen skifter til controller-layoutet, når du trykker på controlleren,\nog tilbage, når du bruger musen eller tastaturet." if da
+		else "Auto: the screen switches to the controller layout when you press the controller,\nand back when you use the mouse or keyboard.")
+	pick.item_selected.connect(func(i: int): set_pad_layout(String(PAD_LAYOUTS[i][0])))
 	row.add_child(pick)
 	return row
 

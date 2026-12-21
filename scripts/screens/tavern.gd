@@ -117,3 +117,49 @@ func _delete() -> void:
 	Tavern.delete(b)
 	say("The bounty has been torn from the board.")
 	_fill()
+
+
+# --- Controller (PadBuilding) -----------------------------------------------------------
+
+func pad_tabs() -> Array:
+	return [["bounties", "Bounties"], ["news", "News!"]]
+
+
+func pad_rows(tab: String) -> Array:
+	var t := Tavern.data()
+	var out := []
+	if tab == "news":
+		for n in t["news"]:
+			out.append({"text": "%s %s" % [Tavern.when(int(n["day"])), n["text"]], "n": n})
+		if out.is_empty():
+			out.append({"text": "(Today) All is quiet in the city."})
+	else:
+		for b in t["bounties"]:
+			out.append({"text": Tavern.short_text(b), "b": b})
+	return out
+
+
+func pad_detail(tab: String, r: Dictionary) -> String:
+	if r.is_empty():
+		return ""
+	if tab == "news" or not r.has("b"):
+		return String(r["text"])
+	return Tavern.long_text(r["b"])
+
+
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if tab != "bounties" or r.is_empty():
+		return []
+	var b: Dictionary = r["b"]
+	return [["A", "Turn in Bounty", func():
+		var msg := Tavern.turn_in(b)
+		say(msg, not Tavern.data()["bounties"].has(b))
+		update_gold()
+		_fill()], ["R3", "Delete Bounty", func():
+		Tavern.delete(b)
+		say("The bounty has been torn from the board.")
+		_fill()]]
+
+
+func pad_message() -> String:
+	return msg_label.text

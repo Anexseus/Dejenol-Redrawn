@@ -238,6 +238,7 @@ func _tab_stats(c: Dictionary) -> void:
 		v.custom_minimum_size.x = 40
 		r.add_child(v)
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
+		st.set_meta("pad_state", true)   # controller-arket viser tilstandene for sig (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(st)
@@ -976,6 +977,7 @@ func _obj_spells(c: Dictionary) -> void:
 		_changed())
 	top.add_child(UI.expand(opt))
 	spell_list = ItemList.new()
+	spell_list.fixed_icon_size = Vector2i(26, 26)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UI.INFO_BG
 	sb.border_color = UI.SHADOW
@@ -991,7 +993,8 @@ func _obj_spells(c: Dictionary) -> void:
 		spell_rows.append(sid)
 		var bi := Game.buffer_index(c, "spell", sid)
 		var tag := ("[%s] " % (str(bi + 1) if bi < 9 else "0")) if bi >= 0 else ""
-		spell_list.add_item("%s%s   (Lev %d, %d points)" % [tag, sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)])
+		spell_list.add_item("%s%s   (Lev %d, %d points)" % [tag, sp["name"], int(sp.get("level", 1)), Game.spell_cost(c, sp)],
+			MordorPics.spell_icon(String(sid)) if Display.modern else null)
 	if spell_rows.is_empty():
 		spell_list.add_item(Lang.t("(ingen besværgelser)"))
 		spell_list.set_item_disabled(0, true)
@@ -1040,7 +1043,8 @@ func _spell_cast() -> void:
 	_changed()
 
 
-func _spell_info() -> void:
+## quiet: kun karaktervinduet tegnes om (controller-arket viser info, mens listen beholder markeringen).
+func _spell_info(quiet := false) -> void:
 	var sid := _sel_spell()
 	if sid == "":
 		return
@@ -1053,6 +1057,9 @@ func _spell_info() -> void:
 		int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 	tab = "misc"
+	if quiet:
+		refresh_char()
+		return
 	_changed()
 
 

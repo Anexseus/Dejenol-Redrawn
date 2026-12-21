@@ -20,7 +20,9 @@ var pic_thread: Thread
 var mordor_status: Label
 const BUILD := "dev"
 var path_edit: LineEdit
-var remove_btn: Button
+## Knapper, der kræver Mordor 1.1-data (Create, Load, Run, Exchange). Uden dataene kan
+## spillet ikke spilles: der er intet andet spil bagved.
+var play_btns: Array = []
 # opret
 var name_edit: LineEdit
 var race_opt: OptionButton
@@ -39,6 +41,12 @@ var ex_a := ""
 var ex_b := ""
 
 
+## Hovedmenuens knapper i rækkefølge (til controller-menuen): {text, cb, btn}.
+var _entries: Array = []
+## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
+var pad_opts: PadOptions
+var pad_create: PadCreate
+var pad_pick: PadJoin   # Load Character / Character List med controller
 var reopen_options := false
 var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
 
@@ -108,17 +116,21 @@ func _ready() -> void:
 	lv.add_child(l2)
 
 	# Knapperne står præcis hvor de står i originalen.
+	play_btns = []
 	if Game.loaded == "":
-		_mb(stage, "Create a Character", 177, 127, 247, _show_create)
+		play_btns.append(_mb(stage, "Create a Character", 177, 127, 247, _show_create))
 		var lb2 := _mb(stage, "Load Character", 177, 157, 247, _show_load)
-		lb2.disabled = Game.roster.is_empty()
+		lb2.set_meta("off", Game.roster.is_empty())
+		play_btns.append(lb2)
 	else:
-		_mb(stage, "Run \"%s\"" % Game.loaded, 177, 127, 247, _need_pw.bind(_run))
+		play_btns.append(_mb(stage, "Run \"%s\"" % Game.loaded, 177, 127, 247, _need_pw.bind(_run)))
 		_mb(stage, "Unload Character", 177, 157, 247, _unload)
 		var eb := _mb(stage, "Exchange Items", 177, 188, 247, _need_pw.bind(_show_exchange))
-		eb.disabled = Game.roster.size() < 2
+		eb.set_meta("off", Game.roster.size() < 2)
+		play_btns.append(eb)
 		_mb(stage, "Change Password", 177, 218, 247, _need_pw.bind(_show_pw))
 		_mb(stage, "Delete Character", 177, 249, 247, _need_pw.bind(_show_delete))
+	_update_play()
 	_mb(stage, "Character List", 28, 187, 118, _show_list)
 	_mb(stage, "Hall of Records", 453, 187, 118, _show_records)
 	_mb(stage, "Manual", 177, 290, 247, func(): ManualDialog.open(self))
@@ -136,13 +148,17 @@ func _ready() -> void:
 	overlay.add_child(dialog)
 	dbox = UI.vbox(6)
 	UI.window_body(dialog).add_child(dbox)
+	if UI.pad_ui:
+		_pad_glow()
 
 	_start_update_check()
 	if reopen_options:
 		_show_options()
 	elif not DB.mordor_loaded or start_msg != "":
 		_show_options()
-		if start_msg != "":
+		if start_msg != "" and pad_opts != null:
+			pad_opts._msg = start_msg
+		elif start_msg != "" and is_instance_valid(mordor_status):
 			mordor_status.text = start_msg
 			mordor_status.add_theme_color_override("font_color", UI.GOOD)
 
@@ -160,6 +176,7 @@ func _mb(stage: Control, text: String, x: float, y: float, w: float, cb: Callabl
 	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(cn, col)
 	stage.add_child(b)
+	_entries.append({"text": text, "cb": cb, "btn": b})
 	return b
 
 
@@ -179,8 +196,16 @@ func _open_dialog(title: String, width: int = 460) -> void:
 
 func _close() -> void:
 	overlay.visible = false
+	dialog.visible = true
+	if pad_create != null:
+		pad_create.queue_free()
+		pad_create = null
+	if pad_pick != null and is_instance_valid(pad_pick):
+		pad_pick.queue_free()
+	pad_pick = null
 	menu.visible = true
 	dlg_name = ""
+	_refocus()
 
 
 ## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
@@ -248,15 +273,48 @@ func _picked() -> String:
 	return String(names_shown[sel[0]])
 
 
+## Controller: Load Character og Character List som liste med portræt (PadJoin); koden skrives
+## på skærmtastaturet.
+func _pad_pick(title: String, action: String, pick: Callable) -> void:
+	dialog.visible = false
+	var names := Game.roster.keys()
+	names.sort()
+	pad_pick = PadJoin.make(names, pick, _close, true)
+	pad_pick.title_text = title
+	pad_pick.action_text = action
+	pad_pick.empty_text = "Ingen karakterer endnu."
+	pad_pick.z_index = 0
+	add_child(pad_pick)
+
+
+func _pad_load_one(nm: String, pw: String) -> String:
+	if not Game.check_pw(Game.roster[nm], pw):
+		return "Incorrect Password!"
+	Game.loaded = nm
+	Game.loaded_verified = true
+	Game.remember_loaded(nm)
+	Game.goto("title", {})
+	return ""
+
+
 func _show_list() -> void:
 	_open_dialog("Character List")
+	if UI.pad_ui:
+		_pad_pick("Character List", "", Callable())
+		return
 	dbox.add_child(UI.label("Characters: %d" % Game.roster.size(), 14))
 	_char_picker(false)
 	_buttons([["Exit", _close]])
 
 
 func _show_load() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	_open_dialog("Load Character")
+	if UI.pad_ui:
+		_pad_pick("Load Character", "Load", _pad_load_one)
+		return
 	dbox.add_child(UI.label("Load which character?", 14))
 	_char_picker(true)
 	dbox.add_child(dlg_msg)
@@ -309,6 +367,9 @@ func _need_pw(then: Callable) -> void:
 
 
 func _run() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	var nm := Game.loaded
 	# Husk karakteren til næste gang spillet startes (også hvis den blev indlæst før denne funktion fandtes).
 	Game.remember_loaded(nm)
@@ -423,7 +484,10 @@ func _show_about() -> void:
 
 # --- Options ---------------------------------------------------------------
 
-func _show_options() -> void:
+func _show_options(classic: bool = false) -> void:
+	if UI.pad_ui and not classic:
+		_show_pad_options()
+		return
 	_open_dialog("Options", 1120)
 	var cols := UI.hbox(12)
 	dbox.add_child(cols)
@@ -471,6 +535,7 @@ func _show_options() -> void:
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
 	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
 	bd.add_child(Display.combat_speed_row())
+	bd.add_child(Display.pad_layout_row())
 	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
 	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
 	bd.add_child(bo)
@@ -550,8 +615,6 @@ func _show_options() -> void:
 	var brow := UI.hbox(6)
 	b2.add_child(brow)
 	brow.add_child(UI.button(Lang.t("Indlæs Mordor-data"), _import))
-	remove_btn = UI.button(Lang.t("Brug spillets egne data"), _remove)
-	brow.add_child(remove_btn)
 	_update_status()
 	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
@@ -744,6 +807,9 @@ func _exchange_view() -> void:
 # --- Create Character ------------------------------------------------------
 
 func _show_create() -> void:
+	if not DB.mordor_loaded:
+		_show_options()
+		return
 	_open_dialog("Create Character", 700)
 	var cols := UI.hbox(14)
 	dbox.add_child(cols)
@@ -830,6 +896,11 @@ func _show_create() -> void:
 	dbox.add_child(dlg_msg)
 	_buttons([["Save Character", _save_character], ["Exit", _close]])
 	_reset_stats()
+	if UI.pad_ui:
+		# Controller: egen skærm (PadCreate), der styrer felterne i den skjulte dialog.
+		dialog.visible = false
+		pad_create = PadCreate.make(self)
+		add_child(pad_create)
 
 
 func _portrait_grid() -> void:
@@ -1047,15 +1118,22 @@ func _update_status() -> void:
 		mordor_status.text = Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
 		mordor_status.add_theme_color_override("font_color", UI.GOOD)
 	else:
-		mordor_status.text = (Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ")
-			+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."))
-		mordor_status.add_theme_color_override("font_color", UI.DIM)
+		mordor_status.text = (Lang.t("Spillet kræver filerne fra din Mordor 1.1. Peg på mappen (fx C:/MORDOR) ")
+			+ Lang.t("eller på installeren. Dataene læses kun lokalt."))
+		mordor_status.add_theme_color_override("font_color", UI.BAD)
 		# Karakterer lavet med Mordor-data er parkeret (Game.parked): sig det tydeligt.
 		if not Game.parked.is_empty():
 			mordor_status.text = Lang.t("Karakterer lavet med Mordor-data er skjult (%d), indtil dataene er indlæst igen. Intet er slettet.") % Game.parked.size() \
 				+ "\n" + mordor_status.text
 			mordor_status.add_theme_color_override("font_color", UI.BAD)
-	remove_btn.disabled = not DB.mordor_loaded
+	_update_play()
+
+
+## Create/Load/Run/Exchange virker kun med Mordor 1.1-data indlæst.
+func _update_play() -> void:
+	for b in play_btns:
+		if is_instance_valid(b):
+			b.disabled = not DB.mordor_loaded or bool(b.get_meta("off", false))
 
 
 var m2_status: Label
@@ -1213,33 +1291,6 @@ func _setup_done(kind: String, r: Dictionary, dest: String) -> void:
 	else:
 		path_edit.text = dest
 		_import()
-
-
-func _remove() -> void:
-	# Karakterer lavet med Mordor-data kan ikke bruges uden dataene. Sig det, før der skiftes.
-	var n := 0
-	for nm in Game.roster:
-		if Game.uses_mordor(Game.roster[nm]):
-			n += 1
-	if n == 0:
-		_do_remove()
-		return
-	var dlg := ConfirmationDialog.new()
-	dlg.title = Lang.t("Brug spillets egne data")
-	dlg.dialog_text = Lang.t("%d karakterer er lavet med Mordor-data. De bliver skjult, indtil Mordor-data er indlæst igen.\nIntet bliver slettet. Vil du fortsætte?") % n
-	dlg.ok_button_text = Lang.t("Fortsæt")
-	dlg.cancel_button_text = "Cancel"
-	dlg.confirmed.connect(_do_remove)
-	add_child(dlg)
-	UI.popup_dialog(dlg)
-
-
-func _do_remove() -> void:
-	MordorImport.clear_cache()
-	DB.use_base()
-	# Tegn hovedmenuen igen: karaktererne læses forfra, og dem, der kræver Mordor-data, parkeres
-	# urørt (Game.load_roster). Uden dette kunne en indlæst Mordor-karakter stadig køres.
-	Game.goto.call_deferred("title", {"options": true})
 
 
 func _fmt(n: int) -> String:
@@ -1437,3 +1488,155 @@ func _on_update_finished(ok: bool, msg: String) -> void:
 	upd_msg.add_theme_color_override("font_color", UI.GOOD if ok else UI.BAD)
 	if not ok:
 		upd_bar.visible = false
+
+
+# --- Controller (UI.pad_ui): hovedmenuen som liste og Options som faner ---------------
+
+## Skift mellem controller- og muselayout (main.gd): menuen bygges om, men ikke midt i en dialog,
+## så intet indtastet går tabt.
+func can_relayout() -> bool:
+	return not overlay.visible
+
+
+func relayout() -> void:
+	Game.goto.call_deferred("title", {"options": pad_opts != null})
+
+
+## Controller: hovedmenuen beholder sit eget layout; den valgte knap får en guldglød,
+## der holder sig inden for mellemrummet til nabo-knapperne (6 px).
+const GLOW := 5
+var _last_btn: Button
+
+
+func _pad_glow() -> void:
+	for e in _entries:
+		var b: Button = e["btn"]
+		b.focus_mode = Control.FOCUS_ALL
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var sel_tex := PadHud.tex("menu_button_selected")
+		var glow_tex := PadHud.tex("menu_button_glow")
+		if sel_tex != null and glow_tex != null:
+			_glow_art(b, sel_tex, glow_tex)
+		else:
+			b.draw.connect(_draw_glow.bind(b))
+			b.focus_entered.connect(_glow_changed.bind(b))
+			b.focus_exited.connect(_glow_changed.bind(b))
+		b.pressed.connect(func(): _last_btn = b)
+	for e in _entries:
+		if not (e["btn"] as Button).disabled:
+			(e["btn"] as Button).call_deferred("grab_focus")
+			break
+
+
+## ChatGPT-grafikken (KortUI): den valgte knap tegnes med menu_button_selected (skaleret ned til
+## knappens højde) og en glød (menu_button_glow, sort gjort gennemsigtig), der højst går GLOW px ud.
+func _glow_art(b: Button, sel_tex: Texture2D, glow_tex: Texture2D) -> void:
+	var k := b.size.y / 128.0
+	var sel := NinePatchRect.new()
+	sel.texture = sel_tex
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sel.set_patch_margin(side, 48)
+	sel.scale = Vector2(k, k)
+	sel.size = b.size / k
+	sel.show_behind_parent = true
+	sel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sel.visible = false
+	b.add_child(sel)
+	var kg := float(GLOW) / 32.0
+	var glow := NinePatchRect.new()
+	glow.texture = glow_tex
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		glow.set_patch_margin(side, 64)
+	glow.scale = Vector2(kg, kg)
+	glow.position = -Vector2(GLOW, GLOW)
+	glow.size = (b.size + Vector2(GLOW, GLOW) * 2.0) / kg
+	glow.self_modulate = Color(1, 1, 1, 1)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.visible = false
+	b.add_child(glow)
+	var empty := StyleBoxEmpty.new()
+	var upd := func() -> void:
+		var on := b.has_focus()
+		sel.visible = on
+		glow.visible = on
+		for st in ["normal", "hover", "pressed", "hover_pressed"]:
+			if on:
+				b.add_theme_stylebox_override(st, empty)
+			else:
+				b.remove_theme_stylebox_override(st)
+	b.focus_entered.connect(upd)
+	b.focus_exited.connect(upd)
+
+
+func _glow_changed(b: Button) -> void:
+	b.self_modulate = Color(1.18, 1.12, 0.95) if b.has_focus() else Color.WHITE
+	b.queue_redraw()
+
+
+func _draw_glow(b: Button) -> void:
+	if not b.has_focus():
+		return
+	# Gløden følger knappens skårne hjørner (ottekant), så den ikke står som en firkant.
+	var r := Rect2(Vector2.ZERO, b.size)
+	for i in range(GLOW, 0, -1):
+		var a := 0.75 * (1.0 - float(i - 1) / GLOW)
+		b.draw_polyline(_octagon(r.grow(i), 3.0 + i * 0.8), Color(1.0, 0.68, 0.18, a * 0.75), 1.4, true)
+	b.draw_polyline(_octagon(r.grow(-2.0), 3.0), Color(1.0, 0.9, 0.45, 0.95), 2.0, true)
+
+
+static func _octagon(r: Rect2, c: float) -> PackedVector2Array:
+	var p := r.position
+	var e := r.end
+	return PackedVector2Array([Vector2(p.x + c, p.y), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c),
+		Vector2(e.x, e.y - c), Vector2(e.x - c, e.y), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c),
+		Vector2(p.x, p.y + c), Vector2(p.x + c, p.y)])
+
+
+## Efter en dialog: markér den knap, der åbnede den (ellers den første).
+func _refocus() -> void:
+	if not UI.pad_ui:
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and f.is_visible_in_tree():
+		return
+	if is_instance_valid(_last_btn) and _last_btn.is_visible_in_tree():
+		_last_btn.call_deferred("grab_focus")
+		return
+	for e in _entries:
+		if not (e["btn"] as Button).disabled:
+			(e["btn"] as Button).call_deferred("grab_focus")
+			return
+
+
+func _show_pad_options() -> void:
+	if pad_opts != null:
+		return
+	pad_opts = PadOptions.make({
+		"title": true,
+		"close": _close_pad_options,
+		"lang": _set_language,
+		"modern": func(on: bool):
+			Display.set_modern(on)
+			Game.goto.call_deferred("title", {"options": true}),
+		"check_now": _check_now,
+		"upd_status": func() -> String:
+			var info := Updater.last_info
+			return Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION if info.is_empty() else String(info["msg"]),
+		"data_status": func() -> String:
+			if DB.mordor_loaded:
+				return Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+			return Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ") \
+				+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."),
+		"classic": func():
+			_close_pad_options()
+			_show_options(true),
+	})
+	add_child(pad_opts)
+
+
+func _close_pad_options() -> void:
+	if pad_opts != null:
+		pad_opts.queue_free()
+		pad_opts = null
+	if not overlay.visible:
+		_refocus()

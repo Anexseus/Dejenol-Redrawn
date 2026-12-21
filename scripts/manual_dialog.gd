@@ -28,6 +28,9 @@ func _ready() -> void:
 	z_index = 50
 	_was_paused = get_tree().paused
 	get_tree().paused = true
+	if UI.pad_ui:
+		_build_pad()
+		return
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.35)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -95,6 +98,77 @@ func _ready() -> void:
 	search.grab_focus.call_deferred()
 
 
+# --- Controller (UI.pad_ui): emnerne som liste, teksten til højre (højre pind ruller) ----
+
+var pad: PadBuilding
+
+
+func _build_pad() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.015, 0.01, 1.0)
+	shade.custom_minimum_size = get_viewport().get_visible_rect().size   # CenterContainer giver ellers 0 × 0
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.set_meta("pad_hidden", true)
+	add_child(shade)
+	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_pad_backdrop(self)
+	pad = PadBuilding.new()
+	# Lidt lavere end skærmen: CenterContainer midter den, så knapperne nederst ikke skæres af.
+	pad.custom_minimum_size = get_viewport().get_visible_rect().size - Vector2(0, 30)
+	add_child(pad)
+	pad.setup(self, tr("Manual"), "")
+	pad.offset_bottom = -14
+
+
+func pad_gold() -> bool:
+	return false
+
+
+# Emnetitlerne er korte; tabellerne i teksten skal have pladsen.
+func pad_list_ratio() -> float:
+	return 0.5
+
+
+func pad_no_chars() -> void:
+	pass
+
+
+func pad_no_alpha() -> void:
+	pass
+
+
+func pad_back() -> bool:
+	close()
+	return true
+
+
+func pad_back_text() -> String:
+	return "Close"
+
+
+func pad_tabs() -> Array:
+	return [["topics", Lang.t("Emner")]]
+
+
+func pad_rows(_tab: String) -> Array:
+	var out := []
+	for i in topics.size():
+		out.append({"text": String(topics[i]["title"]), "i": i, "key": "t%d" % i})
+	return out
+
+
+func pad_detail(_tab: String, r: Dictionary) -> String:
+	if r.is_empty():
+		return ""
+	# Mørk baggrund: overskrifterne i guld i stedet for mørkeblå.
+	return _topic_bb(int(r["i"]), "").replace("#000080", "#ffd36b")
+
+
+func pad_actions(_tab: String, _r: Dictionary) -> Array:
+	return []
+
+
 func close() -> void:
 	get_tree().paused = _was_paused
 	queue_free()
@@ -105,6 +179,10 @@ func show_topic_named(name: String) -> void:
 		_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
 	for i in topics.size():
 		if String(topics[i]["title"]).to_lower() == name.to_lower():
+			if pad != null:
+				pad.sel = i
+				pad.refresh()
+				return
 			if list != null:
 				search.text = ""
 				_filter()
@@ -170,8 +248,14 @@ func _filter() -> void:
 
 
 func _show(i: int) -> void:
-	var t: Dictionary = topics[i]
 	var q := search.text.strip_edges() if search != null else ""
+	text.text = _topic_bb(i, q)
+	text.scroll_to_line(0)
+
+
+## Emnets tekst som BBCode (overskrifter, punktlister, tabeller; søgeordet fremhævet).
+func _topic_bb(i: int, q: String) -> String:
+	var t: Dictionary = topics[i]
 	var b := "[font_size=24][color=#000080][b]%s[/b][/color][/font_size]\n" % _hl(String(t["title"]), q)
 	var in_list := false
 	for ln in t["lines"]:
@@ -187,8 +271,7 @@ func _show(i: int) -> void:
 			b += "\n" if not b.ends_with("\n\n") else ""
 		else:
 			b += _hl(s, q) + "\n"
-	text.text = b
-	text.scroll_to_line(0)
+	return b
 
 
 static func _esc(s: String) -> String:
@@ -298,6 +381,12 @@ static func _guilds_table() -> String:
 
 
 func _input(event: InputEvent) -> void:
+	if pad != null:
+		var pb := event as InputEventJoypadButton
+		if pb != null and pb.pressed and pb.button_index == JOY_BUTTON_START:
+			get_viewport().set_input_as_handled()
+			close()
+		return
 	var jb := event as InputEventJoypadButton
 	if jb != null and jb.pressed:
 		match jb.button_index:
@@ -446,3 +535,20 @@ static func _guild_spells_text() -> String:
 			lines.append("- %s %d: %s" % [Lang.t("Niveau"), int(l), ", ".join(names)])
 		lines.append("")
 	return "\n".join(lines)
+
+
+## Baggrund bag controller-skærmen: byens billede, dæmpet (i stedet for helt sort).
+static func _pad_backdrop(parent: Control) -> void:
+	var path := "res://own_art/ui/bg/title_bg.png"
+	if not ResourceLoader.exists(path):
+		return
+	var tr := TextureRect.new()
+	tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.modulate = Color(0.3, 0.28, 0.27)
+	tr.custom_minimum_size = parent.get_viewport().get_visible_rect().size
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.set_meta("pad_hidden", true)
+	parent.add_child(tr)

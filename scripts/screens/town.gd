@@ -48,7 +48,23 @@ func _ready() -> void:
 			c["carrying"] = ""
 			start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s er bragt til morguen.") % carry
 	Game.save_game()
+	pad_mode = UI.pad_ui
+	if pad_mode:
+		_build_pad_town()
+	else:
+		_build_desk()
+	say("[color=#000080]Welcome to Mordor![/color]")
+	if start_msg != "":
+		say(start_msg)
+	if Game.party.is_empty():
+		say(Lang.t("Ingen karakter er indlæst – gå til hovedmenuen."))
+	_refresh()
+	if reopen != "":
+		Game.goto.call_deferred(reopen, {})
 
+
+## Det normale layout: værktøjslinje, vinduerne med karakter, byen, gruppe og beskeder.
+func _build_desk() -> void:
 	add_child(UI.desktop())
 
 	# --- Værktøjslinje ---
@@ -168,20 +184,328 @@ func _ready() -> void:
 	lbg.set_content_margin_all(4)
 	log_label.add_theme_stylebox_override("normal", UI.skinned_or("field", lbg))
 	UI.window_body(mw).add_child(log_label)
-	say("[color=#000080]Welcome to Mordor![/color]")
-	if start_msg != "":
-		say(start_msg)
-	if Game.party.is_empty():
-		say(Lang.t("Ingen karakter er indlæst – gå til hovedmenuen."))
+
+
+# --- Controller-layout ----------------------------------------------------------
+## Når controlleren bruges (UI.pad_ui): store bygningsbilleder midt på skærmen, gruppen som kort
+## nederst og knapperne nederst til højre. Bygningerne åbner som før.
+
+const PAD_STRIP := 0.17
+var pad_mode := false
+var pad_party: HBoxContainer
+var pad_desc: Label
+var pad_sheet := false
+var pad_sheet_ui: PadSheet
+var pad_prompts: VBoxContainer
+
+const PAD_DESC := {
+	"General Store": "Buy, sell and identify items.",
+	"Morgue": "Raise the dead and cure the party.",
+	"Guilds": "Join a guild, train levels, learn spells and take quests.",
+	"Dungeon": "Go down into the dungeon.",
+	"Confinement": "Buy and sell companions.",
+	"Seer": "Find lost characters and items.",
+	"Bank": "Store gold and items.",
+	"Tavern": "Hear rumours and take bounties.",
+}
+
+
+func _build_pad_town() -> void:
+	var bg := TextureRect.new()
+	var bt := load("res://own_art/ui/bg/title_bg.png") if ResourceLoader.exists("res://own_art/ui/bg/title_bg.png") else null
+	if bt != null:
+		bg.texture = bt
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.modulate = Color(0.32, 0.3, 0.3)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var desk := Control.new()
+	desk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(desk)
+
+	var title := UI.label("The City", 30, UI.SKIN_TITLE)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	title.add_theme_constant_override("outline_size", 6)
+	title.position = Vector2(24, 14)
+	desk.add_child(title)
+	var info := PadHud.chip()
+	info.anchor_left = 1.0
+	info.anchor_right = 1.0
+	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	info.offset_right = -16
+	info.offset_top = 14
+	desk.add_child(info)
+	tool_label = UI.label("", 14, PadHud.TEXT)
+	tool_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	info.add_child(tool_label)
+
+	# Bygningerne som store billeder.
+	var cc := CenterContainer.new()
+	cc.anchor_right = 1.0
+	cc.anchor_bottom = 1.0 - PAD_STRIP
+	cc.offset_top = 60
+	cc.offset_bottom = -90
+	desk.add_child(cc)
+	var grid := GridContainer.new()
+	city_grid = grid
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 14)
+	cc.add_child(grid)
+	var list := [["store", "General Store", "shop"], ["morgue", "Morgue", "temple"], ["guilds", "Guilds", "guild"],
+		["dungeon", "Dungeon", ""], ["confine", "Confinement", "confine"], ["seer", "Seer", "seer"], ["bank", "Bank", "bank"]]
+	if Tavern.enabled():
+		list.append(["tavern", "Tavern", "tavern"])
+	for e in list:
+		var cb: Callable = _enter_dungeon
+		if String(e[2]) != "":
+			var scr := String(e[2])
+			cb = func(): Game.goto(scr, {})
+		var pb := UI.picture_button(MordorPics.ui_texture(String(e[0])), String(e[1]), cb, Vector2(230, 166))
+		grid.add_child(pb)
+		var btn := pb.get_child(0) as Control
+		var lbl := pb.get_child(pb.get_child_count() - 1) as Label
+		if lbl != null:
+			lbl.add_theme_font_size_override("font_size", 18)
+			lbl.add_theme_color_override("font_color", PadHud.TEXT)
+			lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+			lbl.add_theme_constant_override("outline_size", 5)
+		var nm := String(e[1])
+		btn.focus_mode = Control.FOCUS_ALL
+		# Den valgte bygning gløder (gylden glorie bag billedet og en guldkant), de andre dæmpes.
+		var glow := Panel.new()
+		var gs := StyleBoxFlat.new()
+		gs.bg_color = Color(1.0, 0.78, 0.3, 0.55)
+		gs.shadow_color = Color(1.0, 0.72, 0.22, 0.75)
+		gs.shadow_size = 9
+		gs.set_corner_radius_all(6)
+		gs.set_expand_margin_all(2)
+		glow.add_theme_stylebox_override("panel", gs)
+		glow.show_behind_parent = true
+		var edge := Panel.new()
+		var es := StyleBoxFlat.new()
+		es.draw_center = false
+		es.border_color = Color(1.0, 0.86, 0.45)
+		es.set_border_width_all(3)
+		es.set_corner_radius_all(4)
+		es.set_expand_margin_all(2)
+		edge.add_theme_stylebox_override("panel", es)
+		for gp in [glow, edge]:
+			gp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			gp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gp.visible = false
+			btn.add_child(gp)
+		pb.modulate = Color(0.68, 0.68, 0.68)
+		btn.focus_entered.connect(func():
+			if pad_desc != null:
+				pad_desc.text = nm + "\n" + tr(String(PAD_DESC.get(nm, "")))
+			glow.visible = true
+			edge.visible = true
+			pb.modulate = Color.WHITE
+			if lbl != null:
+				lbl.add_theme_color_override("font_color", Color(1.0, 0.83, 0.42)))
+		btn.focus_exited.connect(func():
+			glow.visible = false
+			edge.visible = false
+			pb.modulate = Color(0.68, 0.68, 0.68)
+			if lbl != null:
+				lbl.add_theme_color_override("font_color", PadHud.TEXT))
+
+	# Den valgte bygning (venstre) og knapperne (højre) over gruppens bånd.
+	pad_desc = UI.label("", 17, PadHud.TEXT)
+	pad_desc.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	pad_desc.add_theme_constant_override("outline_size", 5)
+	pad_desc.anchor_top = 1.0 - PAD_STRIP
+	pad_desc.anchor_bottom = 1.0 - PAD_STRIP
+	pad_desc.offset_left = 24
+	pad_desc.offset_top = -112
+	pad_desc.offset_bottom = -54
+	pad_desc.offset_right = 700
+	pad_desc.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	desk.add_child(pad_desc)
+	log_label = RichTextLabel.new()
+	log_label.bbcode_enabled = true
+	log_label.scroll_following = true
+	log_label.anchor_top = 1.0 - PAD_STRIP
+	log_label.anchor_bottom = 1.0 - PAD_STRIP
+	log_label.offset_left = 24
+	log_label.offset_right = 700
+	log_label.offset_bottom = -6
+	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_label.add_theme_font_size_override("normal_font_size", 14)
+	log_label.add_theme_color_override("default_color", PadHud.DIM)
+	log_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # ingen gul rullebjælke midt i billedet
+	desk.add_child(log_label)
+	# Præcis to linjer, så der ikke stikker et halvt, skåret linjestykke op over beskrivelsen.
+	var lh := log_label.get_theme_font("normal_font").get_height(14)
+	log_label.offset_top = -6 - ceilf(lh * 2.0) - 1
+	pad_prompts = UI.vbox(6)
+	pad_prompts.anchor_left = 1.0
+	pad_prompts.anchor_right = 1.0
+	pad_prompts.anchor_top = 1.0 - PAD_STRIP
+	pad_prompts.anchor_bottom = 1.0 - PAD_STRIP
+	pad_prompts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pad_prompts.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pad_prompts.offset_right = -16
+	pad_prompts.offset_bottom = -8
+	pad_prompts.alignment = BoxContainer.ALIGNMENT_END
+	pad_prompts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	desk.add_child(pad_prompts)
+	pad_party = PadHud.strip(desk, PAD_STRIP)
+	party_box = UI.vbox(0)
+	party_extra = UI.hbox(0)
+
+	# Karakterark og taske (L3): de samme vinduer som i det normale layout.
+	sheets = Sheets.new()
+	sheets.say_fn = say
+	sheets.changed_fn = _refresh_rest
+	add_child(sheets)
+	sheets.build()
+	pad_sheet_ui = PadSheet.new()
+	pad_sheet_ui.setup(sheets)
+	desk.add_child(pad_sheet_ui)
+	pad_sheet_ui.anchor_bottom = 1.0 - PAD_STRIP
+	_pad_prompts()
+
+
+func _pad_prompts() -> void:
+	if pad_prompts == null:
+		return
+	if pad_sheet:
+		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
+	else:
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Party"],
+			["MENU", "Game Options"], ["B", "Quit to title"]])
+
+
+func _refresh_pad_party() -> void:
+	UI.clear(pad_party)
+	for i in Game.party.size():
+		var c: Dictionary = Game.party[i]
+		pad_party.add_child(PadHud.card(c, i == Game.active, PadHud.hp_line(c), PadHud.DIM, _switch_to.bind(i)))
+	PadHud.center_cards(pad_party)
+
+
+## L3: karakterark og taske frem/væk.
+func _pad_toggle_sheet() -> void:
+	pad_sheet = not pad_sheet
+	city_grid.get_parent().visible = not pad_sheet
+	pad_prompts.visible = not pad_sheet
+	if pad_sheet:
+		pad_sheet_ui.open()
+	else:
+		pad_sheet_ui.close()
+		var f := pad_first()
+		if f != null:
+			f.grab_focus()
+	_pad_prompts()
+
+
+## Controllerens knapper, som main.gd ikke tager: L3 (ark), B (luk ark / afslut), LT/RT (karakter).
+var _trig := {}
+
+
+func _pad_town_input(event: InputEvent) -> bool:
+	var mo := event as InputEventJoypadMotion
+	if mo != null and mo.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if absf(mo.axis_value) < 0.5:
+			_trig[mo.axis] = false
+			return false
+		if bool(_trig.get(mo.axis, false)) or Game.party.size() < 2:
+			return true
+		_trig[mo.axis] = true
+		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
+		_switch_to(posmod(Game.active + step, Game.party.size()))
+		if has_popup():
+			if _popup.has_meta("pad_building"):
+				if _popup.has_method("_refresh"):
+					_popup.call("_refresh")
+				(_popup.get_meta("pad_building") as PadBuilding).refresh()
+				return true
+			if _popup.has_method("_refresh"):
+				_popup.call("_refresh")
+			elif _popup.has_method("_draw"):
+				_popup.call("_draw")
+			return true
+		if pad_sheet:
+			pad_sheet_ui.refresh()
+			pad_sheet_ui.focus_first()
+		return true
+	var b := event as InputEventJoypadButton
+	if b != null and b.pressed and has_popup() and b.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] \
+			and _popup.has_method("pad_tab"):
+		_popup.call("pad_tab", -1 if b.button_index == JOY_BUTTON_LEFT_SHOULDER else 1)
+		return true
+	if b == null or not b.pressed or has_popup():
+		return false
+	if pad_sheet and pad_sheet_ui.busy():
+		return false
+	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B):
+		_pad_toggle_sheet()
+		return true
+	if pad_sheet and pad_sheet_ui.handle(event):
+		return true
+	if b.button_index == JOY_BUTTON_B and not pad_sheet:
+		_ask_quit()
+		return true
+	if b.button_index == JOY_BUTTON_Y and not pad_sheet:
+		_pad_join()
+		return true
+	return false
+
+
+## Y: Party-menuen med controller – Join (karakterer i byen, koden på skærmtastaturet) og Leave.
+func _pad_join() -> void:
+	var pj := PadJoin.make(Game.joinable(), _pad_join_one, close_popup.bind(""), false)
+	pj.names_fn = Game.joinable
+	pj.on_leave = _pad_leave_one
+	pj.empty_text = "Der er ingen andre karakterer i byen, som kan slutte sig til."
+	open_popup(pj)
+
+
+func _pad_leave_one(i: int) -> String:
+	if Game.party.size() <= 1 or i >= Game.party.size():
+		return Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")
+	var nm := String(Game.party[i]["name"])
+	Game.leave(i)
+	Game.active = clampi(Game.active, 0, Game.party.size() - 1)
 	_refresh()
-	if reopen != "":
-		Game.goto.call_deferred(reopen, {})
+	return Lang.t("%s forlader gruppen.") % nm
+
+
+func _pad_join_one(nm: String, pw: String) -> String:
+	if Game.party.size() >= Game.MAX_PARTY:
+		return Lang.t("Gruppen er fuld.")
+	var m := Game.join(nm, pw)
+	say(m)
+	if Game.in_party(nm):
+		_refresh()
+	return m
+
+
+## main.gd: byg byen om i det andet layout; en åben bygning åbnes igen.
+func relayout() -> void:
+	var bld := ""
+	if has_popup() and _popup != null and _popup.has_meta("popup"):
+		bld = String(_popup.get_meta("popup"))
+	UI.crossfade(get_tree())
+	Game.goto.call_deferred("town", {"redraw": true, "reopen": bld})
+
+
+func can_relayout() -> bool:
+	return not pad_sheet and not has_popup()
 
 
 ## Controlleren starter på General Store.
 func pad_first() -> Control:
 	if has_popup():
 		return Pad.first_focusable(_popup)
+	if pad_sheet:
+		return pad_sheet_ui.first_focus()
 	return Pad.first_focusable(city_grid) if city_grid != null else null
 
 
@@ -226,6 +550,8 @@ func open_popup(p: Control) -> void:
 func close_popup(msg: String = "") -> void:
 	if has_popup():
 		_popup_holder.queue_free()
+	if pad_mode and pad_prompts != null:
+		pad_prompts.visible = not pad_sheet
 	_popup_holder = null
 	_popup = null
 	_lock_town_focus(false)
@@ -269,6 +595,9 @@ func _collect_focus(n: Node) -> void:
 
 
 func _popupify(p: Control) -> void:
+	if pad_mode:
+		_pad_popup(p)
+		return
 	var name_key := String(p.get_meta("popup", "bld"))
 	for ch in p.get_children():
 		if ch is Control and (ch as Control).has_meta("desktop"):
@@ -292,6 +621,101 @@ func _popupify(p: Control) -> void:
 		if ch is CenterContainer and ch.get_child_count() > 0 and ch.get_child(0) is PanelContainer:
 			_uncenter.call_deferred(p, ch, name_key)
 			return
+
+
+## Controller-layoutet: bygningen fylder skærmen over gruppens bånd, med sin egen baggrund
+## (own_art/ui/pad/bld_<navn>.png, ellers byen nedtonet), uden de små karaktervinduer, og med
+## controllerens knapper nederst. Bygningen kan selv tilføje knapper med pad_prompts().
+const PAD_BLD_PIC := {"shop": "bld_store"}
+const PAD_BLD_INFO := {"shop": ["General Store", "store"], "guild": ["Guilds", "guilds"], "bank": ["Bank", "bank"],
+	"confine": ["Confinement", "confine"], "join": ["Party", ""], "seer": ["Seer", "seer"], "temple": ["Morgue", "morgue"],
+	"tavern": ["Tavern", "tavern"]}
+var _pad_bld_prompts: HBoxContainer
+
+
+func _pad_popup(p: Control) -> void:
+	var name_key := String(p.get_meta("popup", "bld"))
+	var holder := _popup_holder
+	var shade: ColorRect = holder.get_child(0)
+	shade.anchor_bottom = 1.0 - PAD_STRIP
+	shade.color = Color(0, 0, 0, 0.82)
+	var bg := PadHud.tex(String(PAD_BLD_PIC.get(name_key, "bld_" + name_key)))
+	if bg != null:
+		var tr := TextureRect.new()
+		tr.texture = bg
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.modulate = Color(0.7, 0.7, 0.7)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shade.add_child(tr)
+	p.offset_top = 0
+	p.anchor_bottom = 1.0 - PAD_STRIP - 0.075
+	pad_prompts.visible = false
+	for ch in p.get_children():
+		if ch is Control and (ch as Control).has_meta("desktop"):
+			ch.queue_free()
+	var ps = p.get("sheets")
+	if ps != null:
+		for w in [ps.char_win, ps.obj_win]:
+			if w != null and is_instance_valid(w):
+				(w as Control).visible = false
+	var main_w: Control = null
+	for prop in ["win", "store_win"]:
+		var w = p.get(prop)
+		if w is PanelContainer:
+			main_w = w
+	# Bygninger med eget controller-indhold (pad_tabs): den fælles controller-skærm.
+	if p.has_method("pad_tabs"):
+		for ch in p.get_children():
+			if ch is Control:
+				(ch as Control).visible = false
+				ch.set_meta("pad_hidden", true)
+		var info: Array = PAD_BLD_INFO.get(name_key, [name_key.capitalize(), ""])
+		var pb := PadBuilding.new()
+		p.add_child(pb)
+		pb.setup(p, String(info[0]), String(info[1]))
+		p.set_meta("pad_building", pb)
+		p.anchor_bottom = 1.0 - PAD_STRIP
+		return
+	if main_w != null:
+		UI.place(main_w, 0.05, 0.03, 0.95, 1.0)
+	else:
+		for ch in p.get_children():
+			if ch is CenterContainer:
+				(ch as Control).anchor_left = 0.0
+				(ch as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Knapperne nederst, lige over båndet.
+	var chip := PadHud.chip()
+	chip.anchor_left = 0.5
+	chip.anchor_right = 0.5
+	chip.anchor_top = 1.0 - PAD_STRIP - 0.065
+	chip.anchor_bottom = 1.0 - PAD_STRIP - 0.01
+	chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	holder.add_child(chip)
+	_pad_bld_prompts = UI.hbox(18)
+	chip.add_child(_pad_bld_prompts)
+	_pad_popup_prompts()
+
+
+func _pad_popup_prompts() -> void:
+	if _pad_bld_prompts == null or not is_instance_valid(_pad_bld_prompts) or not has_popup():
+		return
+	var list := [["A", "Choose"]]
+	if _popup.has_method("pad_prompts"):
+		list += _popup.call("pad_prompts")
+	if Game.party.size() > 1:
+		list.append(["LT RT", "Other character"])
+	list.append(["B", "Leave"])
+	UI.clear(_pad_bld_prompts)
+	for e in list:
+		var row := UI.hbox(5)
+		for k in String(e[0]).split(" "):
+			row.add_child(PadHud.glyph(k, 14))
+		var l := UI.label(String(e[1]), 14, PadHud.TEXT)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
+		_pad_bld_prompts.add_child(row)
 
 
 ## Et centreret vindue løftes ud af sin CenterContainer, så det kan flyttes og trækkes.
@@ -321,7 +745,11 @@ func _uncenter(p: Control, cc: CenterContainer, name_key: String) -> void:
 
 
 func say(text: String) -> void:
-	log_label.append_text(Lang.msg(text) + "\n")
+	var t := Lang.msg(text)
+	if pad_mode:
+		# Mørk tekst kan ikke læses på den mørke baggrund.
+		t = t.replace("#000080", "#e0c070").replace("#606060", "#a09070")
+	log_label.append_text(t + "\n")
 	Sound.ding()
 
 
@@ -341,6 +769,11 @@ func _bsize() -> Vector2:
 ## a = bed om at slutte sig til, Alt+L = forlad gruppen, Alt+P = saml gruppens guld,
 ## q = tilbage til hovedmenuen, F1 = hjælp, F-tasterne og Ctrl+bogstav = faneblade.
 func _input(event: InputEvent) -> void:
+	if pad_mode and (event is InputEventJoypadButton or event is InputEventJoypadMotion) \
+			and not get_viewport().gui_get_focus_owner() is LineEdit:
+		if _pad_town_input(event):
+			get_viewport().set_input_as_handled()
+			return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
@@ -422,6 +855,8 @@ func _refresh() -> void:
 
 
 func _refresh_rest() -> void:
+	if pad_sheet_ui != null:
+		pad_sheet_ui.update()
 	var c := _cur()
 	if not c.has("name"):
 		return
@@ -438,6 +873,9 @@ func _refresh_rest() -> void:
 # --- Party --------------------------------------------------------------------
 
 func _refresh_party() -> void:
+	if pad_mode:
+		_refresh_pad_party()
+		return
 	UI.clear(party_box)
 	for i in Game.party.size():
 		var c: Dictionary = Game.party[i]

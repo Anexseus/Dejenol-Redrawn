@@ -1,0 +1,626 @@
+class_name PadBuilding
+extends Control
+## Controller-skærmen til byens bygninger: faner (LB/RB), en liste (op/ned, venstre/højre springer
+## til næste forbogstav eller ændrer et beløb), detaljer til højre og knapperne A/X/Y/R3 nederst.
+## Bygningen (host) giver indholdet:
+##   pad_tabs() -> [[id, titel], ...]
+##   pad_rows(tab) -> [{"text", "sub", "icon", "dim", "col", "adjust": Callable(d), "key"}, ...]
+##   pad_detail(tab, row) -> String (BBCode)
+##   (valgfri) pad_list_ratio() -> float: listens bredde i forhold til detaljerne (standard 1.15)
+##   pad_actions(tab, row) -> [[knap, tekst, Callable], ...]   (knap: "A", "X", "Y", "R3")
+##   pad_back() -> bool   (valgfri: B fortryder noget i bygningen i stedet for at gå ud)
+##   pad_message() -> String  (valgfri: bygningens seneste besked)
+##   pad_gold() -> bool  (valgfri: false skjuler guldet i skiltet, fx i Options og manualen)
+##   pad_start_key(tab) -> Variant  (valgfri: rækken, der er markeret, når skærmen åbner)
+##   pad_no_alpha()  (valgfri: listen er ikke alfabetisk, så ◀▶ springer ikke til næste bogstav)
+##   pad_no_chars()  (valgfri: findes den, vises "LT RT Other character" ikke)
+## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
+
+const ROW_H := 46
+## Indrykning i rækkerne, så ikon og navn står inden for markeringens guldspids.
+const ROW_PAD_L := 44
+const ROW_PAD_R := 30
+var host: Node
+var tabs: Array = []
+var tab := ""
+var rows: Array = []
+var sel := 0
+var _sel_key := {}
+var title_lbl: Label
+var gold_lbl: Label
+var tab_row: HBoxContainer
+var list_box: VBoxContainer
+var list_scroll: ScrollContainer
+var detail: RichTextLabel
+var detail_box: VBoxContainer
+var detail_pic: TextureRect   # pad_detail_pic(tab, row) -> Texture2D (valgfri), over teksten
+var msg_lbl: Label
+var prompts: HBoxContainer
+var _actions: Array = []
+var _repeat := 0.0
+var _held_dir := 0
+var _tex_keep: Array = []
+## Rækkeikoner, der endnu ikke er hentet: række -> TextureRect. Hentes få pr. billede,
+## nærmest markeringen først, så lange lister (Seer) åbner med det samme.
+var _icon_wait := {}
+## Første gang listen fyldes, markeres host.pad_start_key(tab), hvis den findes (fx dit eget gilde).
+var _start_pending := true
+const ICONS_PER_FRAME := 8
+
+
+func setup(h: Node, title: String, pic: String) -> void:
+	host = h
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 46)
+	margin.add_theme_constant_override("margin_top", 12)
+	add_child(margin)
+	var v := UI.vbox(8)
+	margin.add_child(v)
+	# Skiltet: billede, navn, guld.
+	var head := PanelContainer.new()
+	var hb := PadHud.box2("title_plaque", 90, 24, [64, 14, 96, 14])
+	head.add_theme_stylebox_override("panel", hb if hb != null else _flat(Color(0.07, 0.045, 0.03, 0.985), 8))
+	v.add_child(head)
+	var hrow := UI.hbox(14)
+	head.add_child(hrow)
+	var tex := MordorPics.ui_texture(pic) if pic != "" else null
+	if hb != null:
+		# Uden billede skal navnet fri af skiltets pyntede venstre ende.
+		hb.content_margin_left = 64 if tex != null else 120
+		hb.content_margin_top = 10
+		hb.content_margin_bottom = 18
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(92, 66)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hrow.add_child(tr)
+	title_lbl = UI.label(title, 30, UI.SKIN_TITLE)
+	title_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	title_lbl.add_theme_constant_override("outline_size", 6)
+	title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hrow.add_child(UI.expand(title_lbl))
+	var show_gold := not host.has_method("pad_gold") or bool(host.call("pad_gold"))
+	var coin := PadHud.tex("coin") if show_gold else null
+	if coin != null:
+		var ct := TextureRect.new()
+		ct.texture = coin
+		ct.custom_minimum_size = Vector2(28, 28)
+		ct.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ct.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ct.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hrow.add_child(ct)
+	gold_lbl = UI.label("", 18, PadHud.TEXT)
+	gold_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gold_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	gold_lbl.visible = show_gold
+	hrow.add_child(gold_lbl)
+	# Fanerne.
+	tab_row = UI.hbox(8)
+	v.add_child(tab_row)
+	# Liste og detaljer.
+	var body := UI.hbox(14)
+	v.add_child(UI.expand(body))
+	var lp := _panel()
+	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lp.size_flags_stretch_ratio = float(host.call("pad_list_ratio")) if host.has_method("pad_list_ratio") else 1.15
+	body.add_child(lp)
+	list_scroll = ScrollContainer.new()
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lp.add_child(list_scroll)
+	list_box = UI.vbox(2)
+	list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_scroll.add_child(list_box)
+	var rp := _panel()
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(rp)
+	var rv := UI.vbox(8)
+	rp.add_child(rv)
+	detail_pic = TextureRect.new()
+	detail_pic.custom_minimum_size = Vector2(0, 150)
+	detail_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	detail_pic.visible = false
+	rv.add_child(detail_pic)
+	detail = RichTextLabel.new()
+	detail.bbcode_enabled = true
+	detail.fit_content = false
+	detail.scroll_active = true
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_theme_color_override("default_color", PadHud.TEXT)
+	detail.add_theme_font_size_override("normal_font_size", 17)
+	detail.add_theme_font_size_override("bold_font_size", 19)
+	rv.add_child(detail)
+	detail_box = UI.vbox(6)
+	detail_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(detail_box)
+	msg_lbl = UI.wrap_label("", 16, Color(1.0, 0.86, 0.5))
+	msg_lbl.custom_minimum_size.x = 0
+	rv.add_child(msg_lbl)
+	# Knapperne.
+	var pchip := PadHud.chip()
+	pchip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(pchip)
+	prompts = UI.hbox(18)
+	# Fast højde, så listen ikke hopper, når en linje ingen knapper har (fx en grå menulinje).
+	prompts.custom_minimum_size.y = 28
+	pchip.add_child(prompts)
+	tabs = host.call("pad_tabs")
+	tab = String(tabs[0][0]) if not tabs.is_empty() else ""
+	refresh.call_deferred()
+
+
+func _flat(c: Color, r: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.border_color = Color(0.55, 0.42, 0.22)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(r)
+	sb.set_content_margin_all(12)
+	return sb
+
+
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	var b := PadHud.box("panel_dark", 40, [24, 22, 24, 22])
+	p.add_theme_stylebox_override("panel", b if b != null else _flat(Color(0.06, 0.04, 0.025, 0.985), 10))
+	return p
+
+
+## Tegn det hele om (efter en handling). Den markerede linje bevares, så vidt det går.
+func refresh() -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	tabs = host.call("pad_tabs")
+	_fill_tabs()
+	var keep: Variant = _row_key(sel)
+	rows = host.call("pad_rows", tab)
+	sel = clampi(sel, 0, maxi(0, rows.size() - 1))
+	if keep != null:
+		for i in rows.size():
+			if _row_key(i) == keep:
+				sel = i
+				break
+	if _start_pending:
+		_start_pending = false
+		if host.has_method("pad_start_key"):
+			var want: Variant = host.call("pad_start_key", tab)
+			for i in rows.size():
+				if _row_key(i) == want:
+					sel = i
+	_fill_rows()
+	_show_sel()
+
+
+func _row_key(i: int) -> Variant:
+	if i < 0 or i >= rows.size():
+		return null
+	var r: Dictionary = rows[i]
+	return r.get("key", r.get("text", ""))
+
+
+func _fill_tabs() -> void:
+	UI.clear(tab_row)
+	if tabs.size() > 1:
+		tab_row.add_child(PadHud.glyph("LB", 14))
+	for e in tabs:
+		var on := String(e[0]) == tab
+		var p := PanelContainer.new()
+		var tb := PadHud.box2("tab_plate", 26, 16, [22, 7, 22, 7])
+		if tb != null:
+			tb.modulate_color = Color(1.25, 1.1, 0.8) if on else Color(0.75, 0.75, 0.75)
+			p.add_theme_stylebox_override("panel", tb)
+		else:
+			var sb := _flat(Color(0.3, 0.2, 0.08, 0.95) if on else Color(0.08, 0.055, 0.035, 0.9), 6)
+			sb.border_color = Color(1.0, 0.8, 0.4) if on else Color(0.4, 0.3, 0.16)
+			sb.set_content_margin_all(6)
+			sb.content_margin_left = 16
+			sb.content_margin_right = 16
+			p.add_theme_stylebox_override("panel", sb)
+		var l := UI.label(String(e[1]), 17, UI.SKIN_TITLE if on else PadHud.DIM)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ic: Texture2D = host.call("pad_tab_icon", String(e[0])) if host.has_method("pad_tab_icon") else null
+		if ic != null:
+			var th := UI.hbox(6)
+			var tr := TextureRect.new()
+			tr.texture = ic
+			tr.custom_minimum_size = Vector2(26, 26)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			th.add_child(tr)
+			th.add_child(l)
+			p.add_child(th)
+		else:
+			p.add_child(l)
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		var id := String(e[0])
+		p.gui_input.connect(func(ev: InputEvent):
+			var mb := ev as InputEventMouseButton
+			if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				_set_tab(id))
+		tab_row.add_child(p)
+	if tabs.size() > 1:
+		tab_row.add_child(PadHud.glyph("RB", 14))
+
+
+func _fill_rows() -> void:
+	UI.clear(list_box)
+	_tex_keep.clear()
+	_icon_wait.clear()
+	if rows.is_empty():
+		list_box.add_child(UI.label(Lang.t("(intet her)"), 16, PadHud.DIM))
+		return
+	for i in rows.size():
+		list_box.add_child(_row_ctrl(i))
+
+
+func _row_ctrl(i: int) -> Control:
+	var r: Dictionary = rows[i]
+	var p := PanelContainer.new()
+	p.custom_minimum_size.y = ROW_H
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.gui_input.connect(func(ev: InputEvent):
+		var mb := ev as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_select(i)
+			if mb.double_click:
+				_do("A"))
+	var h := UI.hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var fn: Callable = r.get("icon_fn", Callable())
+	if r.get("icon", null) != null or fn.is_valid():
+		var tr := TextureRect.new()
+		_icon_wait[i] = tr
+		tr.custom_minimum_size = Vector2(28, 28)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(tr)
+	var dim := bool(r.get("dim", false))
+	var col: Color = r.get("col", PadHud.DIM.darkened(0.25) if dim else PadHud.TEXT)
+	var l := UI.label(String(r.get("text", "")), 18, col)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	h.add_child(UI.expand(l))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if r.has("adjust"):
+		h.add_child(PadHud.glyph("◀▶", 13))
+	var sub := String(r.get("sub", ""))
+	if sub != "":
+		var sl := UI.label(sub, 16, Color(1.0, 0.83, 0.42) if not dim else PadHud.DIM)
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		h.add_child(sl)
+	return p
+
+
+func _paint_sel() -> void:
+	for i in list_box.get_child_count():
+		var p := list_box.get_child(i) as PanelContainer
+		if p == null:
+			continue
+		if i == sel:
+			# Bjælken vokser ud om rækken, så ikoner og tekst holder sig inden for guldkanten.
+			var b := PadHud.box2("row_selected", 40, 14, [ROW_PAD_L, 0, ROW_PAD_R, 0])
+			if b != null:
+				p.add_theme_stylebox_override("panel", b)
+			else:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(0.45, 0.3, 0.08, 0.9)
+				sb.border_color = Color(1.0, 0.82, 0.42)
+				sb.set_border_width_all(2)
+				sb.set_corner_radius_all(6)
+				sb.content_margin_left = 10
+				sb.content_margin_right = 10
+				p.add_theme_stylebox_override("panel", sb)
+		else:
+			var sb := StyleBoxEmpty.new()
+			sb.content_margin_left = ROW_PAD_L
+			sb.content_margin_right = ROW_PAD_R
+			p.add_theme_stylebox_override("panel", sb)
+
+
+func _show_sel() -> void:
+	_paint_sel()
+	var r: Dictionary = rows[sel] if sel < rows.size() else {}
+	var dres: Variant = host.call("pad_detail", tab, r)
+	UI.clear(detail_box)
+	if dres is Control:
+		detail.visible = false
+		detail_box.visible = true
+		detail_box.add_child(dres)
+	else:
+		detail.visible = true
+		detail_box.visible = false
+		detail.text = String(dres)
+	detail_pic.texture = host.call("pad_detail_pic", tab, r) as Texture2D if host.has_method("pad_detail_pic") and not r.is_empty() else null
+	detail_pic.visible = detail_pic.texture != null and detail.visible
+	_actions = host.call("pad_actions", tab, r)
+	gold_lbl.text = Lang.t("Guld: %s   Bank: %s") % [Game.fmt(Game.gold), Game.fmt(Game.bank_gold)]
+	if host.has_method("pad_message"):
+		msg_lbl.text = String(host.call("pad_message"))
+	_fill_prompts()
+	_scroll_to_sel.call_deferred()
+
+
+func _scroll_to_sel() -> void:
+	if sel < list_box.get_child_count():
+		list_scroll.ensure_control_visible(list_box.get_child(sel))
+
+
+func _fill_prompts() -> void:
+	UI.clear(prompts)
+	var list := []
+	for a in _actions:
+		list.append([String(a[0]), String(a[1])])
+	if not rows.is_empty() and sel < rows.size() and (rows[sel] as Dictionary).has("adjust"):
+		list.append(["◀▶", "Change"])
+	elif _alpha():
+		list.append(["◀▶", "Letter"])
+	if tabs.size() > 1:
+		list.append(["LB RB", "Tab"])
+	if Game.party.size() > 1 and not host.has_method("pad_no_chars"):
+		list.append(["LT RT", "Other character"])
+	if detail.visible and detail.get_v_scroll_bar().max_value > detail.size.y + 4.0:
+		list.append(["RS", "Scroll text"])
+	var back := String(host.call("pad_back_text")) if host.has_method("pad_back_text") else ""
+	if back != "-":
+		list.append(["B", back if back != "" else "Leave"])
+	if list.is_empty():
+		var na := UI.label(Lang.t("Ikke muligt lige nu"), 15, PadHud.DIM)
+		na.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		prompts.add_child(na)
+	for e in list:
+		var row := UI.hbox(5)
+		for k in String(e[0]).split(" "):
+			row.add_child(PadHud.glyph(k, 14))
+		var l := UI.label(String(e[1]), 15, PadHud.TEXT)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
+		prompts.add_child(row)
+
+
+## Lange, alfabetiske lister: venstre/højre springer til forrige/næste forbogstav.
+func _alpha() -> bool:
+	return rows.size() > 14 and not host.has_method("pad_no_alpha")
+
+
+func _select(i: int) -> void:
+	if rows.is_empty():
+		return
+	sel = clampi(i, 0, rows.size() - 1)
+	_show_sel()
+
+
+func _set_tab(id: String) -> void:
+	if id == tab:
+		return
+	tab = id
+	sel = 0
+	refresh()
+
+
+func step_tab(d: int) -> void:
+	if tabs.size() < 2:
+		return
+	var i := 0
+	for k in tabs.size():
+		if String(tabs[k][0]) == tab:
+			i = k
+	_set_tab(String(tabs[posmod(i + d, tabs.size())][0]))
+
+
+func _jump_letter(d: int) -> void:
+	if rows.is_empty():
+		return
+	var cur := String((rows[sel] as Dictionary).get("text", "")).substr(0, 1).to_upper()
+	var i := sel
+	while true:
+		i += d
+		if i < 0 or i >= rows.size():
+			return
+		var l := String((rows[i] as Dictionary).get("text", "")).substr(0, 1).to_upper()
+		if l != cur:
+			if d < 0:
+				# Til det første navn med det bogstav.
+				while i > 0 and String((rows[i - 1] as Dictionary).get("text", "")).substr(0, 1).to_upper() == l:
+					i -= 1
+			_select(i)
+			return
+
+
+func _side(d: int) -> void:
+	if rows.is_empty():
+		return
+	var r: Dictionary = rows[sel]
+	if r.has("adjust"):
+		(r["adjust"] as Callable).call(d)
+		refresh()
+	elif _alpha():
+		_jump_letter(d)
+
+
+func _do(key: String) -> bool:
+	for a in _actions:
+		if String(a[0]) == key:
+			var cb: Callable = a[2]
+			if cb.is_valid():
+				# Udsat til efter input-behandlingen: handlingen kan skifte skærm (fx Unload
+				# Character), og så må denne skærm ikke køre videre midt i sin egen _input.
+				_run_action.call_deferred(cb)
+			return true
+	return false
+
+
+func _run_action(cb: Callable) -> void:
+	if not cb.is_valid():
+		return
+	cb.call()
+	if is_instance_valid(self) and is_inside_tree() and not is_queued_for_deletion():
+		refresh()
+
+
+func _back() -> void:
+	if not (host.has_method("pad_back") and bool(host.call("pad_back"))):
+		Game.goto("town", {})
+	elif is_instance_valid(self) and not is_queued_for_deletion() \
+			and is_instance_valid(host) and not host.is_queued_for_deletion():
+		refresh()
+
+
+## Er en dialog fra bygningen åben (fx gildets spørgsmål)? Så styrer den knapperne.
+func _dialog_open() -> bool:
+	# Et vindue, bygningen har lagt oven på sig efter start (fx Library).
+	for ch in host.get_children():
+		if ch is Control and ch != self and (ch as Control).visible and not (ch as Control).has_meta("pad_hidden"):
+			return true
+	for ch in get_tree().root.find_children("*", "Window", true, false):
+		if ch != get_tree().root and (ch as Window).visible:
+			return true
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _dialog_open():
+		return
+	var b := event as InputEventJoypadButton
+	if b != null and b.pressed:
+		var used := true
+		match b.button_index:
+			JOY_BUTTON_DPAD_UP:
+				_select(sel - 1)
+			JOY_BUTTON_DPAD_DOWN:
+				_select(sel + 1)
+			JOY_BUTTON_DPAD_LEFT:
+				_side(-1)
+			JOY_BUTTON_DPAD_RIGHT:
+				_side(1)
+			JOY_BUTTON_LEFT_SHOULDER:
+				step_tab(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				step_tab(1)
+			JOY_BUTTON_A:
+				_do("A")
+			JOY_BUTTON_X:
+				_do("X")
+			JOY_BUTTON_Y:
+				_do("Y")
+			JOY_BUTTON_RIGHT_STICK:
+				_do("R3")
+			JOY_BUTTON_B:
+				_back.call_deferred()
+			_:
+				used = false
+		if used:
+			get_viewport().set_input_as_handled()
+		return
+	# Venstre pind: op/ned i listen.
+	var m := event as InputEventJoypadMotion
+	if m != null and m.axis in [JOY_AXIS_LEFT_Y, JOY_AXIS_LEFT_X]:
+		get_viewport().set_input_as_handled()
+
+
+func _load_icons() -> void:
+	for n in ICONS_PER_FRAME:
+		if _icon_wait.is_empty():
+			return
+		var best := -1
+		for k in _icon_wait:
+			if best < 0 or absi(int(k) - sel) < absi(best - sel):
+				best = int(k)
+		var tr: TextureRect = _icon_wait[best]
+		_icon_wait.erase(best)
+		if not is_instance_valid(tr) or best >= rows.size():
+			continue
+		var r: Dictionary = rows[best]
+		var t: Texture2D = r.get("icon", null)
+		var fn: Callable = r.get("icon_fn", Callable())
+		if t == null and fn.is_valid():
+			t = fn.call()
+		t = PadHud.cut_out(t)
+		if t != null:
+			_tex_keep.append(t)
+			tr.texture = t
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_load_icons()
+	# Højre pind ruller teksten til højre (lange forklaringer, manualen).
+	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(ry) > 0.25 and detail.visible and not _dialog_open():
+		detail.get_v_scroll_bar().value += ry * 900.0 * delta
+	var y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+	var x := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
+	var d := 0
+	if y < -0.6:
+		d = -1
+	elif y > 0.6:
+		d = 1
+	elif x < -0.6:
+		d = -2
+	elif x > 0.6:
+		d = 2
+	if d == 0:
+		_held_dir = 0
+		return
+	if d == _held_dir:
+		_repeat -= delta
+		if _repeat > 0.0:
+			return
+		_repeat = 0.09
+	else:
+		_held_dir = d
+		_repeat = 0.35
+	if _dialog_open():
+		return
+	if absi(d) == 1:
+		_select(sel + d)
+	else:
+		_side(signi(d))
+
+
+## Detaljer om en genstand som i karakterarkets Info (lyst kort, så tabellen kan læses).
+static func item_card(id: String, known: bool = true, idl: int = -1, head: String = "") -> Control:
+	var v := UI.vbox(8)
+	if head != "":
+		var hl := RichTextLabel.new()
+		hl.bbcode_enabled = true
+		hl.fit_content = true
+		hl.add_theme_color_override("default_color", PadHud.TEXT)
+		hl.add_theme_font_size_override("normal_font_size", 17)
+		hl.text = head
+		v.add_child(hl)
+	if not DB.ITEMS.has(id):
+		return v
+	var s := Sheets.new()
+	s.char_box = UI.vbox(2)
+	s.info_known = known
+	s.info_idl = idl
+	s.call("_tab_item", id)
+	var box: Control = s.char_box
+	s.free()
+	var p := UI.panel()
+	var m := MarginContainer.new()
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		m.add_theme_constant_override(side, 10)
+	m.add_child(box)
+	p.add_child(m)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(p)
+	v.add_child(sc)
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return v

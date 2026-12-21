@@ -99,6 +99,94 @@ func _refresh() -> void:
 		line.add_child(UI.button("Search", _offer_item.bind(String(iid))))
 
 
+# --- Controller (PadBuilding): kategorier og alfabetiske lister i stedet for at skrive -------
+
+func pad_tab_icon(id: String) -> Texture2D:
+	return PadHud.tex({"creatures": "cat_creatures", "items": "cat_items", "chars": "cat_characters"}.get(id, ""))
+
+
+func pad_tabs() -> Array:
+	return [["creatures", "Creatures"], ["items", "Items"], ["chars", "Characters"]]
+
+
+## Navnene i kategorien, alfabetisk: [[navn, Callable, id], ...].
+func _pad_entries(cat: String) -> Array:
+	var out := []
+	match cat:
+		"chars":
+			for nm in Game.roster:
+				out.append([String(nm), _locate_char.bind(String(nm)), ""])
+		"creatures":
+			for m in _monsters():
+				out.append([String(m["name"]), _offer_monster.bind(m), "", m])
+		_:
+			var seen := {}
+			for iid in Game._items_in_order():
+				var nm := String(DB.ITEMS[iid]["name"])
+				if seen.has(nm):
+					continue
+				seen[nm] = true
+				out.append([nm, _offer_item.bind(String(iid)), String(iid)])
+	out.sort_custom(func(a, b): return String(a[0]).naturalnocasecmp_to(String(b[0])) < 0)
+	return out
+
+
+func pad_rows(cat: String) -> Array:
+	var out := []
+	if DB.MAPS.is_empty():
+		return out
+	for e in _pad_entries(cat):
+		var r := {"text": String(e[0]), "cb": e[1]}
+		# Billederne hentes først, når rækken vises (PadBuilding henter få ad gangen).
+		if String(e[2]) != "":
+			r["icon_fn"] = MordorPics.item_icon.bind(String(e[2]))
+		elif e.size() > 3:
+			r["icon_fn"] = MordorPics.monster_texture.bind(e[3])
+		out.append(r)
+	return out
+
+
+func pad_detail(cat: String, r: Dictionary) -> String:
+	if DB.MAPS.is_empty():
+		return Lang.t("Seeren ser kun tåge. (Hun kan kun se i Mordors egne kort – indlæs dem på titelskærmen.)")
+	if r.is_empty():
+		return ""
+	var what: String = {"creatures": "creature", "items": "item", "chars": "character"}.get(cat, "")
+	return "[b]%s[/b]\n\n%s" % [r["text"], tr("Ask the Seer to find the %s in the depths.") % tr(what)]
+
+
+func _offer_open() -> bool:
+	for b in offer_box.get_children():
+		if b is Button:
+			return true
+	return false
+
+
+func pad_actions(_cat: String, r: Dictionary) -> Array:
+	if _offer_open():
+		var yes: Button = offer_box.get_child(0)
+		return [["A", "Yes", func(): yes.pressed.emit()]]
+	if r.is_empty():
+		return []
+	return [["A", "Search", r["cb"]]]
+
+
+func pad_back() -> bool:
+	if _offer_open():
+		_clear_offer()
+		answer.text = ""
+		return true
+	return false
+
+
+func pad_back_text() -> String:
+	return "No" if _offer_open() else ""
+
+
+func pad_message() -> String:
+	return answer.text
+
+
 func _clear_offer() -> void:
 	UI.clear(offer_box)
 
@@ -107,14 +195,15 @@ func _offer(text: String, fee: int, on_yes: Callable) -> void:
 	_clear_offer()
 	answer.text = text
 	answer.add_theme_color_override("font_color", UI.TEXT)
-	offer_box.add_child(UI.button("Yes", func():
+	var yes := UI.button("Yes", func():
 		_clear_offer()
 		if not Game.pay(Game.active_char(), fee):
 			_tell("Not enough gold!")
 			return
 		update_gold()
 		on_yes.call()
-		Game.save_game()))
+		Game.save_game())
+	offer_box.add_child(yes)
 	offer_box.add_child(UI.button("No", func():
 		_clear_offer()
 		answer.text = ""))
