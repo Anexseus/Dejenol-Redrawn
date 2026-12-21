@@ -2907,6 +2907,16 @@ func refresh_names(c: Dictionary) -> void:
 				m["name_en"] = String(d2["name_en"])
 
 
+## A monster name in the plural: Danish names have their own plural, English ones get an "s".
+func monster_plural(nm: String) -> String:
+	if Lang.lang() == "da":
+		if nm == "Unseen Monster":
+			return "Usete monstre"
+		if DaNames.PLURALS.has(nm) or DaNames.MONSTERS.values().has(nm):
+			return DaNames.plural(nm)
+	return nm if nm.ends_with("s") else nm + "s"
+
+
 ## After a change of language: rename what the loaded characters carry.
 func refresh_all_names() -> void:
 	for nm in roster:
@@ -6851,7 +6861,7 @@ func lib_monster_text(m: Dictionary) -> String:
 	var r := lib_monster(int(m.get("ref", -1)))
 	var k := int(r.get("k", 0))
 	var nm := String(m["name"])
-	var plural := nm if nm.ends_with("s") else nm + "s"
+	var plural := monster_plural(nm)
 	var size: String = LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]
 	var cls := monster_group_name(m)
 	var t := "MONSTER: %s\n\n" % nm

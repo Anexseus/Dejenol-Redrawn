@@ -64,6 +64,10 @@ func _initialize() -> void:
 	var wid := int(wolf.get("mid", -1))
 	check(not wolf.is_empty(), "werewolf found")
 	check(String(wolf["name"]) == "Varulv", "monster in Danish: %s" % wolf["name"])
+	check(game.monster_plural("Kæmpeedderkop") == "Kæmpeedderkopper", "Danish plural: %s" % game.monster_plural("Kæmpeedderkop"))
+	check(game.monster_plural("Sortbjørn") == "Sortbjørne", "Danish plural of Sortbjørn")
+	check(game.monster_plural("Kæmpeugle") == "Kæmpeugler", "Danish plural of Kæmpeugle")
+	check(game.monster_plural("Asmodeus") == "Asmodeus", "a kept name gets no English s in Danish")
 	check(sprites.type_fits(wolf), "the werewolf figure still fits the Danish werewolf")
 
 	# A character with a quest and a companion from English data gets Danish names.
@@ -84,6 +88,7 @@ func _initialize() -> void:
 	check(String(db.MONSTER_BY_ID[wid]["name"]) == "Werewolf", "monster in English again")
 	if not real:
 		check(String(db.ITEMS["m1"]["name"]) == "Iron Dagger", "item in English again")
+	check(game.monster_plural("Giant Owl") == "Giant Owls", "English plural")
 	game.party = []
 	print("OK danske_navne" if fails == 0 else "FAIL danske_navne (%d)" % fails)
 	quit(1 if fails else 0)
