@@ -193,6 +193,9 @@ func _open_dialog(title: String, width: int = 460) -> void:
 	dbox.custom_minimum_size.x = width
 	menu.visible = false
 	overlay.visible = true
+	# Controller: the marker must not wander from the dialog to the update button in the corner.
+	if UI.pad_ui and is_instance_valid(upd_notice):
+		upd_notice.visible = false
 	confirm_delete = false
 	dlg_msg = UI.wrap_label("", 14, UI.BAD)
 	dialog.reset_size()
@@ -208,20 +211,32 @@ func _close() -> void:
 		pad_pick.queue_free()
 	pad_pick = null
 	menu.visible = true
+	if is_instance_valid(upd_notice):
+		upd_notice.visible = true
 	dlg_name = ""
 	_refocus()
 
 
 ## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
 func _unhandled_input(event: InputEvent) -> void:
+	# Controller: B is "Later" in the update window.
+	var jb := event as InputEventJoypadButton
+	if jb != null and jb.pressed and jb.button_index == JOY_BUTTON_B and overlay.visible and _in_update():
+		get_viewport().set_input_as_handled()
+		_cancel_update()
+		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or k.keycode != KEY_ESCAPE or not overlay.visible:
 		return
 	get_viewport().set_input_as_handled()
-	if dlg_name == "Update":
+	if _in_update():
 		_cancel_update()
 	else:
 		_close()
+
+
+func _in_update() -> bool:
+	return dlg_name == Updater._t("Update", "Opdatering")
 
 
 ## F8 (main.gd): skift mellem Modern UI og originalens udseende; hovedmenuen bygges om.
@@ -1377,6 +1392,8 @@ func _check_now() -> void:
 
 func _on_update_checked(info: Dictionary) -> void:
 	_update_upd_status()
+	if pad_opts != null and pad_opts.pad != null:
+		pad_opts.pad.refresh()
 	if bool(info.get("newer", false)):
 		_show_update_notice(info)
 
@@ -1413,6 +1430,26 @@ func _show_update_notice(info: Dictionary) -> void:
 	upd_notice.offset_bottom = -26
 	upd_notice.add_theme_color_override("font_color", UI.GOOD)
 	add_child(upd_notice)
+	upd_notice.visible = not (UI.pad_ui and overlay.visible)
+	if UI.pad_ui:
+		_link_notice()
+
+
+## Controller: down from Exit and About, or right from the right-hand buttons, goes to the update
+## button in the corner. Up or left goes back to the menu.
+func _link_notice() -> void:
+	_glow_button(upd_notice)
+	var by_name := {}
+	for e in _entries:
+		by_name[String(e["text"])] = e["btn"]
+	for n in ["Exit", "About..."]:
+		Pad.link(by_name[n], SIDE_BOTTOM, upd_notice)
+	for n in ["Hall of Records", "Options...", "About..."]:
+		Pad.link(by_name[n], SIDE_RIGHT, upd_notice)
+	for side in [SIDE_TOP, SIDE_LEFT]:
+		Pad.link(upd_notice, side, by_name["About..."])
+	for side in [SIDE_BOTTOM, SIDE_RIGHT]:
+		Pad.link(upd_notice, side, upd_notice)
 
 
 func _show_update(info: Dictionary) -> void:
@@ -1452,6 +1489,12 @@ func _show_update(info: Dictionary) -> void:
 			"Hent den nye version på GitHub-siden."), 14))
 		_buttons([[Updater._t("Open Page", "Åbn siden"), func(): OS.shell_open(String(info["page"]))],
 			[Updater._t("Later", "Senere"), _close]])
+	if UI.pad_ui:
+		var row := dbox.get_child(dbox.get_child_count() - 1)
+		for b in row.get_children():
+			(b as Button).focus_mode = Control.FOCUS_ALL
+		Pad.row(row.get_children())
+		(row.get_child(0) as Button).call_deferred("grab_focus")
 
 
 func _do_update() -> void:
@@ -1511,22 +1554,25 @@ var _last_btn: Button
 
 func _pad_glow() -> void:
 	for e in _entries:
-		var b: Button = e["btn"]
-		b.focus_mode = Control.FOCUS_ALL
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var sel_tex := PadHud.tex("menu_button_selected")
-		var glow_tex := PadHud.tex("menu_button_glow")
-		if sel_tex != null and glow_tex != null:
-			_glow_art(b, sel_tex, glow_tex)
-		else:
-			b.draw.connect(_draw_glow.bind(b))
-			b.focus_entered.connect(_glow_changed.bind(b))
-			b.focus_exited.connect(_glow_changed.bind(b))
-		b.pressed.connect(func(): _last_btn = b)
+		_glow_button(e["btn"])
 	for e in _entries:
 		if not (e["btn"] as Button).disabled:
 			(e["btn"] as Button).call_deferred("grab_focus")
 			break
+
+
+func _glow_button(b: Button) -> void:
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var sel_tex := PadHud.tex("menu_button_selected")
+	var glow_tex := PadHud.tex("menu_button_glow")
+	if sel_tex != null and glow_tex != null:
+		_glow_art(b, sel_tex, glow_tex)
+	else:
+		b.draw.connect(_draw_glow.bind(b))
+		b.focus_entered.connect(_glow_changed.bind(b))
+		b.focus_exited.connect(_glow_changed.bind(b))
+	b.pressed.connect(func(): _last_btn = b)
 
 
 ## ChatGPT-grafikken (KortUI): den valgte knap tegnes med menu_button_selected (skaleret ned til
@@ -1620,6 +1666,9 @@ func _show_pad_options() -> void:
 			Display.set_modern(on)
 			Game.goto.call_deferred("title", {"options": true}),
 		"check_now": _check_now,
+		"update": func():
+			_close_pad_options()
+			_show_update(Updater.last_info),
 		"upd_status": func() -> String:
 			var info := Updater.last_info
 			return Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION if info.is_empty() else String(info["msg"]),
