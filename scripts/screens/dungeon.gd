@@ -122,7 +122,9 @@ func _ready() -> void:
 			log_label.append_text(_log_look(String(t)) + "\n")
 	if start_msg != "":
 		msg(start_msg)
-	if pad_mode and (not keep_log or _log_hist.size() <= 1):
+	if immersive and (not keep_log or _log_hist.size() <= 1):
+		msg(Lang.t("[color=#a09070]Immersive: W/S = frem/tilbage, A/D = drej, Q/E = sidelæns, C = karakter, B = taske, X = besværgelser, M = kort, N = næste karakter, V = vinduer, Esc = indstillinger.[/color]"))
+	elif pad_mode and (not keep_log or _log_hist.size() <= 1):
 		msg(Lang.t("[color=#a09070]Controller: D-pad = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, venstre pind = buffer-hjulet, L3 = karakter og taske.[/color]"))
 	elif not keep_log or _log_hist.size() <= 1:
 		msg(Lang.t("[color=#606060]Styring: W/S eller pile = frem/tilbage, A/D = drej, Q/E = sidelæns, ")
@@ -900,7 +902,9 @@ func _add_boss_marker(p: Vector2i) -> void:
 
 func _build_hud() -> void:
 	pad_mode = UI.pad_ui
-	if pad_mode:
+	immersive = not pad_mode and Display.modern and Display.immersive
+	full_view = pad_mode or immersive
+	if full_view:
 		_build_pad_hud()
 		return
 	add_child(UI.desktop())
@@ -1260,6 +1264,10 @@ var pad_hint: PanelContainer
 var pad_sheet := false
 var pad_sheet_ui: PadSheet
 var pad_mode := false   # denne skærm er bygget med controller-layoutet
+## Immersive dybet med mus og tastatur (Display.immersive, kun Modern UI): samme fulde billede og
+## kort nederst som controller-layoutet, men taster og klik i stedet for controllerknapper.
+var immersive := false
+var full_view := false   # pad_mode eller immersive: 3D over hele skærmen, gruppen som kort
 
 
 ## Controller: et vindue (UI.window) i controllerens mørke ramme med guldtitel i stedet for
@@ -1296,7 +1304,7 @@ func _build_pad_hud() -> void:
 	view_frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	desk.add_child(view_frame)
 	_build_view(view_frame)
-	idle_warn.text = "You are not attacking!\nPress A to fight."
+	idle_warn.text = "You are not attacking!\nPress F to fight." if immersive else "You are not attacking!\nPress A to fight."
 
 	# Kampen og kisten: listen øverst på billedet, knapperne nederst i midten.
 	var mon_frame := PanelContainer.new()
@@ -1342,7 +1350,12 @@ func _build_pad_hud() -> void:
 	view_frame.add_child(bottom)
 	(combat.get("footer") as Control).reparent(bottom)
 	# Kampens knapper (Fight (F) osv.) skjules: A, Y, B og LT gør det samme, og det står nederst til højre.
-	(combat.get("buttons") as HFlowContainer).visible = false
+	# Med mus og tastatur bliver de stående, så man kan klikke dem.
+	var cbtns := combat.get("buttons") as HFlowContainer
+	cbtns.visible = immersive
+	if immersive:
+		cbtns.alignment = FlowContainer.ALIGNMENT_CENTER
+		cbtns.reparent(bottom)
 	chest_panel.reparent(view_frame)
 	chest_panel.anchor_left = 0.28
 	chest_panel.anchor_right = 0.72
@@ -1407,7 +1420,8 @@ func _build_pad_hud() -> void:
 	log_label.offset_right = 470
 	log_label.offset_top = -150
 	log_label.offset_bottom = -8
-	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Med musen kan loggen rulles med hjulet.
+	log_label.mouse_filter = Control.MOUSE_FILTER_PASS if immersive else Control.MOUSE_FILTER_IGNORE
 	log_label.add_theme_font_size_override("normal_font_size", 15)
 	log_label.add_theme_color_override("default_color", Color(0.95, 0.9, 0.8))
 	log_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1431,8 +1445,13 @@ func _build_pad_hud() -> void:
 	view_frame.add_child(pad_prompts)
 
 	# Gruppens bånd.
-	pad_party = PadHud.strip(desk, PAD_STRIP)
+	pad_party = PadHud.strip(desk, PAD_STRIP, _prev_char if immersive else Callable(),
+		_next_char if immersive else Callable())
 	party_box = UI.vbox(0)   # bruges ikke her, men andre dele rydder den
+	if immersive:
+		_build_immersive_sheets()
+		_pad_update_prompts()
+		return
 
 	# Karakterark og taske (L3): de samme vinduer som i det normale layout, midt på skærmen.
 	sheets = Sheets.new()
@@ -1451,9 +1470,114 @@ func _build_pad_hud() -> void:
 	_pad_update_prompts()
 
 
+## Immersive med mus og tastatur: karakterarket og tasken er de normale vinduer (Sheets), som
+## kan flyttes og trækkes større. De er skjult, til man trykker C eller B (eller klikker).
+func _build_immersive_sheets() -> void:
+	sheets = Sheets.new()
+	sheets.say_fn = msg
+	sheets.give_check = func() -> String:
+		return "You cannot trade items during combat!" if in_combat else ""
+	sheets.changed_fn = _sheet_changed
+	sheets.use_fn = _use_entry
+	add_child(sheets)
+	sheets.build()
+	UI.place(sheets.char_win, 0.01, 0.02, 0.27, 1.0 - PAD_STRIP - 0.02)
+	WinLayout.manage(sheets.char_win, "dungeon_immersive", "char")
+	desk.add_child(sheets.char_win)
+	UI.place(sheets.obj_win, 0.73, 0.30, 0.99, 1.0 - PAD_STRIP - 0.02)
+	WinLayout.manage(sheets.obj_win, "dungeon_immersive", "objects")
+	desk.add_child(sheets.obj_win)
+	for w in [sheets.char_win, sheets.obj_win]:
+		w.visible = false
+		_close_x(w)
+
+
+## Lille ✕ i vinduets titelbjælke, der skjuler vinduet (immersive).
+func _close_x(w: PanelContainer) -> void:
+	var title_bar: Control = w.get_child(0).get_child(0)
+	var x := _mini_btn("✕", func():
+		w.visible = false
+		_pad_update_prompts())
+	x.size_flags_horizontal = Control.SIZE_SHRINK_END
+	x.tooltip_text = Lang.t("Luk (Esc)")
+	title_bar.add_child(x)
+
+
+## C: karakterarket frem/væk.
+func _imm_toggle_char() -> void:
+	if sheets == null:
+		return
+	sheets.char_win.visible = not sheets.char_win.visible
+	if sheets.char_win.visible:
+		sheets.refresh()
+	_pad_update_prompts()
+
+
+## B / I: tasken (Objects & Spells, fanen med ting) frem/væk.
+func _imm_toggle_bag() -> void:
+	if sheets == null:
+		return
+	var show := not sheets.obj_win.visible
+	sheets.obj_win.visible = show
+	if show:
+		sheets.call("_set_otab", "items")
+		sheets.refresh()
+	_pad_update_prompts()
+
+
+## Esc i immersive: luk de åbne vinduer først; ellers Game Options.
+func _imm_escape() -> void:
+	if sheets != null and (sheets.char_win.visible or sheets.obj_win.visible):
+		sheets.char_win.visible = false
+		sheets.obj_win.visible = false
+		_pad_update_prompts()
+		return
+	_open_options()
+
+
+## V: skift mellem immersive og vinduerne (kun Modern UI). Kampen fortsætter (relayout).
+func _toggle_immersive() -> void:
+	_immersive_set(not Display.immersive)
+
+
+func _immersive_set(on: bool) -> void:
+	if Display.immersive != on:
+		Display.set_immersive(on)
+	if immersive != (on and Display.modern and not pad_mode):
+		relayout()
+
+
+## Immersive-tasterne: C karakter, B/I taske, X Cast/Use, M stort kort, Esc luk/indstillinger.
+## true = tasten er brugt. Er et andet vindue åbent (Cast-menu, Options), får det tasterne.
+func _imm_key(k: InputEventKey) -> bool:
+	if k.ctrl_pressed or k.alt_pressed or k.shift_pressed:
+		return false
+	var o := _overlay()
+	if k.keycode == KEY_X and (o == null or o is CastMenu):
+		_spell_button()
+		return true
+	if o != null:
+		return false
+	match k.keycode:
+		KEY_C:
+			_imm_toggle_char()
+		KEY_B, KEY_I:
+			_imm_toggle_bag()
+		KEY_M:
+			_toggle_big_map()
+		KEY_ESCAPE:
+			_imm_escape()
+		_:
+			return false
+	return true
+
+
 ## Knapperne nederst til højre, efter hvad der sker lige nu.
 func _pad_update_prompts() -> void:
 	if pad_prompts == null:
+		return
+	if immersive:
+		_imm_update_prompts()
 		return
 	var list: Array
 	if pad_sheet:
@@ -1472,6 +1596,28 @@ func _pad_update_prompts() -> void:
 	PadHud.fill_prompts(pad_prompts, list)
 
 
+## Immersive: taster og klikbare linjer nederst til højre.
+func _imm_update_prompts() -> void:
+	var list: Array
+	if in_combat:
+		# Fight (F), Defend (D) og Stop (Space) står som kampens egne knapper midt nederst.
+		list = [["X", "Cast / Use…", _spell_button], ["1-4", "Target group", Callable()]]
+		if not (combat.get("join_offer") as Array).is_empty():
+			list.push_front(["J", "Accept join", func():
+				combat.call("accept_join")
+				_pad_update_prompts()])
+	else:
+		list = [["X", "Cast / Use…", _spell_button], ["P", "Pick up", _pickup], ["J", "Join", _ask_join]]
+	var cw := sheets != null and sheets.char_win.visible
+	var bw := sheets != null and sheets.obj_win.visible
+	list.append(["C", "Close character" if cw else "Character", _imm_toggle_char])
+	list.append(["B", "Close bag" if bw else "Bag", _imm_toggle_bag])
+	list.append(["M", "Big map", _toggle_big_map])
+	list.append(["Esc", "Game Options", _imm_escape])
+	if not in_combat:
+		list.append(["V", "Windowed view", _toggle_immersive])
+	PadHud.fill_key_prompts(pad_prompts, list)
+
 ## Knapguiden toner ud, mens gruppen går eller drejer, og frem igen efter GUIDE_WAIT sekunders
 ## ro (Display.pad_guide "auto"). "always" = altid fremme, "off" = aldrig.
 const GUIDE_WAIT := 2.0
@@ -1480,7 +1626,8 @@ var _guide_list: Array = []
 
 
 func _pad_guide_tick(delta: float) -> void:
-	if pad_prompts == null:
+	# Immersive med mus og tastatur: tastlisten kan klikkes og står altid fremme.
+	if pad_prompts == null or immersive:
 		return
 	var target := 1.0
 	match Display.pad_guide:
@@ -1539,9 +1686,18 @@ func _refresh_pad_party() -> void:
 		if in_combat and c["alive"]:
 			line = _pad_order_text(i)
 			lc = Color(1.0, 0.48, 0.36) if line == Lang.t("Ingen ordre!") else Color(0.62, 0.85, 0.54)
-		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, _pick_char.bind(i)))
+		# Immersive: et klik på den valgte karakter åbner karakterarket.
+		var pick: Callable = _card_click.bind(i) if immersive else _pick_char.bind(i)
+		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, pick))
 	PadHud.center_cards(pad_party)
 	_pad_update_prompts()
+
+
+func _card_click(i: int) -> void:
+	if i == Game.active:
+		_imm_toggle_char()
+	else:
+		_pick_char(i)
 
 
 func _pad_order_text(i: int) -> String:
@@ -1802,7 +1958,7 @@ func msg_quiet(text: String) -> void:
 ## Controller-layoutet har loggen direkte på 3D-billedet: de mørke farver (lavet til det lyse
 ## vindue) bliver lyse, så de kan læses.
 func _log_look(t: String) -> String:
-	if pad_mode:
+	if full_view:
 		for k in PAD_LOG_COLS:
 			t = t.replace(k, String(PAD_LOG_COLS[k]))
 	return t
@@ -1820,7 +1976,7 @@ func _log_add(t: String) -> void:
 
 
 func _refresh_party() -> void:
-	if pad_mode:
+	if full_view:
 		_refresh_pad_party()
 		return
 	_update_classic()
@@ -1890,6 +2046,7 @@ static var _carry_combat := {}
 func _open_options() -> void:
 	var d := OptionsDialog.open(self, false)
 	d.on_ui = _ui_set
+	d.on_immersive = _immersive_set
 
 
 ## F8 (main.gd): skift udseende. I kamp huskes skiftet til bagefter (et nyt tryk fortryder).
@@ -2191,6 +2348,7 @@ func _update_labels() -> void:
 			else Lang.t("Der ligger lig her: %s. Tryk P for at samle op.")) % ", ".join(bodies)
 	if pad_mode:
 		hint = _pad_hint_text()
+	if full_view:
 		pad_hint.visible = hint != "" and not in_combat
 	hint_label.text = hint
 	_redraw_maps()
@@ -2211,6 +2369,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if k.keycode == KEY_ESCAPE and big_map != null and is_instance_valid(big_map):
 		_close_big_map()
+		get_viewport().set_input_as_handled()
+		return
+	if immersive and not k.echo and _imm_key(k):
 		get_viewport().set_input_as_handled()
 		return
 	# F-tasterne og Ctrl+bogstav skifter faneblad, som i originalen.
@@ -2247,13 +2408,21 @@ func _input(event: InputEvent) -> void:
 			action = _interact
 		KEY_P:
 			action = _pickup
+		KEY_V:
+			# V: immersive dybet til og fra (kun Modern UI med mus og tastatur).
+			if Display.modern and not pad_mode and _overlay() == null:
+				action = _toggle_immersive
 		KEY_L:
 			action = _drop_body
 		KEY_N:
-			action = _next_char
+			action = _prev_char if k.shift_pressed else _next_char
 		KEY_J:
 			if in_combat:
-				action = func(): combat.call("accept_join")
+				action = func():
+					combat.call("accept_join")
+					_pad_update_prompts()
+			elif immersive:
+				action = _ask_join
 		KEY_F:
 			if in_combat:
 				action = _fight_button

@@ -538,6 +538,7 @@ func _show_options(classic: bool = false) -> void:
 		Game.goto.call_deferred("title", {"options": true}))
 	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen."
 	bd.add_child(mo)
+	bd.add_child(Display.immersive_check())
 	bd.add_child(Display.pad_layout_row())
 	bd.add_child(Display.pad_guide_row())
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))

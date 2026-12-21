@@ -91,6 +91,9 @@ const COMBAT_SPEEDS := [[1.0, "Normal (original)", "Normal (originalen)"], [1.5,
 ## Controller-layout: "auto" (skift, når controlleren eller musen bruges), "always" eller "never".
 static var pad_layout := "auto"
 const PAD_LAYOUTS := [["auto", "Auto", "Auto"], ["always", "Always", "Altid"], ["never", "Never", "Aldrig"]]
+## Immersive dybet med mus og tastatur (kun Modern UI): 3D-billedet over hele skærmen og gruppen
+## som kort nederst, som i controller-layoutet. Karakterark, taske og kort åbnes med taster.
+static var immersive := false
 ## Knapguiden i dybet (controller-layout): "auto" = toner ud, når man går, og frem igen, når
 ## man står stille; "always" = altid fremme; "off" = slået fra.
 static var pad_guide := "auto"
@@ -142,6 +145,7 @@ static func load_settings() -> void:
 		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
 		check_updates = bool(d.get("check_updates", true))
 		combat_speed = clampf(float(d.get("combat_speed", 1.0)), 1.0, 3.0)
+		immersive = bool(d.get("immersive", false))
 		pad_layout = String(d.get("pad_layout", "auto"))
 		if not pad_layout in ["auto", "always", "never"]:
 			pad_layout = "auto"
@@ -153,7 +157,7 @@ static func load_settings() -> void:
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide, "immersive": immersive}))
 		f.close()
 
 
@@ -199,6 +203,22 @@ static func set_hd(on: bool) -> void:
 	hd = on
 	save_settings()
 	MordorPics.clear()
+
+
+static func set_immersive(on: bool) -> void:
+	immersive = on
+	save_settings()
+
+
+## Afkrydsning til Options: Immersive Dungeon (kun med Modern UI).
+static func immersive_check() -> CheckBox:
+	var cb := CheckBox.new()
+	cb.text = "Immersive Dungeon"
+	cb.button_pressed = immersive
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.tooltip_text = "Modern UI with mouse and keyboard: the 3D view fills the screen and the party stands as cards\nat the bottom, like the controller layout. C = character, B = bag, X = Cast / Use, M = big map.\nShortcut in the dungeon: V."
+	cb.toggled.connect(func(on: bool): set_immersive(on))
+	return cb
 
 
 static func set_touch_pad(on: bool) -> void:

@@ -134,6 +134,8 @@ const EN := {
 	"Den ting kan ikke lægges på en buffer.": "That item can't go on a buffer.",
 	"Detaljer": "Details",
 	"%s: peg med pinden, slip den for at bruge (B fortryder)": "%s: point with the stick, let go to use (B cancels)",
+	"[color=#a09070]Immersive: W/S = frem/tilbage, A/D = drej, Q/E = sidelæns, C = karakter, B = taske, X = besværgelser, M = kort, N = næste karakter, V = vinduer, Esc = indstillinger.[/color]": "[color=#a09070]Immersive: W/S = forward/back, A/D = turn, Q/E = side step, C = character, B = bag, X = spells, M = map, N = next character, V = windows, Esc = options.[/color]",
+	"Luk (Esc)": "Close (Esc)",
 	"[color=#a09070]Controller: D-pad = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, venstre pind = buffer-hjulet, L3 = karakter og taske.[/color]": "[color=#a09070]Controller: D-pad = walk and turn, LB/RB = side step, A = action, X = spells, left stick = buffer wheel, L3 = character and bag.[/color]",
 	"Y: saml op (%s)": "Y: pick up (%s)",
 	"A: gå op%s": "A: go up%s",
