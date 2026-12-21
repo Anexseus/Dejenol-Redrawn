@@ -19,7 +19,7 @@ extends Node
 ##
 ## VERSION skal passe med tagget på den release, exe'en lægges op i (v0.2.0 -> "0.2.0").
 
-const VERSION := "0.3.8"
+const VERSION := "0.3.9"
 const REPO := "Anexseus/Dejenol-Redrawn"
 const API_LATEST := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
