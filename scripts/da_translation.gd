@@ -1,7 +1,7 @@
 class_name DaTranslation
 extends Translation
 ## Dansk brugerflade: engelske tekster i knapper, overskrifter og beskeder slås op her,
-## når dansk er valgt. Navne på ting, monstre, besværgelser, racer og laug forbliver engelske.
+## når dansk er valgt. Navne på besværgelser forbliver engelske; Mordors ting og monstre får danske navne fra DaNames.
 ## Tekster med tal og navne (%s, %d) matches som mønstre. Mønstre, der starter med fast
 ## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
 

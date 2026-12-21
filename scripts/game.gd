@@ -1857,7 +1857,9 @@ func quest_kill(m: Dictionary) -> Array:
 	var msgs := []
 	for c in party:
 		var q: Dictionary = c.get("quest", {})
-		if not q.is_empty() and String(q["type"]) == "monster" and String(q["name"]) == String(m["name"]):
+		if q.is_empty() or String(q["type"]) != "monster":
+			continue
+		if (String(q["id"]) == def_id(m)) if q.has("id") else (String(q["name"]) == String(m["name"])):
 			c["quest"] = {}
 			msgs.append(Lang.t("%s har fuldført sin quest (%s)!") % [c["name"], m["name"]])
 	return msgs
@@ -2882,7 +2884,33 @@ func normalize_char(c: Dictionary) -> Dictionary:
 	c["guild_levels"] = fixed
 	if not DB.RACES.has(String(c.get("race", ""))):
 		c["race"] = "human"
+	refresh_names(c)
 	return c
+
+
+## Names stored in a character (quest, companions) follow the current language's data.
+func refresh_names(c: Dictionary) -> void:
+	var q: Dictionary = c.get("quest", {})
+	if not q.is_empty() and q.has("id"):
+		if String(q.get("type", "")) == "item":
+			if DB.ITEMS.has(String(q["id"])):
+				q["name"] = String(DB.ITEMS[String(q["id"])]["name"])
+		else:
+			var d := _def_from_id(String(q["id"]))
+			if not d.is_empty():
+				q["name"] = String(d["name"])
+	for m in c.get("companions", []):
+		if typeof(m) == TYPE_DICTIONARY and m.has("mid") and DB.MONSTER_BY_ID.has(int(m["mid"])):
+			var d2: Dictionary = DB.MONSTER_BY_ID[int(m["mid"])]
+			m["name"] = String(d2["name"])
+			if d2.has("name_en"):
+				m["name_en"] = String(d2["name_en"])
+
+
+## After a change of language: rename what the loaded characters carry.
+func refresh_all_names() -> void:
+	for nm in roster:
+		refresh_names(roster[nm])
 
 
 func load_roster() -> void:
