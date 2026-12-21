@@ -27,9 +27,6 @@ func _ready() -> void:
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Lang.apply_locale()
-	theme = UI.make_theme()
-	# Også dialogvinduer (AcceptDialog/ConfirmationDialog) skal bruge spillets tema.
-	get_tree().root.theme = theme
 	# HD-billederne skaleres pænt ned med mipmaps.
 	Display.load_settings()
 	# Ryd op efter en opdatering fra GitHub (den gamle exe og den hentede fil).
@@ -44,10 +41,6 @@ func _ready() -> void:
 	bg.color = Color(0.03, 0.025, 0.02)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	# Første gang (fx på Android) skal originalens filer pakkes ud og billederne hentes ind.
-	# Det tager tid, så der vises en besked med hvert trin, i stedet for at hænge på startbilledet.
-	await _import_bundled()
-	Game.screen_requested.connect(_on_screen_requested)
 	# Controller: A = vælg (ui_accept) og B = tilbage (ui_cancel), som D-pad allerede flytter.
 	var ja := InputEventJoypadButton.new()
 	ja.button_index = JOY_BUTTON_A
@@ -55,6 +48,21 @@ func _ready() -> void:
 	var jb := InputEventJoypadButton.new()
 	jb.button_index = JOY_BUTTON_B
 	InputMap.action_add_event("ui_cancel", jb)
+	# The pictures and the soundfont lie in a file of their own. If it is missing, download it before
+	# anything uses the pictures (the theme does).
+	if Media.missing():
+		var ms := MediaScreen.new(Media)
+		add_child(ms)
+		await ms.done
+		ms.queue_free()
+	Media.cleanup()
+	theme = UI.make_theme()
+	# Også dialogvinduer (AcceptDialog/ConfirmationDialog) skal bruge spillets tema.
+	get_tree().root.theme = theme
+	# Første gang (fx på Android) skal originalens filer pakkes ud og billederne hentes ind.
+	# Det tager tid, så der vises en besked med hvert trin, i stedet for at hænge på startbilledet.
+	await _import_bundled()
+	Game.screen_requested.connect(_on_screen_requested)
 	# Controller: nye knapper (fx når en liste tegnes forfra) bliver også valgbare.
 	get_tree().node_added.connect(func(n: Node):
 		if Pad.active and n is Control:

@@ -30,6 +30,14 @@ func _run() -> void:
 	U.platform_override = "Linux"
 	_ok(String(U.pick_asset(rel).get("name", "")) == "Mordor-linux.zip", "linux vælger Mordor-linux.zip")
 	_ok(U.pick_asset([{"name": "Mordor.exe"}, {"name": "Mordor.zip"}]).is_empty(), "linux tager ikke windows-filer")
+	# The small "-update" zips are preferred, whatever the order.
+	var split := [{"name": "Mordor-linux.zip"}, {"name": "Mordor.zip"}, {"name": "Mordor-update.zip"}, {"name": "Mordor-linux-update.zip"}]
+	for k in 2:
+		U.platform_override = "Linux"
+		_ok(String(U.pick_asset(split).get("name", "")) == "Mordor-linux-update.zip", "linux takes the small zip")
+		U.platform_override = "Windows"
+		_ok(String(U.pick_asset(split).get("name", "")) == "Mordor-update.zip", "windows takes the small zip")
+		split.reverse()
 	U.platform_override = ""
 	# Udpakning: zip med en mappe og en exe, som i releasen.
 	var tmp := OS.get_temp_dir().path_join("updtest")
