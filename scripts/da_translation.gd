@@ -164,6 +164,7 @@ const EXACT := {
 	"Messages": "Beskeder",
 	"Misc": "Diverse",
 	"Mordor Data": "Mordor-data",
+	"Windows": "Vinduer",
 	"Mordor II Pictures (optional)": "Mordor II-billeder (valgfrit)",
 	"Music Settings": "Musik",
 	"Music Vol.": "Musik-lydst.",

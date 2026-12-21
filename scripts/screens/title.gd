@@ -18,6 +18,8 @@ var confirm_delete := false
 var pic_thread: Thread
 # options
 var mordor_status: Label
+## Fanerne i Options med mus og tastatur (null, når vinduet ikke er åbent).
+var opt_tabs: OptionTabs
 const BUILD := "dev"
 var path_edit: LineEdit
 ## Knapper, der kræver Mordor 1.1-data (Create, Load, Run, Exchange). Uden dataene kan
@@ -159,6 +161,8 @@ func _ready() -> void:
 		if start_msg != "" and pad_opts != null:
 			pad_opts._msg = start_msg
 		elif start_msg != "" and is_instance_valid(mordor_status):
+			if opt_tabs != null:
+				opt_tabs.select("data")
 			mordor_status.text = start_msg
 			mordor_status.add_theme_color_override("font_color", UI.GOOD)
 
@@ -488,18 +492,13 @@ func _show_options(classic: bool = false) -> void:
 	if UI.pad_ui and not classic:
 		_show_pad_options()
 		return
-	_open_dialog("Options", 1120)
-	var cols := UI.hbox(12)
-	dbox.add_child(cols)
-	# Tre kolonner, så vinduet ikke bliver højere end skærmen (OK-knappen skal kunne nås):
-	# musik, opdatering og sprog | visning | Mordor-data og Mordor II-billeder. Under dem
-	# originalens fejl i fuld bredde.
-	var leftc := UI.vbox(8)
-	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(leftc)
+	_open_dialog("Options", 760)
+	# Samme faner som controllerens Options (PadOptions), plus Mordor-data, som kun kan vælges her.
+	var tabs := OptionTabs.make("title")
+	opt_tabs = tabs
+	dbox.add_child(tabs)
 	var g1 := UI.group("Music Settings")
-	g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leftc.add_child(g1)
+	tabs.add_page("sound", Lang.t("Lyd")).add_child(g1)
 	var b1 := UI.group_body(g1)
 	b1.add_child(_slider("Music Vol.", Sound.music_volume, Sound.set_music_volume))
 	b1.add_child(_check("No Music", not Sound.music_on, func(on: bool):
@@ -512,10 +511,9 @@ func _show_options(classic: bool = false) -> void:
 	b1.add_child(_check("No Sound FX", not Sound.sfx_on, func(on: bool): Sound.set_sfx(not on)))
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
-	var side := UI.vbox(8)
-	cols.add_child(side)
+
 	var gd := UI.group("Display")
-	side.add_child(gd)
+	tabs.add_page("display", Lang.t("Skærm")).add_child(gd)
 	var bd := UI.group_body(gd)
 	var res_pick := OptionButton.new()
 	var scr := Display.screen_size()
@@ -530,31 +528,21 @@ func _show_options(classic: bool = false) -> void:
 			res_pick.set_item_disabled(i, true)
 	res_pick.select(Display.size_index())
 	res_pick.custom_minimum_size.x = 170
+	res_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	res_pick.item_selected.connect(func(i: int): Display.set_size_index(i))
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
-	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
-	bd.add_child(Display.combat_speed_row())
-	bd.add_child(Display.pad_layout_row())
-	bd.add_child(Display.pad_guide_row())
-	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
-	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
-	bd.add_child(bo)
-	var bs := _check("Busier Store", Display.busy_store, func(on: bool): Display.set_busy_store(on))
-	bs.tooltip_text = "Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."
-	bd.add_child(bs)
-	var gs := _check("Equipment Counts for Item Stats", Display.gear_stats, func(on: bool): Display.set_gear_stats(on))
-	gs.tooltip_text = "Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."
-	bd.add_child(gs)
-	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
-	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
-	bd.add_child(op)
 	# Hele hovedmenuen bygges om med det samme, så skiftet ses fuldt ud (Options åbnes igen).
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		Display.set_modern(on)
 		Game.goto.call_deferred("title", {"options": true}))
 	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen."
 	bd.add_child(mo)
+	bd.add_child(Display.pad_layout_row())
+	bd.add_child(Display.pad_guide_row())
+	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
+	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
+	bd.add_child(op)
 	var ic := _check("Item Icons in Classic", Display.classic_icons, func(on: bool): Display.set_classic_icons(on))
 	ic.tooltip_text = "Show item pictures in the item lists and the store also in the classic look.\nThe original has none. The modern look always shows them. Open lists update when they are redrawn."
 	bd.add_child(ic)
@@ -567,8 +555,30 @@ func _show_options(classic: bool = false) -> void:
 	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
+
+	var gp := UI.group(Lang.t("Spil"))
+	tabs.add_page("play", Lang.t("Spil")).add_child(gp)
+	Display.gameplay_options(UI.group_body(gp))
+
+	# Rettelser af fejl i originalen (alle fra som standard).
+	var gf := UI.group("Original Bugs")
+	tabs.add_page("bugs", tr("Original Bugs")).add_child(gf)
+	UI.group_body(gf).add_child(Display.bug_fix_checks(2))
+
+	var other := tabs.add_page("other", Lang.t("Andet"))
+	var g0 := UI.group("Language / Sprog")
+	other.add_child(g0)
+	var b0 := UI.group_body(g0)
+	var lang_pick := OptionButton.new()
+	lang_pick.add_item("English")
+	lang_pick.add_item("Dansk")
+	lang_pick.select(1 if Lang.lang() == "da" else 0)
+	lang_pick.custom_minimum_size.x = 150
+	lang_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	lang_pick.item_selected.connect(_set_language)
+	b0.add_child(lang_pick)
 	var gu := UI.group("Updates")
-	leftc.add_child(gu)
+	other.add_child(gu)
 	var bu := UI.group_body(gu)
 	upd_status = UI.wrap_label("", 13, UI.DIM)
 	upd_status.custom_minimum_size.x = 220
@@ -581,24 +591,15 @@ func _show_options(classic: bool = false) -> void:
 		func(on: bool): Display.set_check_updates(on)))
 	# Fejllog: Godot skriver alt (også fejl og nedbrud) i user://logs. Knappen åbner mappen,
 	# så loggen kan sendes med, når noget går galt.
-	bu.add_child(UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
-		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs"))))
+	var lg := UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
+		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs")))
+	lg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bu.add_child(lg)
 	_update_upd_status()
-	var g0 := UI.group("Language / Sprog")
-	leftc.add_child(g0)
-	var b0 := UI.group_body(g0)
-	var lang_pick := OptionButton.new()
-	lang_pick.add_item("English")
-	lang_pick.add_item("Dansk")
-	lang_pick.select(1 if Lang.lang() == "da" else 0)
-	lang_pick.custom_minimum_size.x = 150
-	lang_pick.item_selected.connect(_set_language)
-	b0.add_child(lang_pick)
-	var third := UI.vbox(8)
-	cols.add_child(third)
+
+	var data := tabs.add_page("data", tr("Mordor Data"))
 	var g2 := UI.group("Mordor Data")
-	g2.custom_minimum_size.x = 300
-	third.add_child(g2)
+	data.add_child(g2)
 	var b2 := UI.group_body(g2)
 	mordor_status = UI.wrap_label("", 13, UI.DIM)
 	b2.add_child(mordor_status)
@@ -619,7 +620,7 @@ func _show_options(classic: bool = false) -> void:
 	_update_status()
 	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
-	third.add_child(g3)
+	data.add_child(g3)
 	var b3 := UI.group_body(g3)
 	m2_status = UI.wrap_label("", 13, UI.DIM)
 	b3.add_child(m2_status)
@@ -639,12 +640,9 @@ func _show_options(classic: bool = false) -> void:
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
 	_update_m2()
-	# Rettelser af fejl i originalen (alle fra som standard), i deres egen gruppe i fuld bredde
-	# under de tre kolonner: fire ved siden af hinanden, så vinduet hverken bliver højere eller
-	# bredere end skærmen (heller ikke med de længere danske navne).
-	var gf := UI.group("Original Bugs")
-	dbox.add_child(gf)
-	UI.group_body(gf).add_child(Display.bug_fix_checks(4))
+	# Uden Mordor 1.1-data kan man ikke spille: åbn direkte på fanen, hvor de vælges.
+	if not DB.mordor_loaded:
+		tabs.select("data")
 	_buttons([["OK", _close]])
 
 

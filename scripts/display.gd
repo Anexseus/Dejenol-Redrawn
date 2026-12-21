@@ -351,6 +351,28 @@ static func combat_round_time(base: float) -> float:
 
 
 ## Vælgeren til Options (både Game Options og hovedmenuens Options).
+## Spil-fanen i Options-vinduerne (mus og tastatur): kampfart og de valg, der ændrer reglerne.
+static func gameplay_options(box: Control) -> void:
+	box.add_child(combat_speed_row())
+	var rows := [
+		["Tavern (Mordor II)", tavern, set_tavern, ""],
+		["Final Boss (Lord of the Deep)", boss, set_boss,
+			"An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."],
+		["Busier Store", busy_store, set_busy_store,
+			"Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."],
+		["Equipment Counts for Item Stats", gear_stats, set_gear_stats,
+			"Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."],
+	]
+	for r in rows:
+		var c := CheckBox.new()
+		c.text = String(r[0])
+		c.button_pressed = bool(r[1])
+		c.tooltip_text = String(r[3])
+		c.focus_mode = Control.FOCUS_NONE
+		c.toggled.connect(r[2])
+		box.add_child(c)
+
+
 static func combat_speed_row() -> Control:
 	var row := UI.hbox(6)
 	var da := Lang.lang() == "da"
