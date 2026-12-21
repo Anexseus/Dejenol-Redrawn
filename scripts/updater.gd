@@ -4,6 +4,10 @@ extends Node
 ## henter zip-filen (eller exe'en), pakker Mordor.exe ud og bytter den ud med den kørende.
 ## På Linux hentes Mordor-linux.zip, og Mordor.x86_64 byttes ud på samme måde.
 ##
+## The release has two zips per platform: Mordor.zip (exe + media pack, for new players) and the
+## small Mordor-update.zip (only the exe), which is preferred here. If the new exe needs another
+## media pack, it downloads that itself at its first start (scripts/media_pack.gd).
+##
 ## Windows tillader ikke, at man overskriver en exe, der kører, men den må gerne omdøbes.
 ## Derfor: Mordor.exe -> Mordor.exe.old, den nye -> Mordor.exe, start den nye og luk.
 ## Ved næste start slettes Mordor.exe.old (cleanup()).
@@ -64,7 +68,14 @@ static func is_linux() -> bool:
 
 ## Kan spillet selv skifte sin exe ud? Kun den eksporterede Windows- og Linux-udgave.
 static func can_self_update() -> bool:
-	return platform() in ["Windows", "Linux"] and OS.has_feature("template") and not OS.has_feature("editor")
+	return platform() in ["Windows", "Linux"] and OS.has_feature("template") and not OS.has_feature("editor") \
+		and not is_test_build()
+
+
+## Test builds are a bare engine exe with the game in a .pck of the same name next to it. Replacing
+## that exe with a release would hide every later test pack.
+static func is_test_build() -> bool:
+	return FileAccess.file_exists(exe_path().get_basename() + ".pck")
 
 
 ## "v0.10.2" -> [0, 10, 2]. Alt andet end tal ignoreres.
@@ -97,20 +108,18 @@ static func is_newer(tag: String, current: String = VERSION) -> bool:
 
 
 ## Vælg filen fra releasen. Windows: helst en .exe, ellers en .zip til Windows.
-## Linux: zip-filen med "linux" i navnet.
+## Linux: zip-filen med "linux" i navnet. The small "-update" zip goes before the full one.
 static func pick_asset(assets: Array) -> Dictionary:
 	var zip_pick: Dictionary = {}
 	for a in assets:
 		if typeof(a) != TYPE_DICTIONARY:
 			continue
 		var n := String(a.get("name", "")).to_lower()
-		if is_linux():
-			if n.ends_with(".zip") and "linux" in n:
-				return a
-			continue
-		if n.ends_with(".exe"):
+		if n.ends_with(".exe") and not is_linux():
 			return a
-		if n.ends_with(".zip") and zip_pick.is_empty() and not ("android" in n or "linux" in n):
+		if not n.ends_with(".zip") or "android" in n or ("linux" in n) != is_linux():
+			continue
+		if zip_pick.is_empty() or ("-update" in n and not "-update" in String(zip_pick["name"]).to_lower()):
 			zip_pick = a
 	return zip_pick
 
