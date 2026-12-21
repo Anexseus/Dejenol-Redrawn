@@ -1658,14 +1658,14 @@ func _pad_hint_text() -> String:
 	var bodies := Game.bodies_at(Game.depth, p)
 	if not bodies.is_empty():
 		return Lang.t("Y: saml op (%s)") % ", ".join(bodies)
+	if _pad_chest_first():
+		return Lang.t("A: kast Åbningsformular") if _pad_can_unlock() else Lang.t("A: åbn kisten")
 	if level["up"].has(p):
 		return Lang.t("A: gå op%s") % (Lang.t(" til byen") if Game.depth == 1 else "")
 	if level["down"].has(p):
 		return Lang.t("A: gå ned")
 	if Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
 		return Lang.t("A: tag faldskakten")
-	if _chest_here():
-		return Lang.t("A: åbn kisten")
 	if _carrying() != "":
 		return Lang.t("Y: læg %s fra") % _carrying()
 	return ""
@@ -3781,6 +3781,24 @@ func _carrying() -> String:
 	return ""
 
 
+## Controller: a magically locked chest here, and somebody can cast Charm of Opening. A then casts
+## it, since the button for it is not shown in the controller layout.
+func _pad_can_unlock() -> bool:
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	return not ch.is_empty() and bool(ch["locked"]) and not _unlock_caster().is_empty()
+
+
+## Controller: A is about the chest before stairs and chutes, unless it is locked for good. Then A
+## must still take the stairs.
+func _pad_chest_first() -> bool:
+	if not _chest_here():
+		return false
+	var p := Game.pos
+	var way: bool = level["up"].has(p) or level["down"].has(p) \
+		or (Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH)
+	return not way or _pad_can_unlock() or not bool(Game.chest_at(Game.depth, p)["locked"])
+
+
 func _chest_here() -> bool:
 	return not Game.chest_at(Game.depth, Game.pos).is_empty()
 
@@ -3959,7 +3977,9 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_A:
 			if in_combat:
 				act = _fight_button
-			elif _chest_here():
+			elif _pad_can_unlock():
+				act = _chest_unlock
+			elif _pad_chest_first():
 				act = _open_key
 			else:
 				act = _interact
@@ -4245,8 +4265,11 @@ func _show_chest_compact(ch: Dictionary, icon: String) -> void:
 	if c.has("name"):
 		info.add_child(_ol(UI.label(Game.trap_display(c, ch), 15), Color(1.0, 0.95, 0.6)))
 		var help := _ol(UI.wrap_label(Lang.t("%s ser på den. Prikker = hvor sikker; + * - = chancen for at ")
-			% c["name"] + Lang.t("desarmere. N skifter karakter."), 12))
+			% c["name"] + Lang.t("desarmere. LT/RT skifter karakter." if pad_mode else "desarmere. N skifter karakter."), 12))
 		chest_panel.add_child(help)
+	# Controller: A opens (see the hint chip), and you leave the chest by walking on.
+	if pad_mode:
+		return
 	chest_btns.add_child(UI.button("Open (O)", _chest_open))
 	if bool(ch["locked"]):
 		var b := UI.button("Charm of Opening", _chest_unlock)
@@ -4263,7 +4286,7 @@ func _open_key() -> void:
 		return
 	if in_combat:
 		if bool(ch["locked"]):
-			msg(Lang.t("Kisten er Magically Locked."))
+			msg(Lang.t("Kisten er magisk låst."))
 			return
 		combat.call("start_opening", Game.active)
 		return

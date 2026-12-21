@@ -3941,15 +3941,14 @@ func place_chest(d: int, p: Vector2i, ch: Dictionary) -> void:
 
 
 func chest_name(ch: Dictionary) -> String:
-	return CONTAINERS[int(ch["kind"])]
+	var k := int(ch["kind"])
+	return CONTAINER_DA[k].capitalize() if Lang.lang() == "da" else CONTAINERS[k]
 
 
 func trap_name(t: int) -> String:
 	if t < 0:
 		return "?"
-	if Lang.lang() != "da":
-		return TRAPS[t]
-	return "%s (%s)" % [TRAPS[t], TRAPS_DA[t]]
+	return TRAPS_DA[t] if Lang.lang() == "da" else TRAPS[t]
 
 
 ## Thieving (fn122A, evne 0): Wis/4 + Dex/2 + guild-led, mod vagtens niveau og dybden; 5-98 %.
@@ -4016,14 +4015,14 @@ func guess_for(c: Dictionary, ch: Dictionary) -> Array:
 
 func trap_display(c: Dictionary, ch: Dictionary) -> String:
 	if bool(ch["locked"]):
-		return "Magically Locked"
+		return Lang.t("Magisk låst")
 	var key := String(c["name"])
 	if not ch.has("guesses"):
 		ch["guesses"] = {}
 	if not ch["guesses"].has(key):
 		ch["guesses"][key] = guess_for(c, ch)
 	var gg: Array = ch["guesses"][key]
-	return "%s   %s  %s" % [TRAPS[int(gg[0])], "•".repeat(int(gg[1])), gg[2]]
+	return "%s   %s  %s" % [trap_name(int(gg[0])), "•".repeat(int(gg[1])), gg[2]]
 
 
 ## Antal kamprunder det tager at åbne: CInt(10 - Log(chance - 10) × 2), mindst 2.
@@ -4046,14 +4045,14 @@ func chest_exp(disarm: float, guard_glvl: int) -> int:
 func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var out := {"text": "", "opened": false, "teleport": false}
 	if bool(ch["locked"]):
-		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Åbningsformular.")
+		out["text"] = Lang.t("Kisten er magisk låst – den kan kun åbnes med Åbningsformular.")
 		return out
 	Sound.play("OPEN")
 	var actual := int(ch["trap"])
 	if actual > 0:
 		var chance := thieving_chance(c, int(ch.get("glvl", 1)))
 		if rng.randi_range(1, 100) <= chance:
-			out["text"] = "[color=#006000]Trap Disarmed[/color]"
+			out["text"] = "[color=#006000]%s[/color]" % Lang.t("Fælden er desarmeret")
 			var pin := give_xp(c, chest_exp(chance, int(ch.get("glvl", 1))))
 			if pin != "":
 				out["text"] += " " + pin
@@ -4066,7 +4065,7 @@ func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 				out["teleport"] = true
 				return out
 	else:
-		out["text"] = "[color=#006000]Not Trapped[/color]"
+		out["text"] = "[color=#006000]%s[/color]" % trap_name(0)
 	out["opened"] = true
 	return out
 
@@ -4102,7 +4101,7 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var t := int(ch["trap"])
 	var dl := maxi(1, depth)
 	var out := {"text": "", "teleport": false}
-	var lines := ["[color=#b00000]%s[/color]" % TRAPS[t]]
+	var lines := ["[color=#b00000]%s[/color]" % trap_name(t)]
 	match t:
 		1, 2:
 			Sound.play("POISON" if t == 1 else "DISEASE")
