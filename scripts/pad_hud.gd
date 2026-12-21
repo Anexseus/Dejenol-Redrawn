@@ -63,8 +63,29 @@ static func chip() -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
-## Controllerknap som lille farvet mærke (A grøn, B rød, X blå, Y gul, resten grå).
+## Knapper med eget billede (own_art/ui/pad/btn_<navn>.png, bogstaverne er malet ind).
+const BTN := {"A": "btn_a", "B": "btn_b", "X": "btn_x", "Y": "btn_y", "LB": "btn_lb", "RB": "btn_rb",
+	"LT": "btn_lt", "RT": "btn_rt", "LS": "btn_ls", "RS": "btn_rs", "L3": "btn_l3", "R3": "btn_r3",
+	"VIEW": "btn_view", "MENU": "btn_menu", "SHARE": "btn_share", "HOME": "btn_home", "DPAD": "btn_dpad",
+	"◀▶": "btn_dpad_lr", "▲▼": "btn_dpad_ud", "▲": "btn_dpad_up", "▼": "btn_dpad_down",
+	"◀": "btn_dpad_left", "▶": "btn_dpad_right"}
+
+## Controllerknap som lille mærke. Har knappen sit eget billede, bruges det; ellers en ædelsten
+## eller jernplade med bogstaverne ovenpå (A grøn, B rød, X blå, Y gul, resten grå).
 static func glyph(key: String, size: int = 15) -> Control:
+	var bt := tex(BTN[key]) if BTN.has(key) else null
+	if bt != null:
+		var br := TextureRect.new()
+		br.texture = bt
+		br.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		br.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# Billederne er beskåret tæt; 0,85 giver samme synlige størrelse som de gamle ædelsten.
+		var bh := roundf((size + 12) * 0.85)
+		br.custom_minimum_size = Vector2(roundf(bh * bt.get_width() / float(bt.get_height())), bh)
+		br.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		br.tooltip_text = key
+		return br
 	var gems := {"A": "gem_green", "B": "gem_red", "X": "gem_blue", "Y": "gem_yellow"}
 	var tex_name := String(gems.get(key, "gem_grey" if key.length() <= 2 and not key in ["LB", "RB", "LT", "RT"] else "plate_wide"))
 	var tex := tex(tex_name)
@@ -536,12 +557,12 @@ static func style_dialog(d: AcceptDialog) -> void:
 			b.add_theme_color_override(cn, TEXT)
 		b.add_theme_font_size_override("font_size", 16)
 		b.custom_minimum_size = Vector2(120, 40)
-		var g := glyph(String(e[1]), 13)
+		var g := glyph(String(e[1]), 11)
 		var gh := g.custom_minimum_size.y
 		g.anchor_top = 0.5
 		g.anchor_bottom = 0.5
-		g.offset_left = 12
-		g.offset_right = 12 + gh
+		g.offset_left = 16
+		g.offset_right = 16 + gh
 		g.offset_top = -gh / 2.0
 		g.offset_bottom = gh / 2.0
 		g.set_meta("pad_glyph", true)

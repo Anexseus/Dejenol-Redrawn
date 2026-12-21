@@ -326,5 +326,20 @@ func _run() -> void:
 	if UIs.pad_ui:
 		print("FEJL: Never blev ikke fulgt")
 		ok = false
+	# Alle controllerknapper har eget billede (btn_*.png), og LB er bredere end A.
+	var PadH = load("res://scripts/pad_hud.gd")
+	for k in PadH.BTN:
+		var g = PadH.glyph(k, 16)
+		if not (g is TextureRect) or not String(g.texture.resource_path).contains(PadH.BTN[k]):
+			print("FEJL: knappen ", k, " har ikke sit billede")
+			ok = false
+		g.free()
+	var ga = PadH.glyph("A", 16)
+	var gl = PadH.glyph("LB", 16)
+	if gl.custom_minimum_size.x <= ga.custom_minimum_size.x * 1.5:
+		print("FEJL: LB er ikke bred: ", gl.custom_minimum_size)
+		ok = false
+	ga.free()
+	gl.free()
 	print("OK padlayout" if ok else "FAIL padlayout")
 	quit(0 if ok else 1)
