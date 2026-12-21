@@ -81,6 +81,15 @@ func _run() -> void:
 			if lab in game.ITEM_TYPE_NAMES or lab in game.ITEM_DESC_NAMES:
 				if not (lab in game.ITEM_TYPE_NAMES_DA or lab in game.ITEM_DESC_NAMES_DA):
 					print("EN| ", lab)
+	# Messages that are joined on one line (tomes, raise, traps) are translated one by one.
+	var joined: String = game.join_msgs(["\"Christian\" had his Smidighed increased by 1.", game.age_text(28),
+		"The Smidighedens bog (g) is used up."])
+	print("DA| ", joined)
+	chk(joined)
+	print("DA| ", Lang.msg("A WARNING!\nYour combined experience is below that which is recommended.\n"
+		+ "Our requirements for advancement may be too difficult for you at this point.\n\nJoin the Kriger's guild?"))
+	print("DA| ", game.guild_info_text(c))
+	print("DA| ", game.guild_greeting(c, game.start_guild()))
 	print("SWEEP DONE")
 	Lang.set_language("en")
 	quit()

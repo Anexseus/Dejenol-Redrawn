@@ -3325,7 +3325,7 @@ func _chute(fall: Array, taken: bool) -> void:
 	Game.pos = land
 	_lost_if_unmapped(target, Game.pos)
 	Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
-		+ (" " + " ".join(lines) if not lines.is_empty() else "")})
+		+ (" " + Game.join_msgs(lines) if not lines.is_empty() else "")})
 
 
 func _perc(bit: int) -> void:
