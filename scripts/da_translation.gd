@@ -535,6 +535,12 @@ const EXACT := {
 	"Modern UI": "Moderne udseende",
 	"Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen.": "Pergamentvinduer og træknapper, egne bybilleder, dungeon-teksturer og monsterbilleder,\nog monstrene som animerede figurer i 3D-billedet. Slå fra for originalens udseende.\nVirker helt, når du skifter skærm.",
 	"Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nThe screen is redrawn at once (in a fight: when the fight is over). Shortcut: F8.": "Pergamentvinduer og træknapper, egne bybilleder, dungeon-teksturer og monsterbilleder,\nog monstrene som animerede figurer i 3D-billedet. Slå fra for originalens udseende.\nSkærmen tegnes om med det samme (i kamp: når kampen er slut). Genvej: F8.",
+	"Immersive Dungeon": "Immersive dyb",
+	"Modern UI with mouse and keyboard: the 3D view fills the screen and the party stands as cards\nat the bottom, like the controller layout. C = character, B = bag, X = Cast / Use, M = big map.\nShortcut in the dungeon: V.": "Moderne udseende med mus og tastatur: 3D-billedet fylder skærmen, og gruppen står som kort\nnederst, som i controller-layoutet. C = karakter, B = taske, X = kast / brug, M = stort kort.\nGenvej i dybet: V.",
+	"Character": "Karakter",
+	"Close character": "Luk karakter",
+	"Close bag": "Luk taske",
+	"Windowed view": "Vinduer",
 }
 
 const TEMPLATES := [
