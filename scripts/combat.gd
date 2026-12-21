@@ -689,6 +689,7 @@ func _add(text: String, cb: Callable, enabled: bool = true) -> void:
 	buttons.add_child(b)
 
 
+## In the controller layout the guide on the right shows the buttons, so no keys are named here.
 func _show_actions() -> void:
 	menu_open = false
 	actor = -1
@@ -696,9 +697,11 @@ func _show_actions() -> void:
 	if paused:
 		prompt.text = Lang.t("Kampen er sat på pause.")
 	elif not hostile:
-		prompt.text = Lang.t("Venlige monstre. F = angrib, gå videre for at lade dem være.")
+		prompt.text = Lang.t("Venlige monstre." if UI.pad_ui
+			else "Venlige monstre. F = angrib, gå videre for at lade dem være.")
 	elif fighting:
-		prompt.text = Lang.t("I kæmper. 1-4 eller klik på et monster = vælg gruppe, piletaster = flygt.")
+		prompt.text = "" if UI.pad_ui \
+			else Lang.t("I kæmper. 1-4 eller klik på et monster = vælg gruppe, piletaster = flygt.")
 	else:
 		prompt.text = Lang.t("I bliver angrebet!")
 	_add("Fight (F)", toggle_fight)

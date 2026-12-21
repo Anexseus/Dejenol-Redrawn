@@ -4165,7 +4165,8 @@ func _left_behind() -> void:
 		# besværgelse).
 		combat.call("orders_restore", before)
 	if not fallen.is_empty():
-		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
+		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her.[/color]" if pad_mode
+			else "[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
 		_refresh_party()
 
 
@@ -4265,7 +4266,7 @@ func _show_chest_compact(ch: Dictionary, icon: String) -> void:
 	if c.has("name"):
 		info.add_child(_ol(UI.label(Game.trap_display(c, ch), 15), Color(1.0, 0.95, 0.6)))
 		var help := _ol(UI.wrap_label(Lang.t("%s ser på den. Prikker = hvor sikker; + * - = chancen for at ")
-			% c["name"] + Lang.t("desarmere. LT/RT skifter karakter." if pad_mode else "desarmere. N skifter karakter."), 12))
+			% c["name"] + Lang.t("desarmere." if pad_mode else "desarmere. N skifter karakter."), 12))
 		chest_panel.add_child(help)
 	# Controller: A opens (see the hint chip), and you leave the chest by walking on.
 	if pad_mode:
