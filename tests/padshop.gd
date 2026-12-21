@@ -121,6 +121,8 @@ func _run() -> void:
 	Gm.store_stock[last]["u"] = 1
 	await _key(JOY_BUTTON_A)
 	_check(shop.pad_cat() == "all" and pb.rows.size() == all - 1, "tom kategori efter køb")
+	if da:
+		_check(load("res://scripts/lang.gd").msg(shop.pad_message()).begins_with("Plads 1 i tasken: "), "købsbeskeden er ikke på dansk")
 	pb._set_cat("potions")
 	await _wait(3)
 	_check(pb.rows.size() == 3, "eliksirer")
