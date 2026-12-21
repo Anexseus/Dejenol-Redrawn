@@ -110,16 +110,24 @@ static func shown_monster(m: Dictionary) -> Dictionary:
 
 
 ## Hvilken figur et monster får: dets egen, typens (hvis den passer), eller "" (ingen figur).
-## Ikke genkendt: typens generelle figur, så billedet ikke afslører, hvad det er.
+## Ikke genkendt: i tåge typens generelle figur. Tror gruppen, det er et andet monster, vises
+## det monsters figur (eller typens, hvis den passer til navnet), så billedet passer til navnet
+## og ikke afslører, hvad det virkelig er (før: en Kæmperavn kunne stå som en bjørn).
 static func art_for(m: Dictionary) -> String:
 	if unidentified(m):
 		var tt := int(m.get("mtype", -1))
-		if tt >= 0 and not frames("t%d" % tt, "idle").is_empty():
-			return "t%d" % tt
+		var has_type := tt >= 0 and not frames("t%d" % tt, "idle").is_empty()
+		if bool(m.get("fogged", false)):
+			return "t%d" % tt if has_type else ""
 		var sm := shown_monster(m)
 		var sref := int(sm.get("ref", -1))
-		if not bool(m.get("fogged", false)) and sref >= 0 and not frames("m%d" % sref, "idle").is_empty():
+		if sref >= 0 and not frames("m%d" % sref, "idle").is_empty():
 			return "m%d" % sref
+		if sm.is_empty():
+			return "t%d" % tt if has_type else ""
+		var st := int(sm.get("mtype", tt))
+		if st >= 0 and type_fits(sm) and not frames("t%d" % st, "idle").is_empty():
+			return "t%d" % st
 		return ""
 	var ref := int(m.get("ref", -1))
 	if ref >= 0 and not frames("m%d" % ref, "idle").is_empty():
