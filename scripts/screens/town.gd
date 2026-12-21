@@ -359,7 +359,7 @@ func _build_pad_town() -> void:
 	party_box = UI.vbox(0)
 	party_extra = UI.hbox(0)
 
-	# Karakterark og taske (L3): de samme vinduer som i det normale layout.
+	# Karakterark og taske (X): de samme vinduer som i det normale layout.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	sheets.changed_fn = _refresh_rest
@@ -378,7 +378,7 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Party"],
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["X", "Character & bag"], ["Y", "Party"],
 			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
@@ -390,7 +390,7 @@ func _refresh_pad_party() -> void:
 	PadHud.center_cards(pad_party)
 
 
-## L3: karakterark og taske frem/væk.
+## X: karakterark og taske frem (B lukker).
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
 	city_grid.get_parent().visible = not pad_sheet
@@ -405,7 +405,7 @@ func _pad_toggle_sheet() -> void:
 	_pad_prompts()
 
 
-## Controllerens knapper, som main.gd ikke tager: L3 (ark), B (luk ark / afslut), LT/RT (karakter).
+## Controllerens knapper, som main.gd ikke tager: X (ark), B (luk ark / afslut), LT/RT (karakter).
 var _trig := {}
 
 
@@ -444,7 +444,8 @@ func _pad_town_input(event: InputEvent) -> bool:
 		return false
 	if pad_sheet and pad_sheet_ui.busy():
 		return false
-	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B):
+	# X åbner arket (i arket er X buffer, så det lukkes med B).
+	if (pad_sheet and b.button_index == JOY_BUTTON_B) or (not pad_sheet and b.button_index == JOY_BUTTON_X):
 		_pad_toggle_sheet()
 		return true
 	if pad_sheet and pad_sheet_ui.handle(event):
@@ -955,17 +956,14 @@ func _party_options() -> void:
 	if not c.has("name"):
 		return
 	party_extra.add_child(UI.label("Default:", 13))
-	var modes := ["none", "fight", "defend"]
+	# Combat Setting kan også være en besværgelse, som så kastes hver runde (samme valg som Kampvalg under X).
+	var modes := CastMenu.combat_settings(c)
 	var opt := OptionButton.new()
 	opt.focus_mode = Control.FOCUS_NONE
 	for m in ["Nothing", "Fight", "Defend"]:
 		opt.add_item(m)
-	# Combat Setting kan også være en besværgelse, som så kastes hver runde.
-	for sid in Game.spells_for(c):
-		var t := String(DB.SPELLS[sid].get("type", ""))
-		if t in ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]:
-			modes.append("spell:" + String(sid))
-			opt.add_item("Spell - %s" % DB.SPELLS[sid]["name"])
+	for dm in modes.slice(3):
+		opt.add_item("Spell - %s" % DB.SPELLS[String(dm).substr(6)]["name"])
 	opt.select(maxi(0, modes.find(String(c.get("default_mode", "fight")))))
 	opt.item_selected.connect(func(i: int):
 		c["default_mode"] = modes[i]

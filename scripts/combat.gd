@@ -318,6 +318,19 @@ func _apply_defaults() -> void:
 	_update_fighting()
 
 
+## Combat Setting er ændret midt i kampen (Kampvalg under X): gælder med det samme, hvis
+## monstrene har angrebet. En drik, der er taget op af tasken, lægges tilbage.
+func default_changed(i: int) -> void:
+	if not visible or not hostile or i < 0 or i >= Game.party.size():
+		return
+	modes.erase(i)
+	opening.erase(i)
+	_cancel_order(i)
+	_apply_defaults()
+	_show_actions()
+	refresh_fn.call()
+
+
 func _update_fighting() -> void:
 	fighting = false
 	for i in modes:
