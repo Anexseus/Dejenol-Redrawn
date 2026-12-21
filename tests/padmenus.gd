@@ -107,6 +107,23 @@ func _run() -> void:
 		_key(JOY_BUTTON_DPAD_DOWN)
 		await _wait(3)
 		await _shot("manual")
+		# The controls of the current layout only, in both languages.
+		var MT = load("res://scripts/manual_text.gd")
+		for src in [MT.DA, MT.EN]:
+			var with_pad: String = MT.for_layout(src, true)
+			var with_keys: String = MT.for_layout(src, false)
+			for w in ["Shift+1", "Alt+1-4", "(F)", "1-4,", "Q/E"]:
+				if with_pad.contains(w) or not with_keys.contains(w):
+					print("FEJL: the manual shows the wrong controls: ", w)
+					ok = false
+			if (with_pad + with_keys).contains("@pad") or (with_pad + with_keys).contains("@key"):
+				print("FEJL: a layout mark is left in the manual")
+				ok = false
+		for i in md.topics.size():
+			if String(md.topics[i]["title"]) in ["Combat", "Kamp"]:
+				md.pad._select(i)
+		await _wait(3)
+		await _shot("manual_combat")
 		# Tabellerne må ikke bryde ord (Gnom/e) — se billedet af karaktersiden.
 		for i in md.topics.size():
 			if String(md.topics[i]["title"]) in ["Characters", "Karakterer"]:
