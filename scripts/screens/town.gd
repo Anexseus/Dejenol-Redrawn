@@ -417,25 +417,15 @@ func _pad_town_input(event: InputEvent) -> bool:
 		if absf(mo.axis_value) < 0.5:
 			_trig[mo.axis] = false
 			return false
-		if bool(_trig.get(mo.axis, false)) or Game.party.size() < 2:
+		if bool(_trig.get(mo.axis, false)):
 			return true
 		_trig[mo.axis] = true
 		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
-		_switch_to(posmod(Game.active + step, Game.party.size()))
-		if has_popup():
-			if _popup.has_meta("pad_building"):
-				if _popup.has_method("_refresh"):
-					_popup.call("_refresh")
-				(_popup.get_meta("pad_building") as PadBuilding).refresh()
-				return true
-			if _popup.has_method("_refresh"):
-				_popup.call("_refresh")
-			elif _popup.has_method("_draw"):
-				_popup.call("_draw")
+		# A building with categories (the store's Buy tab) uses LT/RT for them.
+		if has_popup() and _popup.has_meta("pad_building") \
+				and (_popup.get_meta("pad_building") as PadBuilding).step_cat(step):
 			return true
-		if pad_sheet:
-			pad_sheet_ui.refresh()
-			pad_sheet_ui.focus_first()
+		pad_step_char(step)
 		return true
 	var b := event as InputEventJoypadButton
 	if b != null and b.pressed and has_popup() and b.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] \
@@ -459,6 +449,35 @@ func _pad_town_input(event: InputEvent) -> bool:
 		_pad_join()
 		return true
 	return false
+
+
+## "LT Prev" and "RT Next" at the ends of the party strip (hidden while LT/RT do something else).
+func pad_strip_sides(on: bool) -> void:
+	if pad_party == null or not is_instance_valid(pad_party):
+		return
+	for c in pad_party.get_parent().get_children():
+		if c != pad_party:
+			(c as Control).modulate.a = 1.0 if on else 0.0
+
+
+## The next/previous character, also inside a building or the character sheet.
+func pad_step_char(step: int) -> void:
+	if Game.party.size() < 2:
+		return
+	_switch_to(posmod(Game.active + step, Game.party.size()))
+	if has_popup():
+		if _popup.has_meta("pad_building"):
+			if _popup.has_method("_refresh"):
+				_popup.call("_refresh")
+			(_popup.get_meta("pad_building") as PadBuilding).refresh()
+		elif _popup.has_method("_refresh"):
+			_popup.call("_refresh")
+		elif _popup.has_method("_draw"):
+			_popup.call("_draw")
+		return
+	if pad_sheet:
+		pad_sheet_ui.refresh()
+		pad_sheet_ui.focus_first()
 
 
 ## Y: Party-menuen med controller – Join (karakterer i byen, koden på skærmtastaturet) og Leave.
@@ -555,6 +574,7 @@ func close_popup(msg: String = "") -> void:
 		_popup_holder.queue_free()
 	if pad_mode and pad_prompts != null:
 		pad_prompts.visible = not pad_sheet
+	pad_strip_sides(true)
 	_popup_holder = null
 	_popup = null
 	_lock_town_focus(false)

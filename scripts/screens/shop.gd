@@ -768,6 +768,53 @@ func pad_tabs() -> Array:
 	return [["buy", "Buy"], ["sell", "Sell & Identify"], ["realign", "Realign"], ["uncurse", "Uncurse"]]
 
 
+## Categories under Buy (LT/RT): id, title, the icon's item type and the item types they hold
+## (Game.ITEM_TYPE_NAMES). "all" holds everything.
+const PAD_CATS := [
+	["all", "All", 32, []],
+	["weapons", "Weapons", 3, [0, 1, 2, 3, 4, 5, 6, 7]],
+	["armor", "Armor", 10, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]],
+	["jewelry", "Jewelry", 21, [21, 22]],
+	["potions", "Potions", 23, [23]],
+	["scrolls", "Scrolls", 24, [24]],
+	["books", "Books", 25, [25]],
+	["other", "Other items", 27, [26, 27, 28, 29, 30, 31, 32, 33, 34]],
+]
+var _pad_cat := "all"
+
+
+static func _pad_cat_of(id: String) -> String:
+	var t := int(DB.ITEMS[id].get("itype", -1))
+	for e in PAD_CATS:
+		if (e[3] as Array).has(t):
+			return String(e[0])
+	return "other"
+
+
+## Only categories the store has something in right now.
+func pad_cats(tab: String) -> Array:
+	if tab != "buy":
+		return []
+	var have := {"all": true}
+	for id in _shop_items():
+		have[_pad_cat_of(id)] = true
+	if not have.has(_pad_cat):
+		_pad_cat = "all"   # the last item in the category was bought
+	var out := []
+	for e in PAD_CATS:
+		if have.has(e[0]):
+			out.append([e[0], e[1], MordorPics.own_item_icon({"itype": e[2]}, "", true)])
+	return out
+
+
+func pad_cat() -> String:
+	return _pad_cat
+
+
+func pad_set_cat(id: String) -> void:
+	_pad_cat = id
+
+
 func _pad_shelves(id: String) -> Array:
 	var st := Game.stock_of(id)
 	return ["u", "g", "n", "e"].filter(func(a): return int(st[a]) > 0)
@@ -795,12 +842,26 @@ func pad_rows(tab: String) -> Array:
 	match tab:
 		"buy":
 			var ids := _shop_items()
-			ids.sort_custom(func(a, b): return String(DB.ITEMS[a]["name"]).naturalnocasecmp_to(String(DB.ITEMS[b]["name"])) < 0)
+			var types := {}
+			if _pad_cat != "all":
+				ids = ids.filter(func(i): return _pad_cat_of(i) == _pad_cat)
+				for id in ids:
+					types[int(DB.ITEMS[id].get("itype", 99))] = true
+			# All: by name. A category with several types (swords, axes ...): by type, then name.
+			var by_type := types.size() > 1
+			ids.sort_custom(func(a, b):
+				var ta := int(DB.ITEMS[a].get("itype", 99))
+				var tb := int(DB.ITEMS[b].get("itype", 99))
+				if by_type and ta != tb:
+					return ta < tb
+				return String(DB.ITEMS[a]["name"]).naturalnocasecmp_to(String(DB.ITEMS[b]["name"])) < 0)
 			for id in ids:
 				var a := _pad_shelf(id)
 				var r := {"text": String(DB.ITEMS[id]["name"]), "key": id, "id": id,
 					"icon": MordorPics.item_icon(String(id)), "dim": not (c.has("name") and Game.usable_by(c, id)),
 					"sub": "%s  %s" % [a.to_upper(), Game.fmt(Game.store_price(id, a))]}
+				if by_type:
+					r["group"] = int(DB.ITEMS[id].get("itype", 99))
 				if _pad_shelves(id).size() > 1:
 					var iid: String = id
 					r["adjust"] = func(d: int):

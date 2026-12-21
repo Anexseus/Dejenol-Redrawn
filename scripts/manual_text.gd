@@ -244,6 +244,7 @@ Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og all
 
 ## Butikken
 - KØB: køb udstyr. Varer, andre har solgt, kommer på hylden. Tallene som 0 1 1 0 viser, hvor mange butikken har af hvert livssyn.
+@pad - Under Køb skifter LT og RT mellem alle varer, våben, rustning, smykker, eliksirer, skriftruller, bøger og andre ting. Venstre og højre springer til næste type eller bogstav, og Y skifter karakter.
 - Sælg: sælg ting fra din taske. Prisen falder, jo flere butikken har i forvejen. Drikke og skriftruller med flere ladninger end en fuld ting sælges en hel tings ladninger ad gangen.
 - ID: betal for at identificere en ting et trin mere.
 - Fjern forbandelse: fjern en forbandet ting, du har på.
@@ -747,6 +748,7 @@ Up to four characters can team up in a party. The party shares the automap, and 
 
 ## General Store
 - BUY: buy equipment. Items others have sold go on the shelf. Numbers like 0 1 1 0 show how many the store has of each alignment.
+@pad - Under Buy, LT and RT switch between all items, weapons, armor, jewelry, potions, scrolls, books and other items. Left and right jump to the next type or letter, and Y switches character.
 - Sell: sell items from your pack. The price drops the more the store already has. Potions and scrolls with more charges than a full item are bought a full item's charges at a time.
 - ID: pay to identify an item one step further.
 - Uncurse: remove a cursed item you are wearing.
