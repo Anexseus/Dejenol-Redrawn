@@ -295,6 +295,23 @@ func _run() -> void:
 	if not d.pad_hint.visible:
 		print("FEJL: kistens hint blev ikke vist")
 		ok = false
+	# No mouse buttons at the chest; A casts Charm of Opening when it is locked and somebody can.
+	d._show_chest()
+	await _wait(2)
+	if not d.chest_panel.visible or d.chest_btns.get_child_count() > 0:
+		print("FEJL: the mouse buttons are shown at the chest")
+		ok = false
+	var can: bool = d._pad_can_unlock()
+	if can != (d._pad_hint_text() == load("res://scripts/lang.gd").t("A: kast Åbningsformular")):
+		print("FEJL: the hint at a locked chest is wrong")
+		ok = false
+	Gm.chest_at(Gm.depth, Gm.pos)["locked"] = false
+	if d._pad_can_unlock() or d._pad_hint_text() != load("res://scripts/lang.gd").t("A: åbn kisten"):
+		print("FEJL: an open chest has the wrong hint")
+		ok = false
+	await _wait(2)
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_chest.png")
 	d._start_combat(mons, false)
 	await _wait(10)
 	if d.pad_hint.visible:

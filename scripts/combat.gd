@@ -2192,7 +2192,7 @@ func _victory() -> void:
 	if not here.is_empty():
 		# "Hmm" (FOUND.WAV) kun når monstrene efterlod en beholder.
 		Sound.play("FOUND")
-		txt += Lang.t(" Monstrene efterlod en %s (%s).") % [Lang.t(Game.CONTAINER_DA[int(here["kind"])]), Game.chest_name(here)]
+		txt += Lang.t(" Monstrene efterlod en %s.") % Lang.t(Game.CONTAINER_DA[int(here["kind"])])
 	else:
 		# Uden beholder samler man bare guldet op, delt ligeligt.
 		# Uden kiste: mødets guld (klasse 0 giver det halve), som i originalen.
