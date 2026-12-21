@@ -2,6 +2,7 @@ class_name Updater
 extends Node
 ## Opdatering fra GitHub: spørger GitHub om den nyeste release af Dejenol Redrawn,
 ## henter zip-filen (eller exe'en), pakker Mordor.exe ud og bytter den ud med den kørende.
+## På Linux hentes Mordor-linux.zip, og Mordor.x86_64 byttes ud på samme måde.
 ##
 ## Windows tillader ikke, at man overskriver en exe, der kører, men den må gerne omdøbes.
 ## Derfor: Mordor.exe -> Mordor.exe.old, den nye -> Mordor.exe, start den nye og luk.
@@ -41,6 +42,8 @@ var _want_sha := ""
 ## Til tests: en anden "exe" end den, der kører, og en anden kommando til selvtesten.
 static var exe_override := ""
 static var selftest_cmd: Array = []
+## Til tests: lad som om spillet kører på denne platform ("Windows" eller "Linux").
+static var platform_override := ""
 
 
 static func exe_path() -> String:
@@ -51,9 +54,17 @@ static func _t(en: String, da: String) -> String:
 	return da if Lang.lang() == "da" else en
 
 
-## Kan spillet selv skifte sin exe ud? Kun den eksporterede Windows-udgave.
+static func platform() -> String:
+	return platform_override if platform_override != "" else OS.get_name()
+
+
+static func is_linux() -> bool:
+	return platform() == "Linux"
+
+
+## Kan spillet selv skifte sin exe ud? Kun den eksporterede Windows- og Linux-udgave.
 static func can_self_update() -> bool:
-	return OS.get_name() == "Windows" and OS.has_feature("template") and not OS.has_feature("editor")
+	return platform() in ["Windows", "Linux"] and OS.has_feature("template") and not OS.has_feature("editor")
 
 
 ## "v0.10.2" -> [0, 10, 2]. Alt andet end tal ignoreres.
@@ -85,13 +96,18 @@ static func is_newer(tag: String, current: String = VERSION) -> bool:
 	return false
 
 
-## Vælg filen fra releasen: helst en .exe, ellers en .zip til Windows.
+## Vælg filen fra releasen. Windows: helst en .exe, ellers en .zip til Windows.
+## Linux: zip-filen med "linux" i navnet.
 static func pick_asset(assets: Array) -> Dictionary:
 	var zip_pick: Dictionary = {}
 	for a in assets:
 		if typeof(a) != TYPE_DICTIONARY:
 			continue
 		var n := String(a.get("name", "")).to_lower()
+		if is_linux():
+			if n.ends_with(".zip") and "linux" in n:
+				return a
+			continue
 		if n.ends_with(".exe"):
 			return a
 		if n.ends_with(".zip") and zip_pick.is_empty() and not ("android" in n or "linux" in n):
@@ -101,7 +117,7 @@ static func pick_asset(assets: Array) -> Dictionary:
 
 ## Slet den gamle exe fra sidste opdatering og den hentede fil.
 static func cleanup() -> void:
-	if OS.get_name() != "Windows" or not OS.has_feature("template"):
+	if not platform() in ["Windows", "Linux"] or not OS.has_feature("template"):
 		return
 	var exe := exe_path()
 	for p in [exe + ".old", new_exe_path(exe)]:
@@ -204,8 +220,8 @@ func install(info: Dictionary) -> void:
 		return
 	var url := String(info.get("url", ""))
 	if url == "":
-		finished.emit(false, _t("The release on GitHub has no Windows file.",
-			"Releasen på GitHub har ingen Windows-fil."))
+		finished.emit(false, _t("The release on GitHub has no file for this system.",
+			"Releasen på GitHub har ingen fil til dette system."))
 		return
 	_asset_name = String(info.get("asset", "")).to_lower()
 	_want_size = int(info.get("size", 0))
@@ -370,11 +386,11 @@ func _unpack(file: String, exe: String, new_path: String) -> Dictionary:
 		if n == want:
 			inner = f
 			break
-		if n.ends_with(".exe") and inner == "":
+		if (n.ends_with(".exe") or n.ends_with(".x86_64")) and inner == "":
 			inner = f
 	if inner == "":
 		zr.close()
-		return {"ok": false, "msg": _t("There is no exe in the zip from GitHub.", "Der er ingen exe i zip-filen fra GitHub.")}
+		return {"ok": false, "msg": _t("There is no game file in the zip from GitHub.", "Der er ingen spilfil i zip-filen fra GitHub.")}
 	var data := zr.read_file(inner)
 	zr.close()
 	DirAccess.remove_absolute(file)
@@ -389,10 +405,16 @@ func _unpack(file: String, exe: String, new_path: String) -> Dictionary:
 	if short:
 		DirAccess.remove_absolute(new_path)
 		return {"ok": false, "msg": _write_error(exe)}
+	if OS.get_name() != "Windows":
+		# Zip-filer gemmer ikke, at filen må køres: sæt rwxr-xr-x, ellers kan den ikke starte.
+		FileAccess.set_unix_permissions(new_path, 0x1ED)  # 0755
 	return {"ok": true, "path": new_path}
 
 
 static func _write_error(exe: String) -> String:
+	if is_linux():
+		return _t("Could not write to the game folder (%s). Move the game to a folder you can write to, e.g. your home folder.",
+			"Kunne ikke skrive i spilmappen (%s). Flyt spillet til en mappe, du kan skrive i, fx din hjemmemappe.") % exe.get_base_dir()
 	return _t("Could not write to the game folder (%s). Move the game to a folder you can write to, e.g. C:\\Games.",
 		"Kunne ikke skrive i spilmappen (%s). Flyt spillet til en mappe, du kan skrive i, fx C:\\Games.") % exe.get_base_dir()
 

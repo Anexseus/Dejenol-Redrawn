@@ -1432,8 +1432,8 @@ func _show_update(info: Dictionary) -> void:
 		dbox.add_child(tb)
 	if Updater.can_self_update():
 		var mb := int(info.get("size", 0)) / (1024 * 1024)
-		var t := Updater._t("The game downloads the new version (%d MB), replaces Mordor.exe and starts again. Characters and settings are kept.",
-			"Spillet henter den nye version (%d MB), skifter Mordor.exe ud og starter igen. Karakterer og indstillinger bevares.") % mb
+		var t := Updater._t("The game downloads the new version (%d MB), replaces %s and starts again. Characters and settings are kept.",
+			"Spillet henter den nye version (%d MB), skifter %s ud og starter igen. Karakterer og indstillinger bevares.") % [mb, Updater.exe_path().get_file()]
 		if MordorPics.m2_state() == "builtin":
 			t += "\n\n" + Updater._t("Note: this build has Mordor II pictures built in. The version on GitHub does not, so import them in Options afterwards.",
 				"Bemærk: denne udgave har Mordor II-billeder indbygget. Det har udgaven på GitHub ikke, så importér dem i Options bagefter.")
