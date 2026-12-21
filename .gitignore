@@ -3,8 +3,8 @@
 /export/
 /build/
 
-# Originalens data og billeder må ikke med i et offentligt repo.
-# Spilleren peger selv på sin egen kopi af Mordor 1.1 (og evt. Mordor II) i spillet.
+# The original game's data and pictures must not be in a public repository.
+# Players point the game to their own copy of Mordor 1.1 (and optionally Mordor II).
 /mordor/
 /DATA/
 *.MDR
@@ -15,16 +15,16 @@ MG*.DLL
 /hd/
 music/midi_*.ogg
 
-# Lokale filer
+# Local files
 dev/sandbox_tests.zip
 *.zip
 *.exe
 
-# Nøgler til Android-signering
+# Android signing keys
 android_signing/
 *.keystore
 
-# Optagelser af originalens musik (ikke vores) og interne noter
+# Recordings of the original music (not ours) and internal notes
 /music/
 /dev/
 OVERLEVERING.md
