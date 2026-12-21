@@ -25,6 +25,24 @@ func _find_pb(n: Node) -> Node:
 	return null
 
 
+func _has_text(n: Node, t: String) -> bool:
+	if n is Label and (n as Label).text.ends_with(t):
+		return true
+	for c in n.get_children():
+		if _has_text(c, t):
+			return true
+	return false
+
+
+func _dialogs(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c is AcceptDialog:
+			out.append(c)
+		out.append_array(_dialogs(c))
+	return out
+
+
 func _run() -> void:
 	var DBn = root.get_node("DB")
 	var Gm = root.get_node("Game")
@@ -128,6 +146,21 @@ func _run() -> void:
 				print("FEJL: højre pind kan ikke rulle butikkens genstandskort")
 				ok = false
 			spb._show_sel()
+		if b == "guild":
+			# A level made in the guild shows on the party card at once, not only after leaving.
+			var c0: Dictionary = Gm.party[0]
+			c0["xp"] = Gm.xp_needed(c0)
+			c0["gold"] = Gm.level_fee(c0) + 1000
+			var gpb := _find_pb(root)
+			gpb._run_action(Callable(main.current._popup, "_make_level"))
+			await _wait(5)
+			var lvl := int(c0["level"])
+			if lvl < 2 or not _has_text(main.current.pad_party, " %d" % lvl):
+				print("FEJL: kortet viser ikke det nye niveau (", lvl, ")")
+				ok = false
+			for d in _dialogs(root):
+				d.queue_free()
+			await _wait(3)
 		if b in ["shop", "bank"]:
 			_key(JOY_BUTTON_RIGHT_SHOULDER)
 			await _wait(5)

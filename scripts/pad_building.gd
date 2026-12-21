@@ -468,6 +468,18 @@ func _run_action(cb: Callable) -> void:
 	cb.call()
 	if is_instance_valid(self) and is_inside_tree() and not is_queued_for_deletion():
 		refresh()
+		_refresh_town_party()
+
+
+## The party cards under a building belong to the town screen behind it: redraw them after an
+## action, so a new level, gold or healing shows at once (not only when the building closes).
+func _refresh_town_party() -> void:
+	var n := get_parent()
+	while n != null:
+		if n.has_method("_refresh_pad_party"):
+			n.call("_refresh_pad_party")
+			return
+		n = n.get_parent()
 
 
 func _back() -> void:
