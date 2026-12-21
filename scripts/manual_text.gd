@@ -70,7 +70,7 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 @key - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 @key - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
 @pad - På fanen Evner vælger du et andet portræt med ◀▶ på linjen Portræt.
-- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status.
+- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
 - Modst.: karakterens modstand mod de elleve slags angreb og magi.
 - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
 - Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
@@ -569,7 +569,7 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 @key - Misc: details on the item or spell you last asked for Info on.
 @key - Click the portrait on the Stats page to pick another one from all the portraits.
 @pad - On the Stats tab, pick another portrait with ◀▶ on the Portrait line.
-- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
+- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
 - Resist.: the character's resistance to the eleven kinds of attack and magic.
 - Char: race, alignment, days played, kills and deaths, and the current quest.
 - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).

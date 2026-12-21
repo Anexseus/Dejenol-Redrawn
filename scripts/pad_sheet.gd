@@ -390,6 +390,8 @@ func _collect(n: Node, out: Array) -> void:
 		var r := {"text": String(acc[0]), "sub": "  ".join(acc.slice(1))}
 		if head:
 			r["col"] = UI.SKIN_TITLE
+		if ch.has_meta("stat"):
+			r["stat"] = String(ch.get_meta("stat"))
 		out.append(r)
 
 
@@ -429,6 +431,8 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 		return v
+	if r.has("stat"):
+		return "[b]%s[/b]\n\n%s" % [Lang.msg(String(Sheets.STAT_EN[r["stat"]])), Game.stat_detail(c, String(r["stat"]))]
 	return "[b]%s[/b]\n%s" % [String(r.get("text", "")), String(r.get("sub", ""))]
 
 

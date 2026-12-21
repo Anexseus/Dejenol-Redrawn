@@ -634,6 +634,23 @@ func _stat_raw(c: Dictionary, k: String, skip_slot: String = "") -> int:
 	return v
 
 
+## What worn equipment adds to (or takes from) a stat.
+func gear_bonus(c: Dictionary, k: String) -> int:
+	return _stat_raw(c, k) - int(c.get(k, 10))
+
+
+## The natural stat with the equipment's share next to it: "18 (+2)", or just "18" without one.
+func stat_text(c: Dictionary, k: String) -> String:
+	var bonus := gear_bonus(c, k)
+	return "%d (%+d)" % [int(c.get(k, 10)), bonus] if bonus != 0 else str(int(c.get(k, 10)))
+
+
+## The same spelled out, one part per line, for the tooltip and the controller sheet's detail pane.
+func stat_detail(c: Dictionary, k: String) -> String:
+	return "%s: %d\n%s: %+d\n%s: %d" % [Lang.t("Naturlig evne"), int(c.get(k, 10)),
+		Lang.t("Fra udstyr"), gear_bonus(c, k), Lang.t("I alt"), _stat_raw(c, k)]
+
+
 ## Stats A/D (mdrcharSetAD): Str og Dex ±2 pr. point uden for 8-12, Int og Wis ±1 uden for 8-14.
 func stats_ad(c: Dictionary) -> int:
 	var t := 0
