@@ -1857,7 +1857,9 @@ func quest_kill(m: Dictionary) -> Array:
 	var msgs := []
 	for c in party:
 		var q: Dictionary = c.get("quest", {})
-		if not q.is_empty() and String(q["type"]) == "monster" and String(q["name"]) == String(m["name"]):
+		if q.is_empty() or String(q["type"]) != "monster":
+			continue
+		if (String(q["id"]) == def_id(m)) if q.has("id") else (String(q["name"]) == String(m["name"])):
 			c["quest"] = {}
 			msgs.append(Lang.t("%s har fuldført sin quest (%s)!") % [c["name"], m["name"]])
 	return msgs
@@ -2882,7 +2884,43 @@ func normalize_char(c: Dictionary) -> Dictionary:
 	c["guild_levels"] = fixed
 	if not DB.RACES.has(String(c.get("race", ""))):
 		c["race"] = "human"
+	refresh_names(c)
 	return c
+
+
+## Names stored in a character (quest, companions) follow the current language's data.
+func refresh_names(c: Dictionary) -> void:
+	var q: Dictionary = c.get("quest", {})
+	if not q.is_empty() and q.has("id"):
+		if String(q.get("type", "")) == "item":
+			if DB.ITEMS.has(String(q["id"])):
+				q["name"] = String(DB.ITEMS[String(q["id"])]["name"])
+		else:
+			var d := _def_from_id(String(q["id"]))
+			if not d.is_empty():
+				q["name"] = String(d["name"])
+	for m in c.get("companions", []):
+		if typeof(m) == TYPE_DICTIONARY and m.has("mid") and DB.MONSTER_BY_ID.has(int(m["mid"])):
+			var d2: Dictionary = DB.MONSTER_BY_ID[int(m["mid"])]
+			m["name"] = String(d2["name"])
+			if d2.has("name_en"):
+				m["name_en"] = String(d2["name_en"])
+
+
+## A monster name in the plural: Danish names have their own plural, English ones get an "s".
+func monster_plural(nm: String) -> String:
+	if Lang.lang() == "da":
+		if nm == "Unseen Monster":
+			return "Usete monstre"
+		if DaNames.PLURALS.has(nm) or DaNames.MONSTERS.values().has(nm):
+			return DaNames.plural(nm)
+	return nm if nm.ends_with("s") else nm + "s"
+
+
+## After a change of language: rename what the loaded characters carry.
+func refresh_all_names() -> void:
+	for nm in roster:
+		refresh_names(roster[nm])
 
 
 func load_roster() -> void:
@@ -4008,7 +4046,7 @@ func chest_exp(disarm: float, guard_glvl: int) -> int:
 func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var out := {"text": "", "opened": false, "teleport": false}
 	if bool(ch["locked"]):
-		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Charm of Opening.")
+		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Åbningsformular.")
 		return out
 	Sound.play("OPEN")
 	var actual := int(ch["trap"])
@@ -4786,7 +4824,7 @@ func cast_outside(e: Dictionary) -> String:
 		"sanctuary":
 			var s = c.get("sanctuary", [])
 			if typeof(s) != TYPE_ARRAY or s.size() < 3:
-				return Lang.t("%s kaster %s, men intet sker (Set Sanctuary er ikke kastet).") % [
+				return Lang.t("%s kaster %s, men intet sker (Sæt helligdom er ikke kastet).") % [
 					c["name"], sp["name"]]
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			# Manualen: besværgelsen tager hårdt på kræfterne og ælder kasteren omkring et år.
@@ -6823,7 +6861,7 @@ func lib_monster_text(m: Dictionary) -> String:
 	var r := lib_monster(int(m.get("ref", -1)))
 	var k := int(r.get("k", 0))
 	var nm := String(m["name"])
-	var plural := nm if nm.ends_with("s") else nm + "s"
+	var plural := monster_plural(nm)
 	var size: String = LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]
 	var cls := monster_group_name(m)
 	var t := "MONSTER: %s\n\n" % nm
@@ -6854,7 +6892,7 @@ func lib_monster_text(m: Dictionary) -> String:
 				told.append(LIB_ATTACKS[i])
 		for i in Sheets.SPELL_CLASSES.size():
 			if int(m.get("sflags", 0)) & (1 << i):
-				told.append("\"%s\" Spells" % Sheets.SPELL_CLASSES[i])
+				told.append("\"%s\" Spells" % Sheets.school_name(i))
 		t += "it is also known that these creatures"
 		if told.is_empty():
 			t += " have no special attacks or abilities."
@@ -6864,7 +6902,7 @@ func lib_monster_text(m: Dictionary) -> String:
 		var rs: Array = m.get("resist", [])
 		for i in mini(rs.size(), Sheets.RESIST_NAMES.size()):
 			if int(rs[i]) > 0:
-				res.append("%d%% %s" % [int(rs[i]), Sheets.RESIST_NAMES[i]])
+				res.append("%d%% %s" % [int(rs[i]), Sheets.resist_name(i)])
 		t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
 	t += "\n\n" + ["It is estimated that very little is known about this creature.",
 		"It is estimated that very little is known about this creature.",
@@ -6920,7 +6958,7 @@ func lib_item_text(item_id: String) -> String:
 				told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
 		for i in Sheets.RESIST_NAMES.size():
 			if int(it.get("resfl", 0)) & (1 << i):
-				told.append("%s Resistance" % Sheets.RESIST_NAMES[i])
+				told.append("%s Resistance" % Sheets.resist_name(i))
 		t += "This item " + ("also offers the following when equipped: " + ", ".join(told) + "." if not told.is_empty() else "offers no special abilities or resistances.") + "\n"
 	var names := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
 	var need := []

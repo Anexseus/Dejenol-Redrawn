@@ -296,7 +296,7 @@ static func _spell_detail(c: Dictionary, sid: String) -> String:
 	var mc := int(sp.get("mclass", -1))
 	var kind := String(sp.get("type", ""))
 	return "[b]%s[/b]\n\nClass: %s\nPoints: %d (you have %d)\nLevel: %d\n\n%s" % [sp["name"],
-		Sheets.SPELL_CLASSES[mc] if mc >= 0 and mc < Sheets.SPELL_CLASSES.size() else "-",
+		Sheets.school_name(mc),
 		Game.spell_cost(c, sp), int(c["mp"]), int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 

@@ -203,6 +203,7 @@ func _input(event: InputEvent) -> void:
 func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
+	Game.refresh_all_names()
 	close()
 	if on_lang.is_valid():
 		on_lang.call()
