@@ -14,6 +14,16 @@ func _key(btn: int) -> void:
 	r.button_index = btn
 	r.pressed = false
 	Input.parse_input_event(r)
+func _find_pb(n: Node) -> Node:
+	if n.has_method("_detail_vbar"):
+		return n
+	for c in n.get_children():
+		var f := _find_pb(c)
+		if f != null:
+			return f
+	return null
+
+
 func _run() -> void:
 	var DBn = root.get_node("DB")
 	var Gm = root.get_node("Game")
@@ -93,6 +103,19 @@ func _run() -> void:
 	for b in ["shop", "guild", "temple", "bank", "seer", "confine", "tavern"]:
 		Gm.goto(b, {})
 		await _wait(15)
+		if b == "shop":
+			# The right stick must reach the item card's own scroll box, not only plain text.
+			var spb := _find_pb(root)
+			var card := VBoxContainer.new()
+			var sc := ScrollContainer.new()
+			card.add_child(sc)
+			spb.detail_box.add_child(card)
+			spb.detail.visible = false
+			spb.detail_box.visible = true
+			if spb._detail_vbar() != sc.get_v_scroll_bar():
+				print("FEJL: højre pind kan ikke rulle butikkens genstandskort")
+				ok = false
+			spb._show_sel()
 		if b in ["shop", "bank"]:
 			_key(JOY_BUTTON_RIGHT_SHOULDER)
 			await _wait(5)
