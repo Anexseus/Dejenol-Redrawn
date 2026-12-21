@@ -383,6 +383,8 @@ func _pad_prompts() -> void:
 
 
 func _refresh_pad_party() -> void:
+	if pad_party == null or not is_instance_valid(pad_party):
+		return
 	UI.clear(pad_party)
 	for i in Game.party.size():
 		var c: Dictionary = Game.party[i]
