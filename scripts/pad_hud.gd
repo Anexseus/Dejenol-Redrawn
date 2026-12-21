@@ -125,6 +125,94 @@ static func glyph(key: String, size: int = 15) -> Control:
 	p.add_child(l)
 	return p
 
+## Tastaturtast som lille mærke (immersive dybet med mus og tastatur): mørk tast med lys kant.
+static func key_glyph(key: String, size: int = 15) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.07, 0.04, 0.92)
+	sb.border_color = Color(0.72, 0.58, 0.34)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(size + 10, size + 10)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UI.label(key, size if key.length() <= 2 else size - 3, Color(1.0, 0.9, 0.68))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	p.add_child(l)
+	return p
+
+
+## Knaplisten med tastaturtaster: hver linje kan også klikkes med musen ([tast, tekst, Callable]).
+static func fill_key_prompts(box: VBoxContainer, list: Array) -> void:
+	UI.clear(box)
+	for e in list:
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		var hov := StyleBoxFlat.new()
+		hov.bg_color = Color(0.3, 0.2, 0.08, 0.55)
+		hov.set_corner_radius_all(6)
+		for st in ["normal", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", hov)
+		var row := UI.hbox(6)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := UI.label(String(e[1]), 15, TEXT)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 5)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+		for k in String(e[0]).split(" "):
+			row.add_child(key_glyph(k, 14))
+		b.add_child(row)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.custom_minimum_size = Vector2(0, 28)
+		row.minimum_size_changed.connect(func(): b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8)
+		b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8
+		if e.size() > 2 and (e[2] as Callable).is_valid():
+			b.pressed.connect(e[2])
+		box.add_child(b)
+
+
+## Bundens ende som klikbar knap med en tast (immersive dybet): fx "◀ Forrige" (Shift+N).
+static func side_button(key: String, text: String, cb: Callable) -> Control:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "pressed", "focus", "hover"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var v := UI.vbox(2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := key_glyph(key, 13)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	var l := UI.label(text, 12, DIM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.custom_minimum_size = v.get_combined_minimum_size()
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.mouse_entered.connect(func(): l.add_theme_color_override("font_color", TEXT))
+	b.mouse_exited.connect(func(): l.add_theme_color_override("font_color", DIM))
+	b.pressed.connect(cb)
+	return b
+
+
 static func side(key: String, text: String) -> Control:
 	var v := UI.vbox(2)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -353,7 +441,8 @@ static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 
 
 ## Gruppens bånd nederst (andel af skærmens højde). Kortene lægges i den returnerede HBox.
-static func strip(parent: Control, frac: float) -> HBoxContainer:
+## prev_cb/next_cb: immersive dybet med mus og tastatur; enderne bliver klikbare knapper med taster.
+static func strip(parent: Control, frac: float, prev_cb: Callable = Callable(), next_cb: Callable = Callable()) -> HBoxContainer:
 	var s := PanelContainer.new()
 	var st := tex("strip_bg")
 	var holder: Control = s
@@ -401,11 +490,12 @@ static func strip(parent: Control, frac: float) -> HBoxContainer:
 	# Luft mellem kortene og jernbeslagene i enderne, så fire kort ikke dækker beslagene.
 	var srow := UI.hbox(58 if holder is MarginContainer else 10)
 	holder.add_child(srow)
-	srow.add_child(side("LT", "Prev"))
+	var kb := prev_cb.is_valid()
+	srow.add_child(side_button("⇧N", "Prev", prev_cb) if kb else side("LT", "Prev"))
 	var cards := UI.hbox(8)
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	srow.add_child(cards)
-	srow.add_child(side("RT", "Next"))
+	srow.add_child(side_button("N", "Next", next_cb) if kb else side("RT", "Next"))
 	return cards
 
 

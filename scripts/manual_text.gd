@@ -411,6 +411,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Confinement eller lade f
 - O: åbn kiste. P/L: saml lig op og læg det fra dig.
 - N: næste karakter. J: lad et monster slutte sig til dig.
 - 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffers (uden for kamp også uden Shift).
+- V (Modern UI): Immersive dyb til og fra. 3D-billedet fylder skærmen, og gruppen står som kort nederst. C: karakterark. B eller I: taske. X: kast / brug. M: stort kort. Shift+N: forrige karakter. Esc: luk vinduerne eller Spilindstillinger. Klik på den valgte karakters kort åbner arket. Kan også slås til i Options under Skærm.
 
 ## I byen
 - Alt + det understregede bogstav: bygning eller knap.
@@ -862,6 +863,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - O: open chest. P/L: pick up and put down a body.
 - N: next character. J: let a monster join you.
 - 1-4 or click a monster: pick a monster group in combat. Shift+1-9/0: the selected character's buffers (outside combat also without Shift).
+- V (Modern UI): Immersive Dungeon on and off. The 3D view fills the screen and the party stands as cards at the bottom. C: character sheet. B or I: bag. X: Cast / Use. M: big map. Shift+N: previous character. Esc: close the windows or Game Options. Click the selected character's card to open the sheet. Can also be turned on in Options under Display.
 
 ## In the city
 - Alt + the underlined letter: building or button.
