@@ -108,7 +108,7 @@ Indstillinger i hovedmenuen og Spilindstillinger i byen og dybet åbner samme vi
   - Ret: skade fra monstres besværgelser: når flere monstre angriber, og et af dem kaster en besværgelse, smider originalen skaden fra slagene før besværgelsen væk.
   - Ret: tyvens rækkevidde: i originalen kan en tyv aldrig tage tingen på den første plads i tasken.
   - Ret: ledsageres besværgelser: i originalen prøves en ledsagers besværgelse mod ledsagerens egen immunitet over for magi i stedet for monstrets.
-  - Ret: ledsageres forstening: når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen konstitution i stedet for monstrets.
+  - Ret: ledsageres forstening: når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen udholdenhed i stedet for monstrets.
   - Ret: monsterklassernes chancer: når originalen vælger, hvilken slags monster et rum får, tæller den første slags dobbelt, og resten får chancen fra slagsen før.
   - Ret: hits ved opgivet quest: en opgivet quest tager i originalen to liv for lidt tilbage af den tilfældige del for hvert tabt niveau.
 - Sprog / Language: dansk eller engelsk.
@@ -123,7 +123,7 @@ Hver karakter har seks evner. Racen bestemmer, hvor lav og hvor høj hver evne k
 - Styrke: hvor tit du rammer, og hvor hårdt.
 - Intelligens: at ramme, din mana, og at genkende ting og monstre.
 - Visdom: at ramme, din mana, at finde fælder, at genkende ting og monstre, og at slippe uskadt væk fra en kamp.
-- Konstitution: liv pr. niveau, chancen for at blive genoplivet, og modstand mod gift, sygdom, forstening, ældning, lammelse, ånde og besværgelser.
+- Udholdenhed: liv pr. niveau, chancen for at blive genoplivet, og modstand mod gift, sygdom, forstening, ældning, lammelse, ånde og besværgelser.
 - Karisma: om monstre vil slutte sig til dig, hvor længe ledsagere bliver, og hvor fjendtlige monstre er.
 - Smidighed: at ramme, at desarmere fælder, hvor hurtigt du åbner en kiste i kamp, at undgå tyveri, at slippe uskadt væk, og at overraske monstre.
 
@@ -134,7 +134,7 @@ Ting og besværgelser kan hæve dine evner midlertidigt. Det er dine naturlige e
 Alle evner starter fem over racens minimum. Du får racens bonuspoint at fordele oven i, og du kan også flytte point fra en evne til en anden, så længe ingen evne går under minimum eller over maksimum.
 
 ## Liv
-Hvert gilde giver et antal liv (hits) pr. niveau op til et bestemt niveau, og derefter et mindre, fast antal. En konstitution over 16 giver ekstra. Du får kun liv, når du stiger i det gilde, hvor dit niveau er højest. Se gildetabellen under Gilder.
+Hvert gilde giver et antal liv (hits) pr. niveau op til et bestemt niveau, og derefter et mindre, fast antal. En udholdenhed over 16 giver ekstra. Du får kun liv, når du stiger i det gilde, hvor dit niveau er højest. Se gildetabellen under Gilder.
 
 ## Ang/For
 Angreb og forsvar står i procent. Angreb øger din chance for at ramme, og forsvar mindsker monstrenes. Gildeniveau og udstyr hæver dem.
@@ -305,7 +305,7 @@ Dybets monstre bliver stærkere, jo dybere du går. Hvert monster hører til en 
 
 ## Monstrenes angreb
 - Gift og sygdom: tærer på dig, til de bliver kureret.
-- Forstening: du bliver til sten. Når du bliver kureret, mister du et point konstitution.
+- Forstening: du bliver til sten. Når du bliver kureret, mister du et point udholdenhed.
 - Ældning: gør dig op til fem år ældre.
 - Lammelse: du kan ikke handle.
 - Elektrisk stød, ild, kulde og syre: ekstra skade af den slags.
@@ -378,14 +378,14 @@ Du kan blive genoplivet af en anden karakter, vente på redning eller spille med
 
 ## Genoplivning
 - I lighuset, med en besværgelse eller med Tag liget og en besværgelse.
-- Chancen afhænger af konstitution og alder.
-- Genoplivning ælder karakteren, og i lighuset kan den koste et point konstitution. Jo lavere konstitution, jo større risiko.
+- Chancen afhænger af udholdenhed og alder.
+- Genoplivning ælder karakteren, og i lighuset kan den koste et point udholdenhed. Jo lavere udholdenhed, jo større risiko.
 
 ## Komplikationer
 Jo ældre karakteren er i forhold til racens levetid, jo større risiko er der for komplikationer. Så mister alle evner op til fem point, karakteren bliver 15 år ældre, de maksimale liv falder, og udstyr, du ikke længere har evner til, tages af.
 
 ## Sten og klippe
-- Forstenet: kun Restore Flesh hjælper, og det koster et point konstitution.
+- Forstenet: kun Restore Flesh hjælper, og det koster et point udholdenhed.
 - Fanget i klippen: kun Resurrect kan hente dig ud. Lighuset og redningsfolk kan ikke hjælpe.
 
 ## Den dødes ting

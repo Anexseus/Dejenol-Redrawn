@@ -266,7 +266,6 @@ const EN := {
 	"Intelligens": "Intelligence",
 	"Visdom": "Wisdom",
 	"Udholdenhed": "Constitution",
-	"Konstitution": "Constitution",
 	"Karisma": "Charisma",
 	"Smidighed": "Dexterity",
 	"Menneske": "Human",

@@ -280,11 +280,11 @@ const STAT_NAMES := {
 	"str": "Styrke",
 	"int": "Intelligens",
 	"wis": "Visdom",
-	"con": "Konstitution",
+	"con": "Udholdenhed",
 	"cha": "Karisma",
 	"dex": "Smidighed",
 }
-const STAT_SHORT := {"str": "STY", "int": "INT", "wis": "VIS", "con": "KON", "cha": "KAR", "dex": "SMI"}
+const STAT_SHORT := {"str": "STY", "int": "INT", "wis": "VIS", "con": "UDH", "cha": "KAR", "dex": "SMI"}
 
 const BASE_RACE_ORDER := ["human", "elf", "dwarf", "gnome", "troll"]
 const BASE_RACES := {
