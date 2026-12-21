@@ -90,7 +90,7 @@ func _ready() -> void:
 	row.add_child(sp)
 	row.add_child(UI.access(UI.button(Lang.t("Luk"), close, 110), "l"))
 
-	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_parse(ManualText.source())
 	_filter()
 	if not shown.is_empty() and text.text == "":
 		list.select(0)
@@ -111,7 +111,7 @@ func _build_pad() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_meta("pad_hidden", true)
 	add_child(shade)
-	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_parse(ManualText.source())
 	_pad_backdrop(self)
 	pad = PadBuilding.new()
 	# Lidt lavere end skærmen: CenterContainer midter den, så knapperne nederst ikke skæres af.
@@ -176,7 +176,7 @@ func close() -> void:
 
 func show_topic_named(name: String) -> void:
 	if topics.is_empty():
-		_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+		_parse(ManualText.source())
 	for i in topics.size():
 		if String(topics[i]["title"]).to_lower() == name.to_lower():
 			if pad != null:

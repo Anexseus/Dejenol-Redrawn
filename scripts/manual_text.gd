@@ -3,6 +3,25 @@ class_name ManualText
 ## Format: "# Emne" starter et emne, "## Afsnit" en underoverskrift, "- " en punktliste.
 ## Pladsholdere på deres egen linje erstattes med tabeller fra spillerens egne Mordor-data:
 ## {RACES}, {RACE_RES}, {GUILDS}, {GUILD_STATS}, {SPELLS} og {GUILD_SPELLS} (se ManualDialog).
+## Lines starting with "@key " are only shown with mouse and keyboard, and lines starting with
+## "@pad " only in the controller layout (see source()).
+
+
+## The manual in the current language, with the controls of the current layout.
+static func source() -> String:
+	return for_layout(DA if Lang.lang() == "da" else EN, UI.pad_ui)
+
+
+static func for_layout(src: String, pad: bool) -> String:
+	var mine := "@pad" if pad else "@key"
+	var other := "@key" if pad else "@pad"
+	var out := PackedStringArray()
+	for ln in src.split("\n"):
+		if ln.begins_with(other):
+			continue
+		out.append(ln.trim_prefix(mine).trim_prefix(" ") if ln.begins_with(mine) else ln)
+	return "\n".join(out)
+
 
 const DA := """
 # Kom i gang
@@ -11,13 +30,16 @@ Mordor er et rollespil, hvor du bygger karakterer op i byen og sender dem ned i 
 ## Din første karakter
 - Vælg Opret en karakter i hovedmenuen.
 - Vælg race, køn og livssyn (God, Neutral eller Ond).
-- Vælg et portræt: klik på billedet eller Alle for at se dem alle på én gang, eller bladr med pilene.
-- Fordel dine evnepoint. Auto-knappen ved et gilde fordeler dem, så du opfylder gildets krav.
+@key - Vælg et portræt: klik på billedet eller Alle for at se dem alle på én gang, eller bladr med pilene.
+@pad - Vælg et portræt med ◀▶ på D-pad.
+@key - Fordel dine evnepoint. Auto-knappen ved et gilde fordeler dem, så du opfylder gildets krav.
+@pad - Fordel dine evnepoint med ◀▶. Vælger du et gilde på fanen med gilder og trykker A (Auto), fordeles de, så du opfylder gildets krav.
 - Giv karakteren et navn og eventuelt en kode.
 
 ## Den første tur
 - Gå til Laug i byen og meld dig ind i et gilde. Uden gilde er du Nomade.
-- Køb udstyr i Butikken, og tag det på under fanebladet Ting.
+@key - Køb udstyr i Butikken, og tag det på under fanebladet Ting.
+@pad - Køb udstyr i Butikken, og tag det på under fanen Taske (X i byen).
 - Gå til Dybet. Du starter på trappen på niveau 1 og kigger mod nord.
 - Hold dig tæt på trappen i starten, og gå op igen, når dine liv er lave.
 - Hvil i byen: når du kommer op fra dybet, bliver du helet, men du ældes lidt, jo mere såret du var.
@@ -36,37 +58,48 @@ Senere stjal en troldmand den store dør, der lukkede minerne. Det kostede et pa
 Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne for at oplære eventyrere, der kunne udforske dybet, og nu går de derned efter guld, ære og sjældne ting. Det fortælles, at en djævlefyrste venter i det allerdybeste.
 
 # Skærmen
-I byen og i dybet er skærmen delt i vinduer: karaktervinduet, vinduet med ting og besværgelser, beskederne, gruppen og knapperne. Træk i et vindues titellinje for at flytte det, og i kanten for at ændre størrelsen.
+@key I byen og i dybet er skærmen delt i vinduer: karaktervinduet, vinduet med ting og besværgelser, beskederne, gruppen og knapperne. Træk i et vindues titellinje for at flytte det, og i kanten for at ændre størrelsen.
+@pad Gruppen står nederst, og knapperne, du kan bruge lige nu, står i højre side eller nederst i vinduet. X i byen og L3 i dybet åbner vinduet med karakter og taske. B lukker det igen.
 
 ## Karaktervinduet
-Fanebladene øverst viser forskellige sider af den valgte karakter:
+@key Fanebladene øverst viser forskellige sider af den valgte karakter:
+@pad LB og RB skifter mellem fanerne øverst, og LT og RT skifter karakter:
 - Udseende: karakterens billede og navn.
-- Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
-- Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
-- Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
+@key - Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
+@pad - Buffere: karakterens ti genveje. Tryk X på en besværgelse under Besværgelser eller en eliksir/ting i Taske for at lægge den på en buffer. R3 tømmer en buffer.
+@key - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
+@key - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
+@pad - På fanen Evner vælger du et andet portræt med ◀▶ på linjen Portræt.
 - Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status.
 - Modst.: karakterens modstand mod de elleve slags angreb og magi.
 - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
 - Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
 
 ## Ting, besværgelser og ledsagere
-- Ting: det, du har på, og det, du bærer. Tag på, Brug, Smid og Info virker på den valgte ting.
-- Dobbeltklik på noget, du har på, for at tage det af. Dobbeltklik på en ting i tasken bruger den.
-- Højreklik på en ting for de samme valg og Giv til, der giver tingen til en anden i gruppen. Giv til findes også som knap under Info.
-- Træk en ting fra tasken over på en anden karakters navn i Gruppen for at give den væk, eller over på Butikken for at vælge den i boksen Identificér, skift livssyn og sælg. Derefter trykker du selv Sælg, ID eller Skift livssyn. En forbandet ting, du har på, kan trækkes over i boksen Fjern forbandelser. Under kamp kan man ikke give ting væk.
-- Træk en karakters navn i Gruppen op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
-- Besværgelser: dine besværgelser. Kast kaster den valgte, og Info viser detaljer. Højreklik (eller knappen Buffer) lægger den på en buffer; tallet i [ ] viser, hvilken.
+@key - Ting: det, du har på, og det, du bærer. Tag på, Brug, Smid og Info virker på den valgte ting.
+@key - Dobbeltklik på noget, du har på, for at tage det af. Dobbeltklik på en ting i tasken bruger den.
+@key - Højreklik på en ting for de samme valg og Giv til, der giver tingen til en anden i gruppen. Giv til findes også som knap under Info.
+@key - Træk en ting fra tasken over på en anden karakters navn i Gruppen for at give den væk, eller over på Butikken for at vælge den i boksen Identificér, skift livssyn og sælg. Derefter trykker du selv Sælg, ID eller Skift livssyn. En forbandet ting, du har på, kan trækkes over i boksen Fjern forbandelser. Under kamp kan man ikke give ting væk.
+@key - Træk en karakters navn i Gruppen op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
+@key - Besværgelser: dine besværgelser. Kast kaster den valgte, og Info viser detaljer. Højreklik (eller knappen Buffer) lægger den på en buffer; tallet i [ ] viser, hvilken.
+@pad - Taske: det, du har på, og det, du bærer. A tager en ting på eller af eller bruger den, X lægger den på en buffer, og R3 smider den væk.
+@pad - Y giver en ting fra tasken til en anden i gruppen. Under kamp kan man ikke give ting væk.
+@pad - Besværgelser: dine besværgelser. A kaster den valgte, og X lægger den på en buffer; tallet i [ ] viser, hvilken.
 - Ledsagere: dine ledsagere, deres liv og hvor stærkt de er bundet.
 
 ## Beskeder
-Alt, hvad der sker i kampe, i butikker og i dybet, skrives i beskedvinduet. Rul op for at læse ældre beskeder.
+@key Alt, hvad der sker i kampe, i butikker og i dybet, skrives i beskedvinduet. Rul op for at læse ældre beskeder.
+@pad Alt, hvad der sker i kampe, i butikker og i dybet, skrives som beskeder. I dybet ruller højre pind op til de ældre beskeder.
 
 ## Gruppen
-Viser alle i gruppen med navn, liv, mana, status og deres valg i kamp. Skift til skifter til næste karakter, Forlad forlader gruppen, og Indstillinger sætter, hvad karakteren gør, når en kamp begynder.
+@key Viser alle i gruppen med navn, liv, mana, status og deres valg i kamp. Skift til skifter til næste karakter, Forlad forlader gruppen, og Indstillinger sætter, hvad karakteren gør, når en kamp begynder.
+@pad Alle i gruppen står som kort nederst med navn, liv og mana, og i kamp med deres valg. LT og RT skifter karakter i byen og i dybet. I kamp skifter kun RT.
 
 ## Knapperne
-- I byen: Hjælp, Manual, Erf (hvor meget erfaring du mangler), Tilslut (inviter en karakter i gruppen), Gem og Spilindstillinger.
-- I dybet: den valgte karakters buffere (Shift+1-0), Kort, Saml op, Kæmp, Besværgelse, Åbn, Trapper, Tilslut, Afslut, Spilindstillinger og Manual.
+@key - I byen: Hjælp, Manual, Erf (hvor meget erfaring du mangler), Tilslut (inviter en karakter i gruppen), Gem og Spilindstillinger.
+@key - I dybet: den valgte karakters buffere (Shift+1-0), Kort, Saml op, Kæmp, Besværgelse, Åbn, Trapper, Tilslut, Afslut, Spilindstillinger og Manual.
+@pad - I byen: A går ind i en bygning, X åbner karakter og taske, Y åbner Gruppen (Tilslut og Forlad), Menu åbner Spilindstillinger, og B går til hovedmenuen.
+@pad - I dybet: se emnet Controller.
 
 # Hovedmenuen
 - Opret en karakter: lav en ny karakter.
@@ -84,7 +117,8 @@ Viser alle i gruppen med navn, liv, mana, status og deres valg i kamp. Skift til
 - Om: om spillet. Afslut: luk spillet.
 
 # Indstillinger
-Indstillinger i hovedmenuen og Spilindstillinger i byen og dybet åbner samme vindue. Det har faner: Lyd, Skærm, Spil, Originalens fejl og Andet (i hovedmenuen også Mordor-data). Klik på en fane, eller skift med Ctrl+Tab og Ctrl+Shift+Tab.
+@key Indstillinger i hovedmenuen og Spilindstillinger i byen og dybet åbner samme vindue. Det har faner: Lyd, Skærm, Spil, Originalens fejl og Andet (i hovedmenuen også Mordor-data). Klik på en fane, eller skift med Ctrl+Tab og Ctrl+Shift+Tab.
+@pad Indstillinger i hovedmenuen og Spilindstillinger i byen og dybet åbner samme vindue. Det har faner: Lyd, Skærm, Spil, Originalens fejl og Andet. Skift fane med LB og RB, og ret en indstilling med ◀▶ eller A.
 
 ## Lyd og musik
 - Ingen musik, Ingen lydeffekter, Ingen beskedlyd og Ingen hjælpelyd slår lydtyper fra.
@@ -102,7 +136,8 @@ Indstillinger i hovedmenuen og Spilindstillinger i byen og dybet åbner samme vi
 - Kroen (Mordor II): tænd eller sluk for kroen med dusører.
 - Slutboss (Lord of the Deep): tænd eller sluk for slutbossen på nederste niveau. Slået fra spiller du som i originalen, uden slutboss.
 - Udstyr tæller med i tingenes evnekrav: bonusser fra båret udstyr tæller med, når en ting kræver bestemte evner (fx en bogs Intelligens og Visdom 10). I originalen tæller kun dine naturlige evner. Fra som standard.
-- Originalens fejl: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Hold musen over en indstilling for at se, hvad den ændrer.
+@key - Originalens fejl: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Hold musen over en indstilling for at se, hvad den ændrer.
+@pad - Originalens fejl: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Teksten til højre viser, hvad den valgte rettelse ændrer.
   - Ret: monstrenes forsvar: i originalen tæller monstrenes forsvar ikke, når du rammer dem. Slå det til for sværere kampe.
   - Ret: modstand mod kistefælder: originalens giftgas- og sporefælde virker bagvendt, så høj modstand gør det mere sandsynligt at blive ramt.
   - Ret: skade fra monstres besværgelser: når flere monstre angriber, og et af dem kaster en besværgelse, smider originalen skaden fra slagene før besværgelsen væk.
@@ -156,10 +191,12 @@ Exp er racens erfaringsfaktor: jo højere, jo mere erfaring skal racen bruge pr.
 Et gilde giver dig liv, gildeevner og besværgelser. Du kan være medlem af flere gilder og skifte mellem dem i Laug. Dit niveau i hvert gilde bliver gemt.
 
 ## At stige i niveau
-- Når du har nok erfaring, trykker du Stig et niveau i dit gilde.
+@key - Når du har nok erfaring, trykker du Stig et niveau i dit gilde.
+@pad - Når du har nok erfaring, trykker du A (Stig et niveau) i dit gilde.
 - Gildet tager et gebyr i guld. Mangler du guld på dig, tages resten fra banken.
 - Du får kun nye liv, hvis gildet er dit højeste.
-- Erf. info viser, hvad du mangler.
+@key - Erf. info viser, hvad du mangler.
+@pad - X (Erf. info) viser, hvad du mangler.
 
 ## Pinned
 Har du erfaring nok til to niveauer, er du pinned: du får ingen erfaring, før du har steget et niveau.
@@ -187,18 +224,23 @@ AH er liv pr. niveau op til niveau ML, og MH er liv pr. niveau derefter. Exp er 
 
 # Gruppe
 Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og alle går ned i dybet sammen.
-- Tilslut inviterer en anden af dine karakterer. Du skal kende dens kode.
+@key - Tilslut inviterer en anden af dine karakterer. Du skal kende dens kode.
+@pad - Tilslut (Y i byen, R3 i dybet) inviterer en anden af dine karakterer. Du skal kende dens kode.
 - En død karakter, der venter på at blive genoplivet, kan også komme med.
 - Gode og onde karakterer kan ikke være i samme gruppe.
-- Alt+1-4 vælger en karakter, og N går til den næste. Skift til gør det samme.
-- Forlad forlader gruppen.
-- Indstillinger sætter, hvad hver karakter gør, når en kamp begynder.
+@key - Alt+1-4 vælger en karakter, og N går til den næste. Skift til gør det samme.
+@key - Forlad forlader gruppen.
+@key - Indstillinger sætter, hvad hver karakter gør, når en kamp begynder.
+@pad - LT og RT skifter karakter. I kamp skifter kun RT.
+@pad - Forlad (Y i byen, fanen Forlad) tager en karakter ud af gruppen.
+@pad - Kampvalg (X i dybet) sætter, hvad hver karakter gør, når en kamp begynder.
 - Erfaring går til den, der gør skaden og dræber. Guld deles ligeligt mellem de levende.
 - Når én i gruppen klarer en quest-opgave, tæller det for alle, der har den samme quest.
 - Dør den aktive karakter, overtager den næste.
 
 # Byen
-Byen har de samme bygninger som originalen. Alt+det understregede bogstav åbner en bygning.
+@key Byen har de samme bygninger som originalen. Alt+det understregede bogstav åbner en bygning.
+@pad Byen har de samme bygninger som originalen. Vælg en bygning med D-pad, og gå ind med A. B går ud igen.
 
 ## Butikken
 - KØB: køb udstyr. Varer, andre har solgt, kommer på hylden. Tallene som 0 1 1 0 viser, hvor mange butikken har af hvert livssyn.
@@ -217,7 +259,8 @@ Byen har de samme bygninger som originalen. Alt+det understregede bogstav åbner
 Meld dig ind, stig i niveau, skift aktivt gilde og læs gildets log. Her ligger også Biblioteket.
 
 ## Biblioteket
-Gildernes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Den findes under knappen Bibliotek i Laug.
+@key Gildernes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Den findes under knappen Bibliotek i Laug.
+@pad Gildernes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Tryk Y i Laug for at åbne den.
 - Et monster kommer ind, når I ser en gruppe for hvad den er (usynlige kun for den, der kan se usynlige). Jo bedre jeres identifikationsevne, jo mere står der: først kun størrelsen, så typen, så evner, og til sidst evner, angreb, besværgelser og modstand.
 - Får du et monster som ledsager, kommer det ind med det, du ved om ledsageren. Identificér den helt i Fangehullet, så bliver monstret helt kendt.
 - En ting kommer ind, når den er næsten eller helt identificeret. Helt kendt viser også forbandelse, besværgelse og evner.
@@ -237,16 +280,23 @@ Kroen kommer fra Mordor II. Her kan du tage dusører: dræb et monster eller fan
 
 # Dybet
 ## At bevæge sig
-- Pil op eller W: gå frem. Pil ned eller S: gå tilbage.
-- Pil venstre/højre eller A/D: drej.
-- Q og E: gå til siden.
-- Mellemrum, Enter eller T: brug trappen eller tag en faldskakt. Under kamp virker T og knappen Trapper stadig: monstrene får ét angreb, når I går.
-- O: åbn kisten foran dig.
+@key - Pil op eller W: gå frem. Pil ned eller S: gå tilbage.
+@key - Pil venstre/højre eller A/D: drej.
+@key - Q og E: gå til siden.
+@key - Mellemrum, Enter eller T: brug trappen eller tag en faldskakt. Under kamp virker T og knappen Trapper stadig: monstrene får ét angreb, når I går.
+@key - O: åbn kisten foran dig.
+@pad - D-pad op: gå frem. D-pad ned: gå tilbage.
+@pad - D-pad venstre/højre: drej.
+@pad - LB og RB: gå til siden.
+@pad - A: brug trappen, tag en faldskakt eller åbn kisten på feltet.
 
 ## Automap
-Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. Dobbeltklik på det lille kort for at åbne det store.
-
-Hold musen over et felt for at se, hvad du ved om det (fx hul, antimagi eller trappe). Klik på et felt på det store kort for at gå derhen ad en kendt, sikker vej (Gå hertil) eller skrive en note på feltet. Et tryk på en tast stopper turen, og den stopper også, hvis der kommer monstre. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen, eller når du højreklikker på den.
+@key Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. Dobbeltklik på det lille kort for at åbne det store.
+@key
+@key Hold musen over et felt for at se, hvad du ved om det (fx hul, antimagi eller trappe). Klik på et felt på det store kort for at gå derhen ad en kendt, sikker vej (Gå hertil) eller skrive en note på feltet. Et tryk på en tast stopper turen, og den stopper også, hvis der kommer monstre. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen, eller når du højreklikker på den.
+@pad Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. View åbner og lukker det store kort.
+@pad
+@pad På det store kort skifter LB og RB niveau, LT og RT zoomer, højre pind flytter kortet, og Y går tilbage til det niveau, du er på. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen.
 
 ## Særlige felter
 - Pit: du falder og tager skade. Tungt udstyr gør faldet værre.
@@ -273,23 +323,32 @@ Dybet er delt i rum. Mange rum har monstre, og nogle er huler med et fast monste
 Kampen kører i realtid. En runde varer omkring to sekunder, og når timeren løber ud, begynder en ny runde, også selvom du ikke gør noget.
 
 ## Dine valg
-- Kæmp (F): angrib den valgte monstergruppe.
-- Forsvar (D): forsvar dig. Det giver 50 % mere forsvar.
-- Besværgelse: kast en besværgelse.
-- Ting: brug en ting.
-- Mellemrum: stop med at kæmpe.
-- 1-4, eller klik på et monster (eller gruppens linje): vælg monstergruppe.
-- Gå væk med piletasterne for at forsøge at flygte. Visdom og smidighed hjælper dig væk uden at blive ramt.
-- Pause: stopper kampen, til du trykker Fortsæt.
+@key - Kæmp (F): angrib den valgte monstergruppe.
+@key - Forsvar (D): forsvar dig. Det giver 50 % mere forsvar.
+@key - Besværgelse: kast en besværgelse.
+@key - Ting: brug en ting.
+@key - Mellemrum: stop med at kæmpe.
+@key - 1-4, eller klik på et monster (eller gruppens linje): vælg monstergruppe.
+@key - Gå væk med piletasterne for at forsøge at flygte. Visdom og smidighed hjælper dig væk uden at blive ramt.
+@key - Pause: stopper kampen, til du trykker Fortsæt.
+@pad - A (Kæmp): angrib den valgte monstergruppe.
+@pad - Y (Forsvar): forsvar dig. Det giver 50 % mere forsvar.
+@pad - X (Kast / brug): kast en besværgelse eller brug en ting.
+@pad - Venstre pind: åbn hjulet med karakterens buffere, og slip pinden på den, du vil bruge.
+@pad - B (Ryd ordre): stop med at kæmpe.
+@pad - LT: vælg næste monstergruppe. RT: næste karakter.
+@pad - Gå væk med D-pad, LB eller RB for at forsøge at flygte. Visdom og smidighed hjælper dig væk uden at blive ramt.
 
 ## Kampordre
-Under Gruppevalg i byen kan du vælge, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde. Med controller ligger det samme under X på fanen Kampvalg (◀▶ skifter), også midt i en kamp.
+@key Under Gruppevalg i byen kan du vælge, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde. Med controller ligger det samme under X på fanen Kampvalg (◀▶ skifter), også midt i en kamp.
+@pad Tryk X i dybet, og vælg fanen Kampvalg. Der vælger du med ◀▶, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde. Det kan også ændres midt i en kamp.
 
 ## Slag og ekstra slag
 Nogle våben og gilder giver flere slag pr. runde. Et ekstra slag rammer kun videre, hvis det forrige dræbte sit mål.
 
 ## Fredelige monstre
-Nogle monstre er venlige. Du kan gå videre eller angribe dem med F. Store kampbesværgelser over niveau 7 tager for lang tid at kaste mod fredelige monstre. Med J kan du lade et monster, der tilbyder det, slutte sig til dig.
+@key Nogle monstre er venlige. Du kan gå videre eller angribe dem med F. Store kampbesværgelser over niveau 7 tager for lang tid at kaste mod fredelige monstre. Med J kan du lade et monster, der tilbyder det, slutte sig til dig.
+@pad Nogle monstre er venlige. Du kan gå videre eller angribe dem med A. Store kampbesværgelser over niveau 7 tager for lang tid at kaste mod fredelige monstre. Med R3 kan du lade et monster, der tilbyder det, slutte sig til dig.
 
 ## Erfaring og guld
 Erfaring går til den, der gør skaden og dræber. Guldet fra en kamp deles ligeligt mellem alle i gruppen.
@@ -365,8 +424,10 @@ Drikke, skriftruller, stave og lignende har ladninger. Saml i butikken lægger l
 # Kister og fælder
 Nogle monstre efterlader en kasse eller kiste. Den bedste i gruppen til at finde fælder undersøger den med det samme.
 - Fælderne er bl.a. giftgas, sygdomssporer, eksplosion, ild, slim, teleporter, blackout, frygt og visnen.
-- Feltet viser den fælde, du tror det er, hvor sikker du er, og din chance for at desarmere den. N skifter til en anden karakter.
-- Åbn åbner kisten. Er den låst med magi, kan Åbningsformular låse den op. Forlad lader den stå.
+@key - Feltet viser den fælde, du tror det er, hvor sikker du er, og din chance for at desarmere den. N skifter til en anden karakter.
+@pad - Feltet viser den fælde, du tror det er, hvor sikker du er, og din chance for at desarmere den. LT og RT skifter til en anden karakter.
+@key - Åbn åbner kisten. Er den låst med magi, kan Åbningsformular låse den op. Forlad lader den stå.
+@pad - A åbner kisten. Er den låst med magi, kaster A Åbningsformular, hvis en i gruppen kan den. Gå videre for at lade den stå.
 - Kister i anti-magi har ingen lås.
 - Smidighed og tyveri hjælper med at desarmere, og visdom med at genkende fælden.
 - Guld fra kisten deles ligeligt mellem alle i gruppen.
@@ -404,26 +465,29 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Sælg eller identificér ledsagere i Fangehullet.
 - Hold gerne gruppen og ledsagerne på højst seks i alt, så kampene ikke bliver for uoverskuelige.
 
-# Taster og controller
-## I dybet
-- Pile eller W/A/S/D: gå og drej. Q/E: gå til siden.
-- F: Kæmp. D: Forsvar (i kamp). Mellemrum: stop eller trapper.
-- O: åbn kiste. P/L: saml lig op og læg det fra dig.
-- N: næste karakter. J: lad et monster slutte sig til dig.
-- 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffers (uden for kamp også uden Shift).
-- V (Modern UI): Immersive dyb til og fra. 3D-billedet fylder skærmen, og gruppen står som kort nederst. C: karakterark. B eller I: taske. X: kast / brug. M: stort kort. Shift+N: forrige karakter. Esc: luk vinduerne eller Spilindstillinger. Klik på den valgte karakters kort åbner arket. Kan også slås til i Options under Skærm.
-
-## I byen
-- Alt + det understregede bogstav: bygning eller knap.
-- Alt+1-4: vælg karakter. N: næste karakter.
-- F2, F3, F4, F6, F7, F9 eller Ctrl+L/S/R/C/G/B/M: faneblade.
-
+@key # Taster og controller
+@pad # Controller
+@key ## I dybet
+@key - Pile eller W/A/S/D: gå og drej. Q/E: gå til siden.
+@key - F: Kæmp. D: Forsvar (i kamp). Mellemrum: stop eller trapper.
+@key - O: åbn kiste. P/L: saml lig op og læg det fra dig.
+@key - N: næste karakter. J: lad et monster slutte sig til dig.
+@key - 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffers (uden for kamp også uden Shift).
+@key - V (Modern UI): Immersive dyb til og fra. 3D-billedet fylder skærmen, og gruppen står som kort nederst. C: karakterark. B eller I: taske. X: kast / brug. M: stort kort. Shift+N: forrige karakter. Esc: luk vinduerne eller Spilindstillinger. Klik på den valgte karakters kort åbner arket. Kan også slås til i Options under Skærm.
+@key
+@key ## I byen
+@key - Alt + det understregede bogstav: bygning eller knap.
+@key - Alt+1-4: vælg karakter. N: næste karakter.
+@key - F2, F3, F4, F6, F7, F9 eller Ctrl+L/S/R/C/G/B/M: faneblade.
+@key
 ## Controller
-- D-pad eller stik: gå (i byen: vælg).
-- A: Kæmp, åbn kiste eller trapper. B: stop eller tilbage.
-- X: kast besværgelse eller brug ting. Y: Forsvar eller saml lig op.
-- LB/RB: gå til siden. LT: næste monstergruppe. RT: næste karakter.
-- Back/View: stort kort. Start: Spilindstillinger.
+- D-pad: gå og drej i dybet, og vælg i byen og i vinduerne. LB/RB: gå til siden i dybet, og skift fane i vinduerne.
+- A: Kæmp, åbn kiste eller trapper. B: Ryd ordre i kamp, og luk eller tilbage i vinduerne.
+- X: Kast / brug og Kampvalg i dybet, og karakter og taske i byen. Y: Forsvar i kamp, og ellers saml lig op eller læg det fra dig. I byen åbner Y Gruppen.
+- Venstre pind: hjulet med den valgte karakters buffere. Højre pind: rul i beskeder og tekst.
+- LT: næste monstergruppe i kamp, ellers forrige karakter. RT: næste karakter.
+- L3: karakter og taske i dybet. R3: lad en karakter eller et monster slutte sig til.
+- View: stort kort. Menu: Spilindstillinger.
 
 # Hints og spørgsmål
 ## Hints
@@ -444,16 +508,18 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 # Forskelle fra originalen
 Denne udgave følger originalens regler så tæt som muligt, men har nogle bevidste ændringer:
 - En pauseknap i kampen.
-- S går baglæns, og Q/E går til siden.
+@key - S går baglæns, og Q/E går til siden.
 - Rettelserne under Originalens fejl i Indstillinger (alle fra som standard).
 - Udstyr tæller med i tingenes evnekrav under Indstillinger (fra som standard): udstyrets bonusser tæller med i tingenes evnekrav.
 - Dybets Herre: en ekstra slutboss på niveau 15. Besejrer du ham, får du en sejrsskærm. Originalen har ingen slutboss, så han kan slås fra under Spilindstillinger.
 - Kroen fra Mordor II.
 - Kister forsvinder efter et stykke tid.
 - Controller-støtte og skalering til store skærme.
-- Kortet: hover-info, noter, Gå hertil og Seerens markør (se Automap).
+@key - Kortet: hover-info, noter, Gå hertil og Seerens markør (se Automap).
+@pad - Kortet: Seerens markør (se Automap).
 - Kampfart under Indstillinger (Normal er originalens tempo).
-- Originalens kontrolpanel (F10) findes ikke. Vinduerne kan stadig flyttes og trækkes større, og Nulstil vinduer under Spilindstillinger sætter dem tilbage.
+@key - Originalens kontrolpanel (F10) findes ikke. Vinduerne kan stadig flyttes og trækkes større, og Nulstil vinduer under Spilindstillinger sætter dem tilbage.
+@pad - Originalens kontrolpanel (F10) findes ikke.
 """
 
 const EN := """
@@ -463,13 +529,16 @@ Mordor is a role-playing game where you build up characters in the city and send
 ## Your first character
 - Choose Create a Character in the main menu.
 - Pick race, sex and alignment (Good, Neutral or Evil).
-- Pick a portrait: click the picture or All to see them all at once, or step through with the arrows.
-- Spend your stat points. The Auto button next to a guild spends them so you meet that guild's requirements.
+@key - Pick a portrait: click the picture or All to see them all at once, or step through with the arrows.
+@pad - Pick a portrait with ◀▶ on the D-pad.
+@key - Spend your stat points. The Auto button next to a guild spends them so you meet that guild's requirements.
+@pad - Spend your stat points with ◀▶. Pick a guild on the guilds tab and press A (Auto) to spend them so you meet that guild's requirements.
 - Give the character a name and, if you like, a password.
 
 ## The first trip
 - Go to Guilds in the city and join a guild. Without a guild you are a Nomad.
-- Buy equipment in the General Store and put it on in the Items tab.
+@key - Buy equipment in the General Store and put it on in the Items tab.
+@pad - Buy equipment in the General Store and put it on in the Bag tab (X in the city).
 - Go to the Dungeon. You start on the stairs on level 1, facing north.
 - Stay close to the stairs at first, and go back up when your hits are low.
 - Rest in the city: when you come up from the dungeon you are healed, but you age a little, the more so the more hurt you were.
@@ -488,37 +557,48 @@ Later a wizard stole the great door that closed the mines. It took a couple of y
 At last a man named Marlith found the entrance again. The city formed the guilds to train adventurers to explore the depths, and now they go down for gold, glory and rare items. It is said that a prince of devils waits at the very bottom.
 
 # The screen
-In the city and in the dungeon the screen is split into windows: the character window, the window with items and spells, the messages, the party and the buttons. Drag a window's title bar to move it, and its edge to resize it.
+@key In the city and in the dungeon the screen is split into windows: the character window, the window with items and spells, the messages, the party and the buttons. Drag a window's title bar to move it, and its edge to resize it.
+@pad The party stands at the bottom, and the buttons you can use right now are listed on the right or at the bottom of the window. X in the city and L3 in the dungeon open the window with character and bag. B closes it again.
 
 ## The character window
-The tabs at the top show different sides of the selected character:
+@key The tabs at the top show different sides of the selected character:
+@pad LB and RB switch between the tabs at the top, and LT and RT switch character:
 - Look: the character's picture and name.
-- Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
-- Misc: details on the item or spell you last asked for Info on.
-- Click the portrait on the Stats page to pick another one from all the portraits.
+@key - Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
+@pad - Buffers: the character's ten shortcuts. Press X on a spell in Spells or a potion/item in Bag to put it in a buffer. R3 clears a buffer.
+@key - Misc: details on the item or spell you last asked for Info on.
+@key - Click the portrait on the Stats page to pick another one from all the portraits.
+@pad - On the Stats tab, pick another portrait with ◀▶ on the Portrait line.
 - Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
 - Resist.: the character's resistance to the eleven kinds of attack and magic.
 - Char: race, alignment, days played, kills and deaths, and the current quest.
 - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
 
 ## Items, spells and companions
-- Items: what you wear and what you carry. Equip, Use, Drop and Info act on the selected item.
-- Double-click something you wear to take it off. Double-clicking an item in the pack uses it.
-- Right-click an item for the same choices plus Give to, which hands it to someone else in the party. Give to is also a button below Info.
-- Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
-- Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
-- Spells: your spells. Cast casts the selected one, and Info shows details. Right-click (or the Buffer button) puts it in a buffer; the number in [ ] shows which.
+@key - Items: what you wear and what you carry. Equip, Use, Drop and Info act on the selected item.
+@key - Double-click something you wear to take it off. Double-clicking an item in the pack uses it.
+@key - Right-click an item for the same choices plus Give to, which hands it to someone else in the party. Give to is also a button below Info.
+@key - Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
+@key - Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
+@key - Spells: your spells. Cast casts the selected one, and Info shows details. Right-click (or the Buffer button) puts it in a buffer; the number in [ ] shows which.
+@pad - Bag: what you wear and what you carry. A puts an item on, takes it off or uses it, X puts it in a buffer, and R3 drops it.
+@pad - Y gives an item from the bag to someone else in the party. Items cannot be handed over during combat.
+@pad - Spells: your spells. A casts the selected one, and X puts it in a buffer; the number in [ ] shows which.
 - Companions: your companions, their hits and how strongly they are bound.
 
 ## Messages
-Everything that happens in fights, in shops and in the dungeon is written in the message window. Scroll up to read older messages.
+@key Everything that happens in fights, in shops and in the dungeon is written in the message window. Scroll up to read older messages.
+@pad Everything that happens in fights, in shops and in the dungeon is written as messages. In the dungeon the right stick scrolls up to older messages.
 
 ## The party
-Shows everyone in the party with name, hits, mana, status and their combat choice. Switch To moves to the next character, Leave leaves the party, and Options sets what the character does when a fight begins.
+@key Shows everyone in the party with name, hits, mana, status and their combat choice. Switch To moves to the next character, Leave leaves the party, and Options sets what the character does when a fight begins.
+@pad Everyone in the party stands as a card at the bottom with name, hits and mana, and in combat with their choice. LT and RT switch character in the city and in the dungeon. In combat only RT does.
 
 ## The buttons
-- In the city: Help, Manual, Exp (how much experience you are missing), Join (invite a character into the party), Save and Game Options.
-- In the dungeon: the selected character's buffers (Shift+1-0), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options and Manual.
+@key - In the city: Help, Manual, Exp (how much experience you are missing), Join (invite a character into the party), Save and Game Options.
+@key - In the dungeon: the selected character's buffers (Shift+1-0), Map, Pickup, Fight, Spell, Open, Stairs, Join, Exit, Game Options and Manual.
+@pad - In the city: A enters a building, X opens character and bag, Y opens Party (Join and Leave), Menu opens Game Options, and B goes to the main menu.
+@pad - In the dungeon: see the topic Controller.
 
 # The main menu
 - Create a Character: make a new character.
@@ -536,7 +616,8 @@ Shows everyone in the party with name, hits, mana, status and their combat choic
 - About: about the game. Exit: quit.
 
 # Settings
-Options in the main menu and Game Options in the city and the dungeon open the same window. It has tabs: Sound, Display, Gameplay, Original Bugs and Other (in the main menu also Mordor Data). Click a tab, or switch with Ctrl+Tab and Ctrl+Shift+Tab.
+@key Options in the main menu and Game Options in the city and the dungeon open the same window. It has tabs: Sound, Display, Gameplay, Original Bugs and Other (in the main menu also Mordor Data). Click a tab, or switch with Ctrl+Tab and Ctrl+Shift+Tab.
+@pad Options in the main menu and Game Options in the city and the dungeon open the same window. It has tabs: Sound, Display, Gameplay, Original Bugs and Other. Switch tab with LB and RB, and change a setting with ◀▶ or A.
 
 ## Sound and music
 - No Music, No Sound FX, No Message Sound and No HELP Sound turn kinds of sound off.
@@ -554,7 +635,8 @@ Options in the main menu and Game Options in the city and the dungeon open the s
 - Tavern (Mordor II): turn the tavern with bounties on or off.
 - Final Boss (Lord of the Deep): turn the final boss on the deepest level on or off. Turned off, you play as in the original, with no final boss.
 - Equipment Counts for Item Stats: bonuses from worn equipment count when an item needs certain stats (such as a tome's Int and Wis 10). In the original only your natural stats count. Off by default.
-- Original Bugs: fixes for bugs in the original itself. Each fix is a setting, and all are off by default, so the game plays as the original. Point at a setting to see what it changes.
+@key - Original Bugs: fixes for bugs in the original itself. Each fix is a setting, and all are off by default, so the game plays as the original. Point at a setting to see what it changes.
+@pad - Original Bugs: fixes for bugs in the original itself. Each fix is a setting, and all are off by default, so the game plays as the original. The text on the right shows what the selected fix changes.
   - Fix: Monster Defense: in the original a monster's defense does not count when you hit it. Turn this on for harder fights.
   - Fix: Chest Trap Resistance: the original's poison gas and disease spore traps work backwards, so high resistance makes it more likely that you are hit.
   - Fix: Monster Spell Damage: when several monsters attack and one of them casts a spell, the original throws away the damage of the blows before the spell.
@@ -608,10 +690,12 @@ Exp is the race's experience factor: the higher it is, the more experience the r
 A guild gives you hits, abilities and spells. You can belong to several guilds and switch between them in Guilds. Your level in each guild is kept.
 
 ## Making a level
-- When you have enough experience, press Make Level in your guild.
+@key - When you have enough experience, press Make Level in your guild.
+@pad - When you have enough experience, press A (Make Level) in your guild.
 - The guild charges a fee in gold. If you are short on hand, the rest is taken from the bank.
 - You only gain new hits if the guild is your highest.
-- Exp. Info shows what you are missing.
+@key - Exp. Info shows what you are missing.
+@pad - X (Exp. Info) shows what you are missing.
 
 ## Pinned
 When you have enough experience for two levels you are pinned: you gain no experience until you make a level.
@@ -639,18 +723,23 @@ AH is hits per level up to level ML, and MH is hits per level after that. Exp is
 
 # Party
 Up to four characters can team up in a party. The party shares the automap, and everyone goes down into the dungeon together.
-- Join invites another of your characters. You need to know its password.
+@key - Join invites another of your characters. You need to know its password.
+@pad - Join (Y in the city, R3 in the dungeon) invites another of your characters. You must know its password.
 - A dead character waiting to be raised can come along too.
 - Good and evil characters cannot be in the same party.
-- Alt+1-4 picks a character, and N goes to the next one. Switch To does the same.
-- Leave leaves the party.
-- Options sets what each character does when a fight begins.
+@key - Alt+1-4 picks a character, and N goes to the next one. Switch To does the same.
+@key - Leave leaves the party.
+@key - Options sets what each character does when a fight begins.
+@pad - LT and RT switch character. In combat only RT does.
+@pad - Leave (Y in the city, the Leave tab) takes a character out of the party.
+@pad - Combat Setting (X in the dungeon) sets what each character does when a fight begins.
 - Experience goes to whoever does the damage and makes the kill. Gold is shared evenly among the living.
 - When someone in the party completes a quest task, it counts for everyone with the same quest.
 - If the active character dies, the next one takes over.
 
 # The City
-The city has the same buildings as the original. Alt + the underlined letter opens a building.
+@key The city has the same buildings as the original. Alt + the underlined letter opens a building.
+@pad The city has the same buildings as the original. Pick a building with the D-pad and enter with A. B leaves again.
 
 ## General Store
 - BUY: buy equipment. Items others have sold go on the shelf. Numbers like 0 1 1 0 show how many the store has of each alignment.
@@ -669,7 +758,8 @@ The city has the same buildings as the original. Alt + the underlined letter ope
 Join, make levels, switch your active guild and read the guild log. The Library is here too.
 
 ## The Library
-The guilds' shared reference book on monsters and items, shared by all your characters. You find it under the Library button in Guilds.
+@key The guilds' shared reference book on monsters and items, shared by all your characters. You find it under the Library button in Guilds.
+@pad The guilds' shared reference book of monsters and items, common to all your characters. Press Y in Guilds to open it.
 - A monster is added when you see a group for what it is (invisible ones only by someone who can see invisible). The better your identifying skill, the more it says: first only the size, then the type, then the stats, and at last abilities, attacks, spells and resistances.
 - When you get a monster as a companion, it is added with what you know about the companion. Identify it completely in Confinement and the monster becomes completely known.
 - An item is added when it is mostly or completely identified. Completely known also shows curse, spell and abilities.
@@ -689,16 +779,23 @@ The tavern comes from Mordor II. Here you can take bounties: kill a monster, or 
 
 # The Dungeon
 ## Moving
-- Up arrow or W: step forward. Down arrow or S: step back.
-- Left/right arrow or A/D: turn.
-- Q and E: step sideways.
-- Space, Enter or T: use the stairs or take a chute. In combat, T and the Stairs button still work: the monsters get one attack as you leave.
-- O: open the chest in front of you.
+@key - Up arrow or W: step forward. Down arrow or S: step back.
+@key - Left/right arrow or A/D: turn.
+@key - Q and E: step sideways.
+@key - Space, Enter or T: use the stairs or take a chute. In combat, T and the Stairs button still work: the monsters get one attack as you leave.
+@key - O: open the chest in front of you.
+@pad - D-pad up: step forward. D-pad down: step back.
+@pad - D-pad left/right: turn.
+@pad - LB and RB: step sideways.
+@pad - A: use the stairs, take a chute or open the chest on the square.
 
 ## Automap
-The automap is shared by all your characters. It shows the squares you have walked on and their walls and doors. Of the special squares it only shows pits, stairs, water, quicksand, fog and chutes. The rest has to be worked out by perception. Double-click the small map to open the large one.
-
-Hover the mouse over a square to see what you know about it (for example a pit, anti-magic or stairs). Click a square on the large map to walk there along a known, safe way (Walk here) or to write a note on it. Any key stops the walk, and so do monsters. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there or right-click it.
+@key The automap is shared by all your characters. It shows the squares you have walked on and their walls and doors. Of the special squares it only shows pits, stairs, water, quicksand, fog and chutes. The rest has to be worked out by perception. Double-click the small map to open the large one.
+@key
+@key Hover the mouse over a square to see what you know about it (for example a pit, anti-magic or stairs). Click a square on the large map to walk there along a known, safe way (Walk here) or to write a note on it. Any key stops the walk, and so do monsters. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there or right-click it.
+@pad The automap is shared by all your characters. It shows the squares you have walked on and their walls and doors. Of the special squares it only shows pits, stairs, water, quicksand, fog and chutes. The rest has to be worked out by perception. View opens and closes the large map.
+@pad
+@pad On the large map, LB and RB change level, LT and RT zoom, the right stick moves the map, and Y goes back to the level you are on. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there.
 
 ## Special squares
 - Pit: you fall and take damage. Heavy equipment makes the fall worse.
@@ -725,23 +822,32 @@ The dungeon is divided into rooms. Many rooms have monsters, and some are lairs 
 Combat runs in real time. A round lasts about two seconds, and when the timer runs out a new round starts, even if you do nothing.
 
 ## Your choices
-- Fight (F): attack the selected monster group.
-- Defend (D): defend yourself. It gives 50% more defense.
-- Spell: cast a spell.
-- Item: use an item.
-- Space: stop fighting.
-- 1-4, or click a monster (or its group's line): pick a monster group.
-- Walk away with the arrow keys to try to flee. Wisdom and Dexterity help you get away without being hit.
-- Pause: stops the combat until you press Continue.
+@key - Fight (F): attack the selected monster group.
+@key - Defend (D): defend yourself. It gives 50% more defense.
+@key - Spell: cast a spell.
+@key - Item: use an item.
+@key - Space: stop fighting.
+@key - 1-4, or click a monster (or its group's line): pick a monster group.
+@key - Walk away with the arrow keys to try to flee. Wisdom and Dexterity help you get away without being hit.
+@key - Pause: stops the combat until you press Continue.
+@pad - A (Fight): attack the selected monster group.
+@pad - Y (Defend): defend yourself. It gives 50% more defense.
+@pad - X (Cast / Use): cast a spell or use an item.
+@pad - Left stick: open the wheel with the character's buffers, and let go of the stick on the one you want to use.
+@pad - B (Clear order): stop fighting.
+@pad - LT: pick the next monster group. RT: next character.
+@pad - Walk away with the D-pad, LB or RB to try to flee. Wisdom and Dexterity help you get away without being hit.
 
 ## Combat Setting
-Under Party Options in the city you can choose what each character does from the start: Nothing, Fight, Defend or a spell that is cast every round. With a controller the same choice is under X on the Combat Setting tab (◀▶ changes it), also in the middle of a fight.
+@key Under Party Options in the city you can choose what each character does from the start: Nothing, Fight, Defend or a spell that is cast every round. With a controller the same choice is under X on the Combat Setting tab (◀▶ changes it), also in the middle of a fight.
+@pad Press X in the dungeon and pick the Combat Setting tab. There ◀▶ sets what each character does from the start: Nothing, Fight, Defend or a spell that is cast every round. It can also be changed in the middle of a fight.
 
 ## Swings and extra swings
 Some weapons and guilds give more blows per round. An extra swing only carries on if the previous one killed its target.
 
 ## Peaceful monsters
-Some monsters are friendly. You can walk on or attack them with F. Big combat spells above level 7 take too long to cast at peaceful monsters. With J you can let a monster that offers to join do so.
+@key Some monsters are friendly. You can walk on or attack them with F. Big combat spells above level 7 take too long to cast at peaceful monsters. With J you can let a monster that offers to join do so.
+@pad Some monsters are friendly. You can walk on or attack them with A. Big combat spells above level 7 take too long to cast at peaceful monsters. With R3 you can let a monster that offers to join do so.
 
 ## Experience and gold
 Experience goes to whoever does the damage and makes the kill. Gold from a fight is shared evenly by everyone in the party.
@@ -817,8 +923,10 @@ Potions, scrolls, staves and the like have charges. Combine in the store adds ch
 # Chests and traps
 Some monsters leave a box or chest behind. The best trap-finder in the party examines it straight away.
 - The traps include poison gas, disease spores, explosions, fire, slime, teleporters, blackout, fear and withering.
-- The box shows the trap you think it is, how sure you are and your chance of disarming it. N switches to another character.
-- Open opens the chest. If it is magically locked, Charm of Opening can unlock it. Leave leaves it be.
+@key - The box shows the trap you think it is, how sure you are and your chance of disarming it. N switches to another character.
+@pad - The box shows the trap you think it is, how sure you are and your chance of disarming it. LT and RT switch to another character.
+@key - Open opens the chest. If it is magically locked, Charm of Opening can unlock it. Leave leaves it be.
+@pad - A opens the chest. If it is magically locked, A casts Charm of Opening if someone in the party can. Walk on to leave it be.
 - Chests in anti-magic have no lock.
 - Dexterity and Thieving help you disarm, and Wisdom helps you recognise the trap.
 - Gold from a chest is shared evenly by everyone in the party.
@@ -856,26 +964,29 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Sell or identify companions in Confinement.
 - Try to keep the party and companions at six or fewer in all, so fights stay manageable.
 
-# Keys and controller
-## In the dungeon
-- Arrows or W/A/S/D: move and turn. Q/E: step sideways.
-- F: Fight. D: Defend (in combat). Space: stop or stairs.
-- O: open chest. P/L: pick up and put down a body.
-- N: next character. J: let a monster join you.
-- 1-4 or click a monster: pick a monster group in combat. Shift+1-9/0: the selected character's buffers (outside combat also without Shift).
-- V (Modern UI): Immersive Dungeon on and off. The 3D view fills the screen and the party stands as cards at the bottom. C: character sheet. B or I: bag. X: Cast / Use. M: big map. Shift+N: previous character. Esc: close the windows or Game Options. Click the selected character's card to open the sheet. Can also be turned on in Options under Display.
-
-## In the city
-- Alt + the underlined letter: building or button.
-- Alt+1-4: pick character. N: next character.
-- F2, F3, F4, F6, F7, F9 or Ctrl+L/S/R/C/G/B/M: tabs.
-
+@key # Keys and controller
+@pad # Controller
+@key ## In the dungeon
+@key - Arrows or W/A/S/D: move and turn. Q/E: step sideways.
+@key - F: Fight. D: Defend (in combat). Space: stop or stairs.
+@key - O: open chest. P/L: pick up and put down a body.
+@key - N: next character. J: let a monster join you.
+@key - 1-4 or click a monster: pick a monster group in combat. Shift+1-9/0: the selected character's buffers (outside combat also without Shift).
+@key - V (Modern UI): Immersive Dungeon on and off. The 3D view fills the screen and the party stands as cards at the bottom. C: character sheet. B or I: bag. X: Cast / Use. M: big map. Shift+N: previous character. Esc: close the windows or Game Options. Click the selected character's card to open the sheet. Can also be turned on in Options under Display.
+@key
+@key ## In the city
+@key - Alt + the underlined letter: building or button.
+@key - Alt+1-4: pick character. N: next character.
+@key - F2, F3, F4, F6, F7, F9 or Ctrl+L/S/R/C/G/B/M: tabs.
+@key
 ## Controller
-- D-pad or stick: move (in the city: select).
-- A: Fight, open chest or stairs. B: stop or back.
-- X: cast a spell or use an item. Y: Defend or pick up a body.
-- LB/RB: step sideways. LT: next monster group. RT: next character.
-- Back/View: large map. Start: Game Options.
+- D-pad: move and turn in the dungeon, and select in the city and in windows. LB/RB: step sideways in the dungeon, and switch tab in windows.
+- A: Fight, open chest or stairs. B: Clear order in combat, and close or back in windows.
+- X: Cast / Use and Combat Setting in the dungeon, and character and bag in the city. Y: Defend in combat, and otherwise pick up or put down a body. In the city Y opens Party.
+- Left stick: the wheel with the selected character's buffers. Right stick: scroll messages and text.
+- LT: next monster group in combat, otherwise previous character. RT: next character.
+- L3: character and bag in the dungeon. R3: let a character or a monster join.
+- View: large map. Menu: Game Options.
 
 # Hints and questions
 ## Hints
@@ -896,14 +1007,16 @@ You get companions by charming monsters, buying them in Confinement or letting p
 # Differences from the original
 This version follows the original's rules as closely as possible, but has a few deliberate changes:
 - A pause button in combat.
-- S steps back, and Q/E step sideways.
+@key - S steps back, and Q/E step sideways.
 - The fixes under Original Bugs in Options (all off by default).
 - Equipment Counts for Item Stats under Options (off by default): worn equipment's bonuses count toward items' stat requirements.
 - The Lord of the Deep: an extra final boss on level 15. Defeat him and you get a victory screen. The original has no final boss, so he can be turned off under Game Options.
 - The tavern from Mordor II.
 - Chests disappear after a while.
 - Controller support and scaling for large screens.
-- The map: hover info, notes, Walk here and the Seer's mark (see Automap).
+@key - The map: hover info, notes, Walk here and the Seer's mark (see Automap).
+@pad - The map: the Seer's mark (see Automap).
 - Combat Speed under Options (Normal is the original pace).
-- The original's control panel (F10) does not exist. The windows can still be moved and resized, and Reset Windows under Game Options puts them back.
+@key - The original's control panel (F10) does not exist. The windows can still be moved and resized, and Reset Windows under Game Options puts them back.
+@pad - The original's control panel (F10) does not exist.
 """
