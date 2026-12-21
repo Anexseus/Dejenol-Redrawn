@@ -265,6 +265,15 @@ func _pick_drop(c: Dictionary, r: Dictionary) -> void:
 			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]}
 
 
+func _pick_let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
+	var title := Lang.t("Angrib %s?" if attack else "Slip %s fri?") % Game.comp_name(m)
+	if not attack and sheets.release_risky(m):
+		title += "\n" + Lang.msg(Sheets.RELEASE_WARNING)
+	_pick = {"title": title, "options": [
+		[Lang.t("Nej, behold den"), func(): pass],
+		[Lang.t("Ja, angrib den" if attack else "Ja, slip den fri"), func(): sheets.let_go(c, m, attack)]]}
+
+
 func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> void:
 	var opts := []
 	for i in Game.BUFFER_COUNT:
@@ -471,5 +480,10 @@ func pad_actions(tab: String, r: Dictionary) -> Array:
 			var comps: Array = c.get("companions", [])
 			var i := int(r["comp"])
 			if i < comps.size():
-				return [["A", "Info", func(): sheets.show_companion(c, comps[i])]]
+				var m: Dictionary = comps[i]
+				var acts := [["A", "Info", func(): sheets.show_companion(c, m)]]
+				if sheets.can_attack(c, m):
+					acts.append(["X", "Attack", func(): _pick_let_go(c, m, true)])
+				acts.append(["R3", "Release", func(): _pick_let_go(c, m, false)])
+				return acts
 	return []

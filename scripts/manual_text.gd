@@ -462,6 +462,10 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Karisma påvirker, om monstre vil slutte sig til dig, og hvor længe de bliver.
 - Frygt kan få ledsagere, der ikke er bundet for livet, til at flygte.
 - Kun ejeren kan helbrede sin ledsager.
+- Slip fri: en bundet ledsager, du slipper fri i dybet, kan vende sig mod dig i stedet for at gå. Onde gør det oftest, og en ledsager med det modsatte livssyn af dit gør det altid. I byen er der ingen risiko.
+- Angrib: i dybet kan du angribe din egen ledsager. Den bliver til et fjendtligt monster. En god karakter kan ikke angribe en god ledsager, og midt i en kamp nægter ledsageren, hvis monstrene har det modsatte livssyn af den.
+@key - Begge dele gøres i ledsagerens vindue: klik på ledsageren under Ledsagere.
+@pad - Begge dele gøres på fanen Ledsagere i karakterarket: X angriber, og R3 slipper fri.
 - Sælg eller identificér ledsagere i Fangehullet.
 - Hold gerne gruppen og ledsagerne på højst seks i alt, så kampene ikke bliver for uoverskuelige.
 
@@ -961,6 +965,10 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Charisma affects whether monsters will join you and how long they stay.
 - Fear can make companions who are not bound for life run away.
 - Only the owner can heal their companion.
+- Release: a bound companion you release in the dungeon may turn on you instead of leaving. Evil ones do it most often, and one with the opposite alignment of yours always does. In town there is no risk.
+- Attack: in the dungeon you can attack your own companion. It becomes a hostile monster. A good character cannot attack a good companion, and in a fight the companion refuses if the monsters have the opposite alignment of its own.
+@key - Both are in the companion's window: click the companion under Companions.
+@pad - Both are on the Companions tab of the character sheet: X attacks and R3 releases.
 - Sell or identify companions in Confinement.
 - Try to keep the party and companions at six or fewer in all, so fights stay manageable.
 

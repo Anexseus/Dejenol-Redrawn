@@ -35,6 +35,9 @@ const STAT_EN := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "co
 var say_fn: Callable
 ## Kaldes efter en ændring, så skærmen kan opdatere resten (fx Party Information).
 var changed_fn: Callable
+## The dungeon: let_go_fn(character, companion, attack) -> bool. Not set in town, where a companion
+## can be released without risk and cannot be attacked.
+var let_go_fn: Callable
 ## I dybet: bruges til eliksirer og besværgelser (i kamp går de i kø til næste runde).
 var use_fn: Callable
 ## Kaldes med taskens plads, når man vælger en ting i Items-listen (fx butikkens salgsfelt).
@@ -1165,7 +1168,7 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var idl := int(m.get("idl", 0))
 	rows.add_child(UI.row("Name", Game.comp_name(m)))
 	rows.add_child(UI.row("Level", str(int(m.get("glvl", 1)))))
-	var dead := not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
+	var dead := _comp_dead(m)
 	rows.add_child(UI.row("Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])],
 		14, Color(1, 0.4, 0.4) if dead else UI.TEXT))
 	if idl <= 1:
@@ -1188,20 +1191,32 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var btns := UI.hbox(8)
 	btns.alignment = BoxContainer.ALIGNMENT_END
 	body.add_child(btns)
+	var warn := UI.wrap_label(RELEASE_WARNING, 13)
+	warn.add_theme_color_override("font_color", Color("#a00000"))
+	warn.visible = false
+	body.add_child(warn)
+	body.move_child(warn, btns.get_index())
+	if can_attack(c, m):
+		var att := Button.new()
+		att.text = "Attack"
+		att.focus_mode = Control.FOCUS_NONE
+		att.pressed.connect(func():
+			if att.text == "Attack":
+				att.text = "Really attack?"
+				return
+			_close_companion()
+			let_go(c, m, true))
+		btns.add_child(att)
 	var rel := Button.new()
 	rel.text = "Release"
 	rel.focus_mode = Control.FOCUS_NONE
 	rel.pressed.connect(func():
 		if rel.text == "Release":
 			rel.text = "Really release?"
+			warn.visible = release_risky(m)
 			return
-		c["companions"].erase(m)
-		if say_fn.is_valid():
-			say_fn.call("%s leaves the party." % Game.comp_name(m))
-		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
-		Game.save_game()
 		_close_companion()
-		_changed())
+		let_go(c, m, false))
 	btns.add_child(rel)
 	btns.add_child(UI.button("Close", _close_companion, 90))
 	host.add_child(over)
@@ -1213,6 +1228,35 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 			over.accept_event()
 			_close_companion())
 	over.grab_focus()
+
+
+const RELEASE_WARNING := "WARNING: The companion is bound, so it may turn on you!"
+
+
+func _comp_dead(m: Dictionary) -> bool:
+	return not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
+
+
+func can_attack(c: Dictionary, m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and bool(c.get("alive", true)) and not _comp_dead(m)
+
+
+## Only a bound companion may turn on its owner when it is released, and only in the dungeon.
+func release_risky(m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and not _comp_dead(m) and int(m.get("binding", 0)) > 0
+
+
+## Release or attack a companion (also used by PadSheet).
+func let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
+	if let_go_fn.is_valid():
+		let_go_fn.call(c, m, attack)
+	else:
+		c["companions"].erase(m)
+		if say_fn.is_valid():
+			say_fn.call("%s leaves the party." % Game.comp_name(m))
+		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
+		Game.save_game()
+	_changed()
 
 
 func _close_companion() -> void:
