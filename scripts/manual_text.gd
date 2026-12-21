@@ -44,7 +44,7 @@ Fanebladene øverst viser forskellige sider af den valgte karakter:
 - Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
 - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
-- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status.
+- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
 - Modst.: karakterens modstand mod de elleve slags angreb og magi.
 - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
 - Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
@@ -496,7 +496,7 @@ The tabs at the top show different sides of the selected character:
 - Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
 - Misc: details on the item or spell you last asked for Info on.
 - Click the portrait on the Stats page to pick another one from all the portraits.
-- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
+- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
 - Resist.: the character's resistance to the eleven kinds of attack and magic.
 - Char: race, alignment, days played, kills and deaths, and the current quest.
 - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).

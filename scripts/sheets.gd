@@ -175,6 +175,18 @@ func _row(a: String, b: String, col: Color = UI.TEXT) -> void:
 	char_box.add_child(r)
 
 
+## Writes a stat as "18 (+2)", coloured when equipment changes it, with the total in the tooltip.
+func _show_stat(r: Control, v: Label, c: Dictionary, k: String) -> void:
+	v.text = Game.stat_text(c, k)
+	var bonus := Game.gear_bonus(c, k)
+	if bonus != 0:
+		v.add_theme_color_override("font_color", UI.GOOD if bonus > 0 else UI.BAD)
+	r.tooltip_text = Game.stat_detail(c, k)
+	r.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.set_meta("stat", k)   # the controller sheet shows the parts in its detail pane (PadSheet)
+
+
 func _gap() -> void:
 	var g := Control.new()
 	g.custom_minimum_size.y = 6
@@ -254,10 +266,12 @@ func _tab_stats(c: Dictionary) -> void:
 		var nm := UI.label(String(STAT_EN.get(DB.STATS[i], DB.STATS[i])) if i < DB.STATS.size() else "", 15)
 		nm.custom_minimum_size.x = 110
 		r.add_child(nm)
-		# Som originalen (FRMCHAR1): evnen med båret udstyr regnet med.
-		var v := UI.label(str(Game._stat_raw(c, DB.STATS[i])) if i < DB.STATS.size() else "", 15)
-		v.custom_minimum_size.x = 40
+		# Originalen (FRMCHAR1) viser kun summen; her står den naturlige evne og udstyrets del hver for sig.
+		var v := UI.label("", 15)
+		v.custom_minimum_size.x = 64
 		r.add_child(v)
+		if i < DB.STATS.size():
+			_show_stat(r, v, c, DB.STATS[i])
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
 		st.set_meta("pad_state", true)   # controller-arket viser tilstandene for sig (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -291,7 +305,9 @@ func _tab_char(c: Dictionary) -> void:
 	_gap()
 	char_box.add_child(UI.label("Stats", 15))
 	for k in DB.STATS:
-		_row("   " + String(STAT_EN.get(k, k)).left(3), str(Game._stat_raw(c, k)))
+		_row("   " + String(STAT_EN.get(k, k)).left(3), "")
+		var r := char_box.get_child(-1) as Control
+		_show_stat(r, r.get_child(-1) as Label, c, k)
 	_gap()
 	_row("Total Exp.", str(int(c.get("total_xp", c["xp"]))))
 	_row("Total Gold", Game.fmt(int(c["gold"]) + int(c["bank_gold"])))
