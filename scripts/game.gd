@@ -6846,8 +6846,34 @@ func lib_item(item_id: String) -> Dictionary:
 func _lib_ago(last: int) -> String:
 	var n := absi(lib_today() - last)
 	if n == 0:
-		return "just Today."
-	return "just 1 day ago." if n == 1 else "%d days ago." % n
+		return _lt("just Today.", "i dag.")
+	if n == 1:
+		return _lt("just 1 day ago.", "for blot 1 dag siden.")
+	return _lt("%d days ago.", "for %d dage siden.") % n
+
+
+## Engelsk eller dansk tekst efter det valgte sprog (bibliotekets sider bygges af mange stykker).
+func _lt(en: String, da: String) -> String:
+	return da if Lang.lang() == "da" else en
+
+
+## Monstrets størrelse som tekst (dansk i flertal, som det bruges i biblioteket).
+func lib_size(m: Dictionary) -> String:
+	var i := clampi(int(m.get("msize", 2)), 0, 5)
+	return LIB_SIZES_DA[i] if Lang.lang() == "da" else LIB_SIZES[i]
+
+
+const LIB_SIZES_DA := ["meget små", "små", "normale", "store", "meget store", "kæmpestore"]
+const LIB_PROPS_DA := ["Se usynligt", "Usynlighed", "Modstand mod al magi", "Modstand mod charme",
+	"Våbenmodstand", "Fuld våbenmodstand"]
+const LIB_ATTACKS_DA := ["Gift", "Sygdom", "Lammelse", "Ildånde", "Kuldeånde", "Syre", "Elektrisk stød",
+	"Dræning", "Forstening", "Ældning", "Kritisk hug", "Rygstik", "Ødelæg ting", "Tyveri"]
+const LIB_GROUPS_DA := {"Humanoid": "menneskelignende", "Slime": "slim", "Demon": "dæmon", "Devil": "djævel",
+	"Elemental": "elementar", "Reptile": "krybdyr", "Dragon": "drage", "Animal": "dyr", "Insect": "insekt",
+	"Undead": "udød", "Water-Dweller": "vandvæsen", "Giant": "kæmpe", "Mythical": "fabeldyr",
+	"Lycanthrope": "varulv", "Indigini": "indigini", "Monster": "monster"}
+const LIB_STATS_DA := {"str": "Styrke", "int": "Intelligens", "wis": "Visdom", "con": "Udholdenhed",
+	"cha": "Karisma", "dex": "Smidighed"}
 
 
 ## Bibliotekets side om et monster, i fire grader (MODULE11.BAS:97-231).
@@ -6857,96 +6883,139 @@ func lib_monster_text(m: Dictionary) -> String:
 		if int(t.get("ref", -2)) == int(m.get("ref", -1)):
 			m = t
 			break
+	var da := Lang.lang() == "da"
 	var r := lib_monster(int(m.get("ref", -1)))
 	var k := int(r.get("k", 0))
 	var nm := String(m["name"])
 	var plural := monster_plural(nm)
-	var size: String = LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]
+	var size := lib_size(m)
 	var cls := monster_group_name(m)
+	if da:
+		cls = String(LIB_GROUPS_DA.get(cls, cls))
 	var t := "MONSTER: %s\n\n" % nm
 	if k <= 1:
-		t += "All that is known about %s is that they are %s in Size." % [plural, size]
+		t += _lt("All that is known about %s is that they are %s in Size.",
+			"Alt, hvad man ved om %s, er at de er %s af størrelse.") % [plural, size]
 	elif k == 2:
-		t += "All that is known about %s is that they are %s sized %ss." % [plural, size, cls]
+		t += _lt("All that is known about %s is that they are %s sized %ss.",
+			"Alt, hvad man ved om %s, er at de er %s væsener af typen %s.") % [plural, size, cls]
 	else:
-		var al: String = ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]
-		t += "%s are %s sized %ss who are generally %s in nature.\n" % [plural, size, cls, al]
-		t += "With an average A/D of %d/%d, and average hits of %d and " % [int(m.get("matk", 0)), int(m.get("mdef", 0)), int(m.get("hp_avg", 0))]
+		var al_i := clampi(int(m.get("align", 1)), 0, 2)
+		var al: String = (["gode", "neutrale", "onde"] if da else ["Good", "Neutral", "Evil"])[al_i]
+		t += _lt("%s are %s sized %ss who are generally %s in nature.\n",
+			"%s er %s væsener af typen %s, som generelt er %s af natur.\n") % [plural, size, cls, al]
+		t += _lt("With an average A/D of %d/%d, and average hits of %d and ",
+			"De har en gennemsnitlig A/F på %d/%d, et gennemsnitligt liv på %d og ") % [
+			int(m.get("matk", 0)), int(m.get("mdef", 0)), int(m.get("hp_avg", 0))]
 		var st := []
 		for pair in [["str", "Strength"], ["int", "Intelligence"], ["wis", "Wisdom"], ["con", "Constitution"], ["cha", "Charisma"], ["dex", "Dexterity"]]:
 			if int(m.get(pair[0], 0)) > 0:
-				st.append("%d %s" % [int(m[pair[0]]), pair[1]])
+				st.append("%d %s" % [int(m[pair[0]]), LIB_STATS_DA[pair[0]] if da else pair[1]])
 		t += ", ".join(st) + ", "
 	if k == 3:
-		t += "it is not yet known if or what special abilities this creature has."
+		t += _lt("it is not yet known if or what special abilities this creature has.",
+			"det vides endnu ikke, om dette væsen har særlige evner, eller hvilke.")
 	elif k >= 4:
 		var told := []
 		var attacks := 0
 		for i in LIB_PROPS.size():
 			if int(m.get("pflags", 0)) & (1 << i):
-				told.append(LIB_PROPS[i])
+				told.append(LIB_PROPS_DA[i] if da else LIB_PROPS[i])
 		for i in LIB_ATTACKS.size():
 			if int(m.get("aflags", 0)) & (1 << i):
 				attacks += 1
-				told.append(LIB_ATTACKS[i])
+				told.append(LIB_ATTACKS_DA[i] if da else LIB_ATTACKS[i])
 		for i in Sheets.SPELL_CLASSES.size():
 			if int(m.get("sflags", 0)) & (1 << i):
-				told.append("\"%s\" Spells" % Sheets.school_name(i))
-		t += "it is also known that these creatures"
+				told.append(_lt("\"%s\" Spells", "%s-besværgelser") % Sheets.school_name(i))
+		t += _lt("it is also known that these creatures", "det vides også, at disse væsener")
 		if told.is_empty():
-			t += " have no special attacks or abilities."
+			t += _lt(" have no special attacks or abilities.", " ikke har særlige angreb eller evner.")
 		else:
-			t += (" abilities include: " if attacks == 0 else " abilities and attacks include: ") + ", ".join(told) + "."
+			if attacks == 0:
+				t += _lt(" abilities include: ", " har disse evner: ")
+			else:
+				t += _lt(" abilities and attacks include: ", " har disse evner og angreb: ")
+			t += ", ".join(told) + "."
 		var res := []
 		var rs: Array = m.get("resist", [])
 		for i in mini(rs.size(), Sheets.RESIST_NAMES.size()):
 			if int(rs[i]) > 0:
 				res.append("%d%% %s" % [int(rs[i]), Sheets.resist_name(i)])
-		t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
-	t += "\n\n" + ["It is estimated that very little is known about this creature.",
-		"It is estimated that very little is known about this creature.",
-		"It is estimated that there is a good amount more to learn about this creature.",
-		"It is estimated that almost everything is known about this creature.",
-		"It is estimated that all is known about this creature."][clampi(k, 0, 4)]
+		if da:
+			t += "\n%s %s" % [plural, "har ingen modstand." if res.is_empty() else "har modstand: " + ", ".join(res) + "."]
+		else:
+			t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
+	if da:
+		t += "\n\n" + ["Man ved meget lidt om dette væsen.",
+			"Man ved meget lidt om dette væsen.",
+			"Der er en hel del mere at lære om dette væsen.",
+			"Man ved næsten alt om dette væsen.",
+			"Man ved alt om dette væsen."][clampi(k, 0, 4)]
+	else:
+		t += "\n\n" + ["It is estimated that very little is known about this creature.",
+			"It is estimated that very little is known about this creature.",
+			"It is estimated that there is a good amount more to learn about this creature.",
+			"It is estimated that almost everything is known about this creature.",
+			"It is estimated that all is known about this creature."][clampi(k, 0, 4)]
 	var d := int(r.get("deaths", 0))
-	t += "\n\n" + ("There are no known deaths associated with this monster." if d == 0 else
-		"Records have it that Explorers have been killed by this creature %d %s" % [d, "time." if d == 1 else "times."])
+	if d == 0:
+		t += "\n\n" + _lt("There are no known deaths associated with this monster.",
+			"Der kendes ingen dødsfald forårsaget af dette monster.")
+	elif da:
+		t += "\n\nIfølge optegnelserne har dette væsen dræbt eventyrere %d %s" % [d, "gang." if d == 1 else "gange."]
+	else:
+		t += "\n\nRecords have it that Explorers have been killed by this creature %d %s" % [d, "time." if d == 1 else "times."]
 	if int(r.get("seen", 0)) > 0:
-		t += "\nA total of %d of these creatures have been seen." % int(r["seen"])
+		t += _lt("\nA total of %d of these creatures have been seen.", "\nI alt er %d af disse væsener blevet set.") % int(r["seen"])
 	var who := String(r.get("who", ""))
-	t += "\n" + ("It is not known who first recorded this Creature." if who == "" else "\"%s\" was the first to record this Creature." % who)
+	if who == "":
+		t += "\n" + _lt("It is not known who first recorded this Creature.", "Det vides ikke, hvem der først beskrev dette væsen.")
+	else:
+		t += "\n" + _lt("\"%s\" was the first to record this Creature.", "\"%s\" var den første, der beskrev dette væsen.") % who
 	var loc := String(r.get("loc", ""))
 	if int(r.get("last", 0)) > 0:
-		t += "\n" + ("This creature was last seen by a lost character, " if loc == "" or loc == "?" else "This creature was last seen at %s, " % loc) + _lib_ago(int(r["last"]))
+		if loc == "" or loc == "?":
+			t += "\n" + _lt("This creature was last seen by a lost character, ", "Dette væsen blev sidst set af en forsvundet karakter ")
+		else:
+			t += "\n" + _lt("This creature was last seen at %s, ", "Dette væsen blev sidst set ved %s ") % loc
+		t += _lib_ago(int(r["last"]))
 	return t
 
 
 ## Bibliotekets side om en ting, i to grader (MODULE11.BAS:232-400).
 func lib_item_text(item_id: String) -> String:
 	var it: Dictionary = DB.ITEMS[item_id]
+	var da := Lang.lang() == "da"
 	var r := lib_item(item_id)
 	var all := int(r.get("k", 0)) >= 4
-	var t := "ITEM: %s\n\n" % String(it["name"])
-	t += "This item is a member of the %s class.\n" % String(it.get("kind", it.get("type", "")))
-	t += "Offering an A/D of %d/%d" % [int(it.get("raw_atk", 0)), int(it.get("raw_def", 0))]
+	var t := _lt("ITEM: %s\n\n", "TING: %s\n\n") % String(it["name"])
+	var kind := String(it.get("kind", it.get("type", "")))
+	if da and not it.has("kind"):
+		kind = String({"weapon": "våben", "armor": "rustning", "potion": "eliksir", "mana": "eliksir", "misc": "diverse"}.get(kind, kind))
+	t += _lt("This item is a member of the %s class.\n", "Denne ting hører til klassen %s.\n") % Lang.msg(kind)
+	t += _lt("Offering an A/D of %d/%d", "Den giver A/F på %d/%d") % [int(it.get("raw_atk", 0)), int(it.get("raw_def", 0))]
 	if all and String(it.get("type", "")) == "weapon" and float(it.get("mult", 1.0)) != 1.0:
-		t += " and a damage modifier of %s" % str(snappedf(float(it.get("mult", 1.0)), 0.1))
-	t += " to a properly aligned character, this item "
+		t += _lt(" and a damage modifier of %s", " og en skadesfaktor på %s") % str(snappedf(float(it.get("mult", 1.0)), 0.1))
+	t += _lt(" to a properly aligned character, this item ", " til en karakter med det rette sindelag. Tingen ")
 	if all and is_cursed(item_id):
-		t += "is CURSED, "
+		t += _lt("is CURSED, ", "er FORBANDET, ")
 	var hands := int(it.get("hands", 0))
 	if hands > 0:
 		var sw := int(it.get("swings", 0))
 		if sw == 1:
-			t += "offers 1 swing and "
+			t += _lt("offers 1 swing and ", "giver 1 slag og ")
 		elif sw > 1:
-			t += "offers %d swings and " % sw
-		t += "is a %s-handed Item" % ["Zero", "One", "Two", "Three", "Four"][clampi(hands, 0, 4)]
+			t += _lt("offers %d swings and ", "giver %d slag og ") % sw
+		if da:
+			t += "bruger %s" % ["ingen hænder", "én hånd", "to hænder", "tre hænder", "fire hænder"][clampi(hands, 0, 4)]
+		else:
+			t += "is a %s-handed Item" % ["Zero", "One", "Two", "Three", "Four"][clampi(hands, 0, 4)]
 	else:
-		t += "requires no hands"
+		t += _lt("requires no hands", "bruger ingen hænder")
 	var sid := item_spell(item_id)
 	if all and sid != "" and DB.SPELLS.has(sid):
-		t += " and Casts \"%s\" up to %d times." % [DB.SPELLS[sid]["name"], full_charges(item_id)]
+		t += _lt(" and Casts \"%s\" up to %d times.", " og kaster \"%s\" op til %d gange.") % [DB.SPELLS[sid]["name"], full_charges(item_id)]
 	else:
 		t += "."
 	t += "\n"
@@ -6954,19 +7023,28 @@ func lib_item_text(item_id: String) -> String:
 		var told := []
 		for i in 6:
 			if int(it.get("iabil", 0)) & (1 << i):
-				told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
+				if da:
+					told.append(["Svæv", "Usynlighed", "Beskyttelse", "Se usynligt", "Kritisk hug", "Rygstik"][i])
+				else:
+					told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
 		for i in Sheets.RESIST_NAMES.size():
 			if int(it.get("resfl", 0)) & (1 << i):
-				told.append("%s Resistance" % Sheets.resist_name(i))
-		t += "This item " + ("also offers the following when equipped: " + ", ".join(told) + "." if not told.is_empty() else "offers no special abilities or resistances.") + "\n"
-	var names := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
+				told.append(_lt("%s Resistance", "Modstand mod %s") % (Sheets.resist_name(i).to_lower() if da else Sheets.resist_name(i)))
+		if told.is_empty():
+			t += _lt("This item offers no special abilities or resistances.", "Tingen giver ingen særlige evner eller modstand.") + "\n"
+		else:
+			t += _lt("This item also offers the following when equipped: ", "Tingen giver også følgende, når den bæres: ") + ", ".join(told) + ".\n"
+	var names := LIB_STATS_DA if da else {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
 	var need := []
 	var req: Dictionary = it.get("req", {})
 	var mods: Dictionary = it.get("mods", {})
 	for k in DB.STATS:
 		if int(req.get(k, 0)) != 0:
 			need.append("%d %s" % [int(req[k]), names.get(k, k)])
-	t += "Requiring " + (", ".join(need) + " to equip or use," if not need.is_empty() else "no stats to equip or use,")
+	if need.is_empty():
+		t += _lt("Requiring no stats to equip or use,", "Den kræver ingen bestemte evner for at blive båret eller brugt,")
+	else:
+		t += _lt("Requiring %s to equip or use,", "Den kræver %s for at blive båret eller brugt,") % ", ".join(need)
 	var md := []
 	for k in DB.STATS:
 		if int(mods.get(k, 0)) != 0:
@@ -6975,31 +7053,44 @@ func lib_item_text(item_id: String) -> String:
 	var gl := item_guild_levels(item_id)
 	var gnames := []
 	for pair in gl:
-		gnames.append("%s (%s)" % [pair[0], str(pair[1])] if all else String(pair[0]))
+		var gn := Lang.msg(String(pair[0]))
+		gnames.append("%s (%s)" % [gn, str(pair[1])] if all else gn)
 	if all:
 		if special >= 1 and special <= 10:
 			if not md.is_empty():
-				t += " and adding %s permanently when used," % ", ".join(md)
+				t += _lt(" and adding %s permanently when used,", " giver %s for altid, når den bruges,") % ", ".join(md)
 		elif special == 11:
-			t += " and adding 50 Spell Points when used,"
+			t += _lt(" and adding 50 Spell Points when used,", " giver 50 mana, når den bruges,")
 		elif special == 12:
-			t += " and adding 200 Spell Points when used,"
+			t += _lt(" and adding 200 Spell Points when used,", " giver 200 mana, når den bruges,")
 		elif special == 13:
-			t += " and subtracting 1 year of age when used,"
+			t += _lt(" and subtracting 1 year of age when used,", " gør dig 1 år yngre, når den bruges,")
 		elif special == 14:
-			t += " and subtracting 10 years of age when used,"
+			t += _lt(" and subtracting 10 years of age when used,", " gør dig 10 år yngre, når den bruges,")
 		elif not md.is_empty():
-			t += " and modifying %s when equipped," % ", ".join(md)
-		t += (" this is a non-Class Restricted Item " if guild_names(item_id) == Lang.t("alle") else " this is a Class Restricted Item ") + "that is usable by the following Guilds: "
+			t += _lt(" and modifying %s when equipped,", " ændrer %s, når den bæres,") % ", ".join(md)
+		if guild_names(item_id) == Lang.t("alle"):
+			t += _lt(" this is a non-Class Restricted Item that is usable by the following Guilds: ",
+				" og den er ikke begrænset til bestemte laug. Den kan bruges af disse laug: ")
+		else:
+			t += _lt(" this is a Class Restricted Item that is usable by the following Guilds: ",
+				" og den er begrænset til bestemte laug. Den kan bruges af disse laug: ")
 	else:
-		t += " this item is usable by the following Guilds: "
+		t += _lt(" this item is usable by the following Guilds: ", " og den kan bruges af disse laug: ")
 	t += ", ".join(gnames) + ".\n\n"
-	t += "It is estimated that all is known about this Item." if all else "It is estimated that almost everything is known about this Item."
+	if all:
+		t += _lt("It is estimated that all is known about this Item.", "Man ved alt om denne ting.")
+	else:
+		t += _lt("It is estimated that almost everything is known about this Item.", "Man ved næsten alt om denne ting.")
 	t += "\n\n"
 	if int(r.get("seen", 0)) > 0:
 		var from := String(r.get("from", ""))
-		t += "Reports have it that %d of these items have been found, the last one from a %s on level %s, %s\n" % [
-			int(r["seen"]), from if from != "" else "unknown monster", String(r.get("loc", "?")), _lib_ago(int(r.get("last", 0)))]
+		t += _lt("Reports have it that %d of these items have been found, the last one from a %s on level %s, %s\n",
+			"Ifølge rapporterne er %d af disse ting blevet fundet, den sidste fra %s på niveau %s, %s\n") % [
+			int(r["seen"]), from if from != "" else _lt("unknown monster", "et ukendt monster"), String(r.get("loc", "?")), _lib_ago(int(r.get("last", 0)))]
 	var who := String(r.get("who", ""))
-	t += "It is not known who first recorded this Item." if who == "" else "\"%s\" was the first to record this Item." % who
+	if who == "":
+		t += _lt("It is not known who first recorded this Item.", "Det vides ikke, hvem der først beskrev denne ting.")
+	else:
+		t += _lt("\"%s\" was the first to record this Item.", "\"%s\" var den første, der beskrev denne ting.") % who
 	return t

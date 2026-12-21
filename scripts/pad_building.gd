@@ -285,7 +285,7 @@ func _row_ctrl(i: int) -> Control:
 		h.add_child(tr)
 	var dim := bool(r.get("dim", false))
 	var col: Color = r.get("col", PadHud.DIM.darkened(0.25) if dim else PadHud.TEXT)
-	var l := UI.label(String(r.get("text", "")), 18, col)
+	var l := UI.label(Lang.msg(String(r.get("text", ""))), 18, col)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -296,7 +296,7 @@ func _row_ctrl(i: int) -> Control:
 		h.add_child(PadHud.glyph("◀▶", 13))
 	var sub := String(r.get("sub", ""))
 	if sub != "":
-		var sl := UI.label(sub, 16, Color(1.0, 0.83, 0.42) if not dim else PadHud.DIM)
+		var sl := UI.label(Lang.msg(sub), 16, Color(1.0, 0.83, 0.42) if not dim else PadHud.DIM)
 		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		h.add_child(sl)
@@ -341,7 +341,7 @@ func _show_sel() -> void:
 	else:
 		detail.visible = true
 		detail_box.visible = false
-		detail.text = String(dres)
+		detail.text = Lang.msg(String(dres))
 	detail_pic.texture = host.call("pad_detail_pic", tab, r) as Texture2D if host.has_method("pad_detail_pic") and not r.is_empty() else null
 	detail_pic.visible = detail_pic.texture != null and detail.visible
 	_actions = host.call("pad_actions", tab, r)
