@@ -11,6 +11,7 @@ extends Control
 ##   redraw: Callable()           tegner lister om efter et ikonvalg
 ##   title: bool                  hovedmenuen: opdateringer, logmappe og Mordor-data
 ##   check_now: Callable()        tjek for opdatering
+##   update: Callable()           opens the update window, when a newer version was found
 ##   upd_status: Callable() -> String
 ##   data_status: Callable() -> String
 ##   classic: Callable()          åbn det almindelige vindue (fx for at vælge mapper med musen)
@@ -228,7 +229,12 @@ func pad_rows(tab: String) -> Array:
 			if bool(ctx.get("title", false)):
 				var cn: Callable = ctx.get("check_now", Callable())
 				var us: Callable = ctx.get("upd_status", Callable())
-				out.append({"text": Updater._t("Check Now", "Tjek nu"), "key": "upd", "act": cn,
+				# A newer version was found: the same row now opens the update window.
+				var newer := bool(Updater.last_info.get("newer", false))
+				if newer:
+					cn = ctx.get("update", Callable())
+				out.append({"text": Updater._t("Update…", "Opdatér…") if newer else Updater._t("Check Now", "Tjek nu"),
+					"key": "upd", "act": cn,
 					"info": String(us.call()) if us.is_valid() else ""})
 				out.append(_toggle(Updater._t("Check at Start", "Tjek ved start"), Display.check_updates,
 					func(on: bool): Display.set_check_updates(on)))
