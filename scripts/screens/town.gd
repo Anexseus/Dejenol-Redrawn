@@ -955,17 +955,14 @@ func _party_options() -> void:
 	if not c.has("name"):
 		return
 	party_extra.add_child(UI.label("Default:", 13))
-	var modes := ["none", "fight", "defend"]
+	# Combat Setting kan også være en besværgelse, som så kastes hver runde (samme valg som Kampvalg under X).
+	var modes := CastMenu.combat_settings(c)
 	var opt := OptionButton.new()
 	opt.focus_mode = Control.FOCUS_NONE
 	for m in ["Nothing", "Fight", "Defend"]:
 		opt.add_item(m)
-	# Combat Setting kan også være en besværgelse, som så kastes hver runde.
-	for sid in Game.spells_for(c):
-		var t := String(DB.SPELLS[sid].get("type", ""))
-		if t in ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]:
-			modes.append("spell:" + String(sid))
-			opt.add_item("Spell - %s" % DB.SPELLS[sid]["name"])
+	for dm in modes.slice(3):
+		opt.add_item("Spell - %s" % DB.SPELLS[String(dm).substr(6)]["name"])
 	opt.select(maxi(0, modes.find(String(c.get("default_mode", "fight")))))
 	opt.item_selected.connect(func(i: int):
 		c["default_mode"] = modes[i]

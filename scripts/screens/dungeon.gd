@@ -3695,6 +3695,13 @@ func _spell_button() -> void:
 	CastMenu.open(self, _use_entry)
 
 
+## Kampvalg under X: en ny Combat Setting gælder straks i en kamp, der er i gang.
+func default_mode_changed(i: int) -> void:
+	if in_combat:
+		combat.call("default_changed", i)
+	_refresh_party()
+
+
 # --- Controller i dybet ----------------------------------------------------------
 ##   D-pad/venstre pind: op = frem, ned = tilbage, venstre/højre = drej
 ##   LB/RB: sidelæns          A: Fight i kamp / åbn kiste / trapper og handling

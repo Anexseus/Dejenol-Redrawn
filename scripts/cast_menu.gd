@@ -155,10 +155,14 @@ func pad_tabs() -> Array:
 		out.append(["items", Lang.t("Eliksirer og ting")])
 	if out.is_empty():
 		out.append(["spells", Lang.t("Besværgelser")])
+	if not Game.party.is_empty():
+		out.append(["combat", Lang.t("Kampvalg")])
 	return out
 
 
 func pad_rows(tab: String) -> Array:
+	if tab == "combat":
+		return _combat_rows()
 	var out := []
 	for i in entries.size():
 		var e: Dictionary = entries[i]
@@ -175,12 +179,16 @@ func pad_rows(tab: String) -> Array:
 
 
 func pad_message() -> String:
+	if pad != null and pad.tab == "combat":
+		return ""
 	return Lang.t("Ingen besværgelser eller eliksirer.") if entries.is_empty() else ""
 
 
-func pad_detail(_tab: String, r: Dictionary) -> Variant:
+func pad_detail(tab: String, r: Dictionary) -> Variant:
 	if r.is_empty():
 		return ""
+	if tab == "combat":
+		return _combat_detail(int(r["m"]))
 	var e: Dictionary = entries[int(r["i"])]
 	if String(e["kind"]) == "spell":
 		var c: Dictionary = Game.party[int(e["m"])]
@@ -188,8 +196,85 @@ func pad_detail(_tab: String, r: Dictionary) -> Variant:
 	return PadBuilding.item_card(String(e["id"]))
 
 
-func pad_actions(_tab: String, r: Dictionary) -> Array:
-	if r.is_empty():
+func pad_actions(tab: String, r: Dictionary) -> Array:
+	if r.is_empty() or tab == "combat":
 		return []
 	var i := int(r["i"])
 	return [["A", "Cast" if String(entries[i]["kind"]) == "spell" else "Use", _pick.bind(i)]]
+
+
+# --- Kampvalg (Combat Setting): hvad hver karakter gør, når monstrene angriber ----------
+
+## Typer, der kan være Combat Setting (som Party Options i byen). Kastes hver runde.
+const SETTING_SPELL_TYPES := ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]
+
+
+## Valgene for en karakter: "none", "fight", "defend" og "spell:<sid>" for hver kampbesværgelse.
+static func combat_settings(c: Dictionary) -> Array:
+	var out := ["none", "fight", "defend"]
+	for sid in Game.spells_for(c):
+		if String(DB.SPELLS[sid].get("type", "")) in SETTING_SPELL_TYPES:
+			out.append("spell:" + String(sid))
+	return out
+
+
+static func setting_label(dm: String) -> String:
+	if dm.begins_with("spell:"):
+		var sid := dm.substr(6)
+		var nm := String(DB.SPELLS[sid]["name"]) if DB.SPELLS.has(sid) else sid
+		return Lang.t("Kast %s") % nm
+	match dm:
+		"none":
+			return Lang.t("Intet")
+		"defend":
+			return Lang.t("Forsvar")
+	return Lang.t("Kæmp")
+
+
+## ◀▶ skifter karakterens Combat Setting (d = -1/1; m er bundet på, så den kommer sidst). Er kampen i gang, gælder det med det samme.
+func change_setting(d: int, m: int) -> void:
+	if m < 0 or m >= Game.party.size():
+		return
+	var c: Dictionary = Game.party[m]
+	var opts := combat_settings(c)
+	var i := opts.find(String(c.get("default_mode", "fight")))
+	if i < 0:
+		i = 1   # en glemt besværgelse: start fra Fight
+	c["default_mode"] = String(opts[posmod(i + d, opts.size())])
+	Game.save_game()
+	var host := get_parent()
+	if host != null and host.has_method("default_mode_changed"):
+		host.call("default_mode_changed", m)
+
+
+func _combat_rows() -> Array:
+	var out := []
+	for m in Game.party.size():
+		var c: Dictionary = Game.party[m]
+		var dm := String(c.get("default_mode", "fight"))
+		var r := {"text": String(c["name"]), "sub": setting_label(dm), "key": "combat:%d" % m, "m": m,
+			"adjust": change_setting.bind(m), "dim": not bool(c.get("alive", true))}
+		if dm.begins_with("spell:") and MordorPics.has_spell_icons():
+			r["icon_fn"] = MordorPics.spell_icon.bind(dm.substr(6))
+		out.append(r)
+	return out
+
+
+func _combat_detail(m: int) -> String:
+	if m < 0 or m >= Game.party.size():
+		return ""
+	var c: Dictionary = Game.party[m]
+	var cur := String(c.get("default_mode", "fight"))
+	var lines := ["[b]%s[/b]" % c["name"], "", Lang.t("Hvad karakteren gør af sig selv, når monstrene angriber:"), ""]
+	for dm in combat_settings(c):
+		var txt := setting_label(dm)
+		if String(dm).begins_with("spell:"):
+			var sid := String(dm).substr(6)
+			txt += "  (%d MP)" % Game.spell_cost(c, DB.SPELLS[sid])
+		lines.append(("[color=#ffd36b]▶ %s[/color]" if dm == cur else "   %s") % txt)
+	lines.append("")
+	if cur.begins_with("spell:"):
+		lines.append(Lang.t("Besværgelsen kastes hver runde. Kan den ikke kastes (fx for lidt mana eller anti-magi), slår karakteren i stedet."))
+	else:
+		lines.append(Lang.t("Vælg en besværgelse, hvis karakteren skal kaste den hver runde i kampen."))
+	return "\n".join(lines)
