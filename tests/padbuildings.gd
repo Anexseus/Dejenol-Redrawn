@@ -15,7 +15,8 @@ func _key(btn: int) -> void:
 	r.pressed = false
 	Input.parse_input_event(r)
 func _find_pb(n: Node) -> Node:
-	if n.has_method("_detail_vbar"):
+	# Kun en synlig: arket (X) har sin egen, skjulte PadBuilding liggende i byen.
+	if n.has_method("_detail_vbar") and (n as Control).is_visible_in_tree():
 		return n
 	for c in n.get_children():
 		var f := _find_pb(c)
@@ -51,6 +52,17 @@ func _run() -> void:
 	PadS.layout_pad = true
 	Gm.goto("town", {})
 	await _wait(20)
+	# X åbner karakterark og taske i byen; B lukker.
+	_key(JOY_BUTTON_X)
+	await _wait(6)
+	if not main.current.pad_sheet:
+		print("FEJL: X åbnede ikke karakterark og taske i byen")
+		ok = false
+	_key(JOY_BUTTON_B)
+	await _wait(6)
+	if main.current.pad_sheet:
+		print("FEJL: B lukkede ikke arket i byen")
+		ok = false
 	# Join med controller: Y åbner listen, A spørger om koden på tastaturet.
 	var bj: Dictionary = Gm.create_character("Bjorn", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
 	bj["pw"] = Gm.pw_hash("Q")

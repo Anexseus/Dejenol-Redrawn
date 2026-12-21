@@ -359,7 +359,7 @@ func _build_pad_town() -> void:
 	party_box = UI.vbox(0)
 	party_extra = UI.hbox(0)
 
-	# Karakterark og taske (L3): de samme vinduer som i det normale layout.
+	# Karakterark og taske (X eller L3): de samme vinduer som i det normale layout.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	sheets.changed_fn = _refresh_rest
@@ -378,7 +378,7 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Party"],
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["X", "Character & bag"], ["Y", "Party"],
 			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
@@ -390,7 +390,7 @@ func _refresh_pad_party() -> void:
 	PadHud.center_cards(pad_party)
 
 
-## L3: karakterark og taske frem/væk.
+## X (eller L3): karakterark og taske frem/væk.
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
 	city_grid.get_parent().visible = not pad_sheet
@@ -405,7 +405,7 @@ func _pad_toggle_sheet() -> void:
 	_pad_prompts()
 
 
-## Controllerens knapper, som main.gd ikke tager: L3 (ark), B (luk ark / afslut), LT/RT (karakter).
+## Controllerens knapper, som main.gd ikke tager: X/L3 (ark), B (luk ark / afslut), LT/RT (karakter).
 var _trig := {}
 
 
@@ -444,7 +444,9 @@ func _pad_town_input(event: InputEvent) -> bool:
 		return false
 	if pad_sheet and pad_sheet_ui.busy():
 		return false
-	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B):
+	# X åbner arket (i arket er X buffer, så det lukkes med B eller L3).
+	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B) \
+			or (not pad_sheet and b.button_index == JOY_BUTTON_X):
 		_pad_toggle_sheet()
 		return true
 	if pad_sheet and pad_sheet_ui.handle(event):
