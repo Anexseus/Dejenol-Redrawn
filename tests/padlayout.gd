@@ -322,12 +322,21 @@ func _run() -> void:
 	await _wait(10)
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_combat.png")
+	# No help line in the controller layout (the guide has the buttons), but with mouse and keyboard.
+	d.combat._show_actions()
+	if String(d.combat.prompt.text) != "":
+		print("FEJL: help line in the controller layout: " + d.combat.prompt.text)
+		ok = false
 	var mref: Array = d.combat.monsters
 	PadS.note_input(mm)
 	await _wait(90)
 	var d2 = main.current
 	if d2 == d or not d2.in_combat or not is_same(d2.combat.monsters, mref) or UIs.pad_ui:
 		print("FEJL: kampen fulgte ikke med over i mus-layoutet")
+		ok = false
+	d2.combat._show_actions()
+	if not String(d2.combat.prompt.text).contains("1-4"):
+		print("FEJL: no help line in the mouse layout: " + d2.combat.prompt.text)
 		ok = false
 	PadS.note_input(jb)
 	await _wait(90)

@@ -31,7 +31,8 @@ func _ready() -> void:
 	box.add_child(UI.wrap_label(
 		Lang.t("You are Dead. Du kan genoplives af morguen eller af en anden karakter, vente på ")
 		+ Lang.t("redning, eller spille en anden karakter. En anden karakter kan finde liget i dybet ")
-		+ Lang.t("(tryk P for at samle op) og bære det til morguen."), 16))
+		+ Lang.t("(tryk Y for at samle op) og bære det til morguen." if UI.pad_ui
+			else "(tryk P for at samle op) og bære det til morguen."), 16))
 	info = UI.wrap_label("", 16, UI.GOOD)
 	box.add_child(info)
 	var row := UI.hbox(8)

@@ -484,13 +484,23 @@ func _show_help() -> void:
 	var txt := (Lang.t("Opret en karakter med Create a Character, indlæs den med Load Character og tryk Run.\n\n")
 		+ Lang.t("Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ")
 		+ Lang.t("Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n")
-		+ Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
-		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ")
-		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n")
+		+ (_help_pad() if UI.pad_ui else _help_keys())
 		+ Lang.t("Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ")
 		+ Lang.t("morguen, eller hent liget med en anden karakter."))
 	dbox.add_child(UI.wrap_label(txt, 14))
 	_buttons([["Exit", _close]])
+
+
+func _help_pad() -> String:
+	return (Lang.t("Dybet: D-pad = gå/drej, LB/RB = sidelæns, A = trapper, åbn kiste og angrib, B = stop, Y = forsvar (i kamp) ")
+		+ Lang.t("eller saml lig op og læg det fra, X = besværgelser og ting, venstre pind = buffer-hjulet, LT = vælg monstergruppe (i kamp), ")
+		+ Lang.t("LT/RT = skift karakter, L3 = karakter og taske, R3 = lad andre slutte sig til.\n\n"))
+
+
+func _help_keys() -> String:
+	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
+		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ")
+		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n"))
 
 
 func _show_about() -> void:
