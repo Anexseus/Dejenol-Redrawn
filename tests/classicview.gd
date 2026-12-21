@@ -1,5 +1,5 @@
 extends SceneTree
-## Klassisk dybe-vindue som originalen: screenshot i klassisk og moderne.
+## Classic dungeon window like the original: screenshot in classic and modern.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

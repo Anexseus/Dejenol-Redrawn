@@ -1,5 +1,5 @@
 extends SceneTree
-## F8 skifter Modern UI i byen og i dybet; dybet tegnes om samme sted med beskederne.
+## F8 switches Modern UI in town and in the dungeon; the dungeon is redrawn in the same place with the messages.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

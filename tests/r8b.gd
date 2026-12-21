@@ -1,5 +1,5 @@
 extends SceneTree
-## Monstre med besværgelsesskoler kaster nu i kamp.
+## Monsters with spell schools now cast in combat.
 var logs := []
 func _initialize() -> void:
 	call_deferred("_run")

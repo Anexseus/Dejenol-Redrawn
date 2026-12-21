@@ -1,6 +1,6 @@
 extends SceneTree
-## "Equipment Counts for Item Stats": med indstillingen tæller båret udstyr med i tingenes
-## evnekrav (fx tomes: Int og Wis 10); uden den kun de naturlige evner, som originalen.
+## "Equipment Counts for Item Stats": with the setting, worn equipment counts toward the items'
+## stat requirements (for example tomes: Int and Wis 10); without it only the natural stats, like the original.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")
@@ -31,7 +31,7 @@ func _run() -> void:
 	_ok(G.equip_problem(c, "t_tome") == "", "til: Int 9 + 1 fra ringen kan læse")
 	c["ring"] = ""
 	_ok(G.equip_problem(c, "t_tome") != "", "til: uden ringen stadig for lav")
-	# En ting løfter ikke sig selv over sit eget krav.
+	# An item does not lift itself above its own requirement.
 	c["ring"] = "t_band"
 	_ok(G.equip_problem(c, "t_band", "", "ring") != "", "til: tingen tæller ikke med til sit eget krav")
 	_ok(G.equip_problem(c, "t_band", "ring") != "", "til: heller ikke når den tages på i samme plads")

@@ -1,5 +1,5 @@
 extends SceneTree
-## F8 i byen med en bygning åben: udseendet skifter, byen tegnes om, og bygningen åbnes igen.
+## F8 in town with a building open: the look changes, the town is redrawn, and the building is opened again.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -40,11 +40,11 @@ func _run() -> void:
 			root.get_viewport().get_texture().get_image().save_png("/tmp/shop_f8.png")
 		t2.close_popup()
 		await _wait(5)
-	# Uden bygning: kun byen tegnes om.
+	# Without a building: only the town is redrawn.
 	var t3 = main.current
 	await _key(KEY_F8)
 	print("no building: redrawn ", main.current != t3, " popup ", main.current.has_popup())
-	# Bygning lukkes stadig med Forlad (goto town uden redraw).
+	# A building is still closed with Leave (goto town without redraw).
 	Gm.goto("bank", {})
 	await _wait(10)
 	var t4 = main.current

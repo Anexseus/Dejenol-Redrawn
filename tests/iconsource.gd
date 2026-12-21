@@ -1,5 +1,5 @@
 extends SceneTree
-## Mordor II-ikoner og -portrætter kun i klassisk udseende; Modern UI bruger altid own_art/icons.
+## Mordor II icons and portraits only in the classic look; Modern UI always uses own_art/icons.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

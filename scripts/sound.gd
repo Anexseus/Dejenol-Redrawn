@@ -1,11 +1,11 @@
 extends Node
-## Lyd og musik fra spillerens egen Mordor-kopi (mappen MUSIC).
-##  - Lydeffekter: originalens WAV-filer, indlæst direkte fra disken.
-##  - Musik: originalens MIDI-filer, spillet med SoundFont'en GeneralUser GS (fri licens,
-##    ligger i soundfont/). Hvert nummer laves én gang til lyd og gemmes i user://.
-##    Har spilleren selv optagelser (music/midi_*.ogg ved siden af exe'en eller i user://music),
-##    bruges de i stedet.
-## Findes filerne ikke, er spillet bare stille.
+## Sound and music from the player's own Mordor copy (the MUSIC folder).
+##  - Sound effects: the original's WAV files, loaded directly from disk.
+##  - Music: the original's MIDI files, played with the SoundFont GeneralUser GS (free license,
+##    in soundfont/). Each track is made into audio once and saved in user://.
+##    If the player has their own recordings (music/midi_*.ogg next to the exe or in user://music),
+##    they are used instead.
+## If the files are not found, the game is just silent.
 
 const SETTINGS_PATH := "user://sound.json"
 
@@ -13,7 +13,7 @@ var music_on := true
 var sfx_on := true
 var music_volume := 0.8
 var sfx_volume := 0.9
-## Originalens "No HELP Sound", og vores egen til MESSAGE-lyden ved hver ny besked.
+## The original's "No HELP Sound", and our own for the MESSAGE sound at each new message.
 var help_on := true
 var message_on := true
 
@@ -23,13 +23,13 @@ var _sfx_players: Array = []
 var _next_sfx := 0
 
 var _music_player: AudioStreamPlayer
-## Originalens mciMusic.Tag: det nummer, der sidst blev åbnet. Det spilles ikke igen, før
-## afspilleren lukkes (No Music, fn19DC), heller ikke når det er spillet færdigt (sub063F,
+## The original's mciMusic.Tag: the track that was last opened. It is not played again until
+## the player is closed (No Music, fn19DC), not even when it has finished playing (sub063F,
 ## MUSIC.BAS:433-469 via OpenDejenol MusicTrack.cs).
 var _track := ""
 var _music_timer: Timer
 
-## Numrene i originalens tabel gv2164 (sub10AB, MUSIC.BAS:401-422), nummer 0 til 7.
+## The tracks in the original's table gv2164 (sub10AB, MUSIC.BAS:401-422), number 0 to 7.
 const TRACK_TABLE := ["CITY", "MAIN", "DUNGEON", "INTRO", "GENERAL", "GEN2", "GEN3", "THEME"]
 
 
@@ -44,7 +44,7 @@ func _ready() -> void:
 	_music_player.bus = _music_bus()
 	add_child(_music_player)
 	_remove_old_cache()
-	# timMusic (FRMMAIN.BAS:291-303): hvert 10. sekund vælges et nyt nummer, hvis intet spiller.
+	# timMusic (FRMMAIN.BAS:291-303): every 10th second a new track is chosen if nothing is playing.
 	_music_timer = Timer.new()
 	_music_timer.wait_time = 10.0
 	_music_timer.autostart = true
@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(_music_timer)
 
 
-# --- Indstillinger --------------------------------------------------------
+# --- Settings --------------------------------------------------------
 
 func _load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH):
@@ -85,7 +85,7 @@ func set_music(on: bool) -> void:
 		music("THEME")
 
 
-## Lydstyrke 0-1. Musikken ændres med det samme; lydeffekter fra næste lyd.
+## Volume 0-1. The music changes right away; sound effects from the next sound.
 func set_music_volume(v: float) -> void:
 	music_volume = clampf(v, 0.0, 1.0)
 	if _music_player:
@@ -103,7 +103,7 @@ func set_sfx(on: bool) -> void:
 	save_settings()
 
 
-## Hvor ligger lydfilerne? (Mordor-mappen fra importen, eller dens MUSIC-undermappe.)
+## Where are the sound files? (The Mordor folder from the import, or its MUSIC subfolder.)
 func _music_folder() -> String:
 	var src := String(DB.data_root())
 	if src == "":
@@ -131,9 +131,9 @@ func _find(name: String) -> String:
 	return ""
 
 
-# --- Lydeffekter -------------------------------------------------------------
+# --- Sound effects -------------------------------------------------------------
 
-## Afspil en af originalens lyde, fx play("HIT"). Ukendte navne ignoreres.
+## Play one of the original's sounds, for example play("HIT"). Unknown names are ignored.
 func play(name: String) -> void:
 	if not sfx_on:
 		return
@@ -183,7 +183,7 @@ static func _parse_wav(b: PackedByteArray) -> AudioStreamWAV:
 	s.mix_rate = rate
 	s.stereo = channels == 2
 	if bits == 8:
-		# WAV gemmer 8 bit uden fortegn, Godot vil have med fortegn.
+		# WAV stores 8 bit unsigned, Godot wants signed.
 		for i in data.size():
 			data[i] = (data[i] + 128) & 255
 		s.format = AudioStreamWAV.FORMAT_8_BITS
@@ -193,18 +193,18 @@ static func _parse_wav(b: PackedByteArray) -> AudioStreamWAV:
 	return s
 
 
-# --- Musik ---------------------------------------------------------------------
-# MIDI-numrene omsættes én gang til lyd i en baggrundstråd med SoundFont'en (Sf2Render)
-# og gemmes i user://, så det kun sker én gang. Mangler SoundFont'en, bruges den lille
-# indbyggede synth (render_midi) som nødløsning.
+# --- Music ---------------------------------------------------------------------
+# The MIDI tracks are converted once to audio in a background thread with the SoundFont (Sf2Render)
+# and saved in user://, so it only happens once. If the SoundFont is missing, the small
+# built-in synth (render_midi) is used as a fallback.
 
 const MUSIC_RATE := 11025
 const SOUNDFONT := "res://soundfont/GeneralUser-GS.sf2"
-## Skift dette, når lyden fra Sf2Render ændres, så gamle filer i user:// laves om.
+## Change this when the sound from Sf2Render changes, so old files in user:// are remade.
 const CACHE_TAG := "sf2v1"
-## Optagelser af numrene (fx spillerens egne, lavet med FluidSynth og GeneralUser GS).
-## De ligger ikke i repoet; de findes i res://music ved en lokal bygning, eller i en
-## music-mappe ved siden af exe'en eller i user://music.
+## Recordings of the tracks (for example the player's own, made with FluidSynth and GeneralUser GS).
+## They are not in the repo; they are in res://music in a local build, or in a
+## music folder next to the exe or in user://music.
 const MP3_TRACKS := {
 	"THEME": "res://music/midi_theme.ogg",
 	"CITY": "res://music/midi_town.ogg",
@@ -219,18 +219,18 @@ const MP3_TRACKS := {
 var _rendered := {}
 var _thread: Thread
 var _soundfont: SoundFont2
-## Nummeret, der venter på at blive lavet til lyd (tomt, hvis intet venter).
+## The track waiting to be made into audio (empty if nothing is waiting).
 var _waiting := ""
 
 
-## Spil et af originalens MIDI-numre én gang, fx music("CITY") (sub063F). Som i originalen
-## looper nummeret ikke, og det samme nummer som sidst spilles ikke igen; når det er slut,
-## vælger _tick_music et nyt. Bruger Sound Canvas-udgaven (…SC.MID) hvis den findes.
+## Play one of the original's MIDI tracks once, for example music("CITY") (sub063F). As in the original
+## the track does not loop, and the same track as last time is not played again; when it is over,
+## _tick_music picks a new one. Uses the Sound Canvas version (…SC.MID) if it exists.
 func music(track: String) -> void:
 	if not music_on or track == _track:
 		return
 	_track = track
-	# Færdige optagelser af numrene går forud for alt andet.
+	# Finished recordings of the tracks come before everything else.
 	var rec := recording(track)
 	if rec != null:
 		_play(rec, false)
@@ -249,13 +249,13 @@ func music(track: String) -> void:
 		return
 	_waiting = track
 	if _thread != null and _thread.is_started():
-		# Tråden laver et andet nummer klar; når den er færdig, tager _render_done dette.
+		# The thread is preparing another track; when it is done, _render_done takes this one.
 		return
 	_begin_render(track, path)
 
 
-## En optagelse af nummeret: music/midi_*.ogg ved siden af exe'en, i user://music eller i
-## projektet (lokal bygning). Null, hvis der ikke er nogen.
+## A recording of the track: music/midi_*.ogg next to the exe, in user://music or in
+## the project (local build). Null if there is none.
 func recording(track: String) -> AudioStream:
 	var res := String(MP3_TRACKS.get(track, ""))
 	if res == "":
@@ -317,8 +317,8 @@ func _render_done(track: String, stream: AudioStreamWAV) -> void:
 		_prefetch_next()
 
 
-## Lav de andre numre klar i baggrunden, ét ad gangen, så der ikke skal ventes, når de
-## skal spilles. Kun med SoundFont'en (den lille synth er hurtig nok i forvejen).
+## Prepare the other tracks in the background, one at a time, so there is no waiting when they
+## are to be played. Only with the SoundFont (the small synth is fast enough already).
 func _prefetch_next() -> void:
 	if _soundfont == null or not _soundfont.ok:
 		_soundfont = null
@@ -331,13 +331,13 @@ func _prefetch_next() -> void:
 		if path != "":
 			_begin_render(tr, path)
 			return
-	# Alt er klar; SoundFont'en (32 MB) behøver ikke blive i hukommelsen.
+	# Everything is ready; the SoundFont (32 MB) does not need to stay in memory.
 	_soundfont = null
 
 
-## sub1A50 (MUSIC.BAS:79-97): uden gruppe i spil THEME; ellers 26 % chance for det nummer,
-## der lige er slut (som så afvises, så der er stille til næste gang); i byen CITY; i dybet
-## et tilfældigt af nummer 1-7 (MAIN, DUNGEON, INTRO, GENERAL, GEN2, GEN3, THEME).
+## sub1A50 (MUSIC.BAS:79-97): without a party in play THEME; otherwise a 26 % chance of the track
+## that just ended (which is then refused, so there is silence until next time); in town CITY; in the dungeon
+## a random one of tracks 1-7 (MAIN, DUNGEON, INTRO, GENERAL, GEN2, GEN3, THEME).
 static func next_track(tag: String, in_play: bool, in_dungeon: bool, r: RandomNumberGenerator) -> String:
 	if not in_play:
 		return "THEME"
@@ -351,7 +351,7 @@ static func next_track(tag: String, in_play: bool, in_dungeon: bool, r: RandomNu
 var _music_rng := RandomNumberGenerator.new()
 
 
-## timMusic_Timer: kun med musik slået til, uden pause og når intet spiller.
+## timMusic_Timer: only with music turned on, not paused and when nothing is playing.
 func _tick_music() -> void:
 	if not music_on or get_tree().paused or _music_player.playing:
 		return
@@ -367,7 +367,7 @@ func _cache_path(track: String) -> String:
 	return "user://music_%s_%s.wav" % [CACHE_TAG, track.to_lower()]
 
 
-## Den gamle synths filer (user://music_city.wav osv.) bruges ikke mere.
+## The old synth's files (user://music_city.wav etc.) are no longer used.
 func _remove_old_cache() -> void:
 	var dir := DirAccess.open("user://")
 	if dir == null:
@@ -377,7 +377,7 @@ func _remove_old_cache() -> void:
 			dir.remove(f)
 
 
-## Bussen "Music" med lidt rumklang (som FluidSynth lægger på), sendt videre til Master.
+## The "Music" bus with a little reverb (as FluidSynth adds), sent on to Master.
 static func _music_bus() -> String:
 	if AudioServer.get_bus_index("Music") >= 0:
 		return "Music"
@@ -411,10 +411,10 @@ func _load_cached(track: String) -> AudioStreamWAV:
 	return s
 
 
-## Angrebslyd ud fra monsterklasse (sub0D35, MODULE9.BAS:466). Klasserne: 0 Humanoid,
+## Attack sound by monster class (sub0D35, MODULE9.BAS:466). The classes: 0 Humanoid,
 ## 1 Cleanup, 2 Demon, 3 Devil, 4 Elemental, 5 Reptile, 6 Dragon, 7 Animal, 8 Insect,
 ## 9 Undead, 10 Aquatic, 11 Giant, 12 Mythical, 13 Lycanthrope, 14 Thief, 15 Mage,
-## 16 Warrior, 17 Indigini. Dyr med billede 18 er fugle; Asmodeus har sin egen lyd.
+## 16 Warrior, 17 Indigini. Animals with picture 18 are birds; Asmodeus has his own sound.
 const CRY := {0: "GOBLIN", 1: "SLIME", 2: "DEMON", 3: "DEVIL", 4: "SLIME", 5: "SNAKE",
 	6: "DRAGON", 7: "DOG", 8: "BUG", 9: "UNDEAD", 10: "WATERD", 11: "GIANT", 12: "MYTHIC",
 	13: "LYCAN", 14: "GOBLIN", 15: "MAGE", 16: "WARRIOR", 17: "PLANTATT"}
@@ -433,7 +433,7 @@ func monster_cry(m: Dictionary, boss: bool = false) -> void:
 		play(String(CRY[t]))
 
 
-## Dødslyd (sub0CB7, MODULE9.BAS:94).
+## Death sound (sub0CB7, MODULE9.BAS:94).
 func monster_death(m: Dictionary) -> void:
 	var t := int(m.get("mtype", 0))
 	match t:
@@ -461,7 +461,7 @@ func set_message(on: bool) -> void:
 	save_settings()
 
 
-## MESSAGE.WAV ved hver ny linje i beskedvinduet (sub085B).
+## MESSAGE.WAV at each new line in the message window (sub085B).
 func ding() -> void:
 	if message_on:
 		play("MESSAGE")
@@ -472,7 +472,7 @@ func _start(stream: AudioStreamWAV) -> void:
 	_play(stream, true)
 
 
-## Spil et nummer. Rumklangen er kun til de numre, vi selv har lavet (optagelserne har den).
+## Play a track. The reverb is only for the tracks we made ourselves (the recordings have it).
 func _play(stream: AudioStream, reverb: bool) -> void:
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = false
@@ -490,7 +490,7 @@ func music_playing() -> bool:
 	return _music_player.playing
 
 
-## fn19DC: afspilleren stoppes og lukkes, og mærket tømmes.
+## fn19DC: the player is stopped and closed, and the tag is cleared.
 func _stop_music() -> void:
 	_music_player.stop()
 	_track = ""
@@ -513,7 +513,7 @@ static func _varlen(b: PackedByteArray, pos: Array) -> int:
 	return v
 
 
-## Læs MIDI-filen og returnér tonerne: [start, slut, kanal, tone, styrke, instrument].
+## Read the MIDI file and return the notes: [start, end, channel, note, velocity, instrument].
 static func midi_notes(b: PackedByteArray) -> Array:
 	if b.size() < 14 or b.slice(0, 4).get_string_from_ascii() != "MThd":
 		return []
@@ -618,8 +618,8 @@ static func midi_notes(b: PackedByteArray) -> Array:
 	return notes
 
 
-## Hvilken grundlyd et General MIDI-instrument får: 0 trekant, 1 sinus, 2 orgel,
-## 3 savtak, 4 firkant, 5 trommer. Og om tonen klinger ud af sig selv.
+## Which base sound a General MIDI instrument gets: 0 triangle, 1 sine, 2 organ,
+## 3 sawtooth, 4 square, 5 drums. And whether the note dies away by itself.
 static func _wave_for(program: int, ch: int) -> Array:
 	if ch == 9:
 		return [5, 9.0]

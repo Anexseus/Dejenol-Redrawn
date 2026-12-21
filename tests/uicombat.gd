@@ -1,5 +1,5 @@
 extends SceneTree
-## F8 midt i en kamp: kampen fortsætter på den nye skærm med samme monstre og tilstand.
+## F8 in the middle of a fight: the fight continues on the new screen with the same monsters and state.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

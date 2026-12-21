@@ -1,22 +1,22 @@
 class_name Sf2Render
 extends RefCounted
-## Spiller et MIDI-nummer igennem en SoundFont (SoundFont2) og giver lyden tilbage som én
-## AudioStreamWAV (16 bit stereo). Det sker én gang i en baggrundstråd; Sound gemmer
-## resultatet i user://, så det ikke skal gøres igen.
+## Plays a MIDI track through a SoundFont (SoundFont2) and gives the sound back as one
+## AudioStreamWAV (16 bit stereo). It happens once in a background thread; Sound saves
+## the result in user://, so it does not have to be done again.
 ##
-## Med: programskift, trommer på kanal 10, kanalvolumen (CC7) og expression (CC11) undervejs,
-## panorering (CC10), sustain-pedal (CC64), lydstyrke- og modulationskurver (ADSR),
-## lavpasfilter, loops i samples og exclusive class (fx hi-hat). Rumklang lægges på, når
-## lyden spilles (bussen "Music" i Sound).
+## Included: program changes, drums on channel 10, channel volume (CC7) and expression (CC11) along the way,
+## panning (CC10), sustain pedal (CC64), volume and modulation envelopes (ADSR),
+## low-pass filter, loops in samples and exclusive class (for example hi-hat). Reverb is added when
+## the sound is played (the "Music" bus in Sound).
 
 const RATE := 32000
-## En stemme slutter, når den er så svag (ca. -80 dB).
+## A voice ends when it is this weak (about -80 dB).
 const SILENT := 0.0001
-## Længste udklang efter en tone (sekunder), så en meget lang release ikke tager evigheder.
+## Longest release after a note (seconds), so a very long release does not take forever.
 const MAX_RELEASE := 6.0
 
 
-## Hele nummeret. Giver null, hvis filen ikke er en MIDI-fil, eller SoundFont'en mangler.
+## The whole track. Returns null if the file is not a MIDI file, or the SoundFont is missing.
 static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 	if sf == null or not sf.ok:
 		return null
@@ -27,7 +27,7 @@ static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 	var curves: Array = song["gain"]
 	var pans: Array = song["pan"]
 
-	# Stemmerne: én pr. SoundFont-zone, der passer til tonen.
+	# The voices: one per SoundFont zone that matches the note.
 	var voices := []
 	for nt in notes:
 		var ch := int(nt[2])
@@ -38,7 +38,7 @@ static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 			voices.append({"v": v, "start": float(nt[0]), "end": float(nt[1]), "ch": ch,
 				"key": int(nt[3]), "vel": int(nt[4]), "excl": int(g.get(SoundFont2.G_EXCLUSIVE, 0)),
 				"cut": -1.0, "pan": _pan_at(pans[ch], float(nt[0]))})
-	# Exclusive class: en ny tone i samme klasse (og kanal) stopper den forrige med det samme.
+	# Exclusive class: a new note in the same class (and channel) stops the previous one right away.
 	var last_excl := {}
 	voices.sort_custom(func(a, b): return float(a["start"]) < float(b["start"]))
 	for v in voices:
@@ -62,8 +62,8 @@ static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 		song_end = maxf(song_end, float(nt[1]))
 	var total := int((song_end + 2.0) * RATE)
 
-	# Hver forskellig stemme (zone, tone, styrke, længde) regnes kun én gang, og de regnes
-	# på flere kerner på én gang.
+	# Each different voice (zone, note, velocity, length) is only calculated once, and they are calculated
+	# on several cores at once.
 	var keys := {}
 	var jobs := []
 	for v in voices:
@@ -91,8 +91,8 @@ static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 	var task := WorkerThreadPool.add_group_task(render_job, jobs.size(), -1, true, "sf2 voices")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 
-	# Miksen deles i stykker, som også laves på flere kerner; hvert stykke har sine egne
-	# buffere, så trådene ikke skriver det samme sted.
+	# The mix is split into pieces, which are also made on several cores; each piece has its own
+	# buffers, so the threads do not write to the same place.
 	var used := 0
 	for v in voices:
 		used = maxi(used, int(v["i0"]) + (bufs[int(v["job"])] as PackedFloat32Array).size())
@@ -149,11 +149,11 @@ static func render(midi: PackedByteArray, sf: SoundFont2) -> AudioStreamWAV:
 	return stream
 
 
-## Læg en stemme ind i et stykke af miksen (sample c0 til c1), ganget med kanalens lydstyrke,
-## som kan ændre sig undervejs. curve: [[sekund, gain], ...] sorteret efter tid.
+## Add a voice into a piece of the mix (sample c0 to c1), multiplied by the channel's volume,
+## which can change along the way. curve: [[second, gain], ...] sorted by time.
 static func _mix(left: PackedFloat32Array, right: PackedFloat32Array, c0: int, buf: PackedFloat32Array,
 		i0: int, a: int, b: int, gl: float, gr: float, curve: Array) -> void:
-	# a..b er det stykke af stemmen (indeks i buf), der falder inden for miksens stykke.
+	# a..b is the piece of the voice (index in buf) that falls within the mix's piece.
 	var seg := 0
 	var t0 := float(i0 + a) / RATE
 	while seg + 1 < curve.size() and float(curve[seg + 1][0]) <= t0:
@@ -187,16 +187,16 @@ static func _pan_at(list: Array, t: float) -> float:
 
 
 static func _tc(v: float) -> float:
-	## Timecents -> sekunder.
+	## Timecents -> seconds.
 	return pow(2.0, float(v) / 1200.0)
 
 
-## Én tone fra én zone, mono, med lydstyrke-kurve, tonehøjde og filter.
+## One note from one zone, mono, with volume envelope, pitch and filter.
 static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, dur: float,
 		cut: bool) -> PackedFloat32Array:
 	var g: Dictionary = (voice["gens"] as Dictionary).duplicate()
-	# Modulatorer, der afhænger af tonen (anslag og tonehøjde), lægges til generatorerne.
-	# Dæmpningen holdes for sig, fordi kun generatorens del ganges med 0,4.
+	# Modulators that depend on the note (velocity and pitch) are added to the generators.
+	# The attenuation is kept separate, because only the generator's part is multiplied by 0.4.
 	var gv := int(voice["gens"].get(SoundFont2.G_VELOCITY, -1))
 	var mv := SoundFont2.mod_values(voice.get("mods", []), gv if gv >= 0 else vel, key)
 	for k in mv:
@@ -224,11 +224,11 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 		+ float(info["corr"])
 	var step := pow(2.0, cents / 1200.0) * float(info["rate"]) / RATE
 
-	# Lydstyrke: dæmpning (generatoren ×0,4 som FluidSynth) plus anslaget via modulatorerne.
+	# Volume: attenuation (the generator ×0.4 like FluidSynth) plus the velocity via the modulators.
 	var att := 0.4 * float(g.get(SoundFont2.G_ATTENUATION, 0)) + float(mv.get(SoundFont2.G_ATTENUATION, 0.0))
 	var amp := pow(10.0, -maxf(0.0, att) / 200.0) * 0.3
 
-	# Lydstyrkekurven (spec 8.1.2): delay, attack (lineært), hold, decay og release i dB.
+	# The volume envelope (spec 8.1.2): delay, attack (linear), hold, decay and release in dB.
 	var kd := 60 - key
 	var delay := int(_tc(int(g[SoundFont2.G_VOLENV_DELAY])) * RATE)
 	var attack := maxi(1, int(_tc(int(g[SoundFont2.G_VOLENV_ATTACK])) * RATE))
@@ -239,11 +239,11 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 	var release_t := minf(_tc(int(g[SoundFont2.G_VOLENV_RELEASE])), MAX_RELEASE)
 	if cut:
 		release_t = 0.005
-	# I decay og release falder lyden 100 dB på den angivne tid (som FluidSynth).
+	# In decay and release the sound drops 100 dB over the given time (like FluidSynth).
 	var decay_k := pow(10.0, -1000.0 / 200.0 / maxf(1.0, decay_t * RATE))
 	var release_k := pow(10.0, -1000.0 / 200.0 / maxf(1.0, release_t * RATE))
 
-	# Modulationskurven (til filteret): 0..1.
+	# The modulation envelope (for the filter): 0..1.
 	var to_fc := float(g.get(SoundFont2.G_MODENV_TO_FC, 0))
 	var fc := float(g.get(SoundFont2.G_FILTER_FC, 13500))
 	var use_filter := (fc < 13490.0 or absf(to_fc) > 0.0) 
@@ -267,7 +267,7 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 	var y1 := 0.0
 	var y2 := 0.0
 
-	# Lydstyrkekurven regnes først som en tabel, i enkle løkker pr. fase.
+	# The volume envelope is first calculated as a table, in simple loops per phase.
 	var on := int(dur * RATE)
 	var max_len := on + int((release_t + 0.05) * RATE) + delay
 	var env := PackedFloat32Array()
@@ -292,7 +292,7 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 	while n < on:
 		env[n] = e
 		n += 1
-	# Release fra det niveau, kurven nåede. Slut, når tonen ikke kan høres længere.
+	# Release from the level the envelope reached. Done when the note can no longer be heard.
 	var quiet := SILENT / maxf(amp, 0.000001)
 	while n < max_len and e > quiet:
 		e *= release_k
@@ -320,7 +320,7 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 		out.resize(n)
 		return out
 
-	# Med filter: koefficienterne følger modulationskurven og regnes for hver 32. sample.
+	# With filter: the coefficients follow the modulation envelope and are calculated every 32nd sample.
 	var m_env := 0.0
 	var m_rel_from := 0.0
 	while n < env_len:
@@ -369,10 +369,10 @@ static func render_voice(sf: SoundFont2, voice: Dictionary, key: int, vel: int, 
 	return out
 
 
-## MIDI-filen som toner og kanalkurver.
-## notes: [start, slut, kanal, tone, styrke, program] i sekunder.
-## gain: pr. kanal [[sekund, gain], ...] fra CC7 og CC11.
-## pan: pr. kanal [[sekund, -500..500], ...] fra CC10.
+## The MIDI file as notes and channel curves.
+## notes: [start, end, channel, note, velocity, program] in seconds.
+## gain: per channel [[second, gain], ...] from CC7 and CC11.
+## pan: per channel [[second, -500..500], ...] from CC10.
 static func parse_midi(b: PackedByteArray) -> Dictionary:
 	var result := {"notes": [], "gain": [], "pan": []}
 	for c in 16:
@@ -519,7 +519,7 @@ static func parse_midi(b: PackedByteArray) -> Dictionary:
 	return result
 
 
-## CC7 og CC11 som standard-modulatorerne: konkav, op til 96 dB dæmpning.
+## CC7 and CC11 like the default modulators: concave, up to 96 dB attenuation.
 static func _cc_gain(v: int) -> float:
 	return pow(10.0, -960.0 * SoundFont2.concave(1.0 - v / 127.0) / 200.0)
 

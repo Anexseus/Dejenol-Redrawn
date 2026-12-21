@@ -1,6 +1,6 @@
 shader_type spatial;
-// Et hul i gulvet: en grube (kind 0) med ujævn, brudt kant, eller en skakt (kind 1),
-// rund med en ring af kantsten. Indeni bliver det sort nedad, så hullet ser dybt ud.
+// A hole in the floor: a pit (kind 0) with an uneven, broken edge, or a chute (kind 1),
+// round with a ring of curb stones. Inside it turns black downward, so the hole looks deep.
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform int kind = 0;
@@ -36,19 +36,19 @@ void fragment() {
 	vec3 col;
 	float alpha = 1.0;
 	if (r < hole_r) {
-		// ned i mørket: en smal, lysere inderkant og så sort
+		// down into the darkness: a narrow, lighter inner edge and then black
 		float t = clamp((hole_r - r) / 0.22, 0.0, 1.0);
 		vec3 wall = vec3(0.16, 0.13, 0.11) * (0.7 + 0.5 * vnoise(q * 9.0 + seed));
 		col = mix(wall, vec3(0.0), smoothstep(0.0, 1.0, t));
 	} else {
 		float u = (r - hole_r) / (edge - hole_r);
 		if (kind == 0) {
-			// brudte sten og grus, der falmer ud i gulvet
+			// broken stones and gravel that fade out into the floor
 			float n = vnoise(q * 14.0 + seed);
 			col = vec3(0.30, 0.26, 0.22) * (0.6 + 0.6 * n);
 			alpha = (1.0 - u) * smoothstep(0.25, 0.6, n + 0.4 * (1.0 - u));
 		} else {
-			// kantsten: blokke rundt om skakten
+			// curb stones: blocks around the chute
 			float blocks = step(0.08, fract(a / 6.2832 * 14.0));
 			float n = vnoise(q * 10.0 + seed);
 			col = vec3(0.42, 0.38, 0.33) * (0.75 + 0.35 * n) * mix(0.45, 1.0, blocks);

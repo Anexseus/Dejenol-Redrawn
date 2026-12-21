@@ -1,5 +1,5 @@
 extends SceneTree
-## Typefiguren bruges kun, hvor den passer; venlige monstre står på gulvet.
+## The type figure is only used where it fits; friendly monsters stand on the floor.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -45,7 +45,7 @@ func _run() -> void:
 	for c in d.rig.get_children():
 		if c.get_script() != null and String(c.get_script().resource_path).ends_with("monster_sprites_3d.gd"):
 			m3 = c
-	# kamp 1: kobolden dør, og kampen slutter
+	# fight 1: the kobold dies, and the fight ends
 	var m1: Dictionary = kb.duplicate(true)
 	m1["alive"] = true; m1["grp"] = 0; m1["hp"] = 5; m1["engaged"] = true
 	d._start_combat([m1], false)
@@ -56,7 +56,7 @@ func _run() -> void:
 	m1["alive"] = false
 	cb._end("win")
 	await _wait(3)
-	# kamp 2 lige efter
+	# fight 2 right after
 	var m2: Dictionary = kb.duplicate(true)
 	m2["alive"] = true; m2["grp"] = 0; m2["hp"] = 5; m2["engaged"] = true
 	d._start_combat([m2], false)

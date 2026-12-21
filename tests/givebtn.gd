@@ -1,5 +1,5 @@
 extends SceneTree
-## Give to-knappen ved Equip/Use/Drop/Info.
+## The Give to button by Equip/Use/Drop/Info.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

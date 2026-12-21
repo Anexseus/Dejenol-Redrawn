@@ -1,5 +1,5 @@
 extends SceneTree
-## Mordor-data direkte fra installeren (Tarma InstallMate: LZMA-strøm) – sammenlign med de kendte filer.
+## Mordor data directly from the installer (Tarma InstallMate: LZMA stream); compare with the known files.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

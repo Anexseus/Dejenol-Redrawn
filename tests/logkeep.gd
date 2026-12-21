@@ -1,5 +1,5 @@
 extends SceneTree
-## Beskederne overlever et niveauskift.
+## The messages survive a level change.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

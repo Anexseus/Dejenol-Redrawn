@@ -1,15 +1,15 @@
 class_name OptionsDialog
 extends CenterContainer
-## Options-vinduet inde i spillet (by og dybet): musik, lydeffekter, skærm og sprog.
-## Spillet står stille, mens vinduet er åbent. Mordor-data kan kun skiftes fra hovedmenuen.
+## The Options window inside the game (town and dungeon): music, sound effects, display and language.
+## The game stands still while the window is open. Mordor data can only be changed from the main menu.
 
 var on_lang: Callable
 var allow_lang := true
-## Kaldes med det ønskede Modern UI (on: bool) i stedet for at skifte selv. Ellers bruges on_lang.
+## Called with the wanted Modern UI (on: bool) instead of switching itself. Otherwise on_lang is used.
 var on_ui: Callable
 
 
-## Åbn vinduet oven på `parent`. `on_lang` kaldes efter et sprogskift (fx for at tegne byen igen).
+## Open the window on top of `parent`. `on_lang` is called after a language change (for example to redraw the town).
 static func open(parent: Control, allow_language: bool = true, lang_cb: Callable = Callable()) -> OptionsDialog:
 	var d := OptionsDialog.new()
 	d.allow_lang = allow_language
@@ -55,7 +55,7 @@ func _ready() -> void:
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
 
-	# Rettelser af fejl i originalen (alle fra som standard), i deres egen gruppe under musikken.
+	# Fixes for bugs in the original (all off by default), in their own group below the music.
 	var gf := UI.group("Original Bugs")
 	left.add_child(gf)
 	UI.group_body(gf).add_child(Display.bug_fix_checks(1))
@@ -97,10 +97,10 @@ func _ready() -> void:
 		_redraw_lists())
 	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
 	bd.add_child(op)
-	# I byen bygges skærmen om med det samme; i dybet sker det, når man går op i byen.
+	# In town the screen is rebuilt right away; in the dungeon it happens when you go up to town.
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		if on_ui.is_valid():
-			# Skærmen bestemmer selv, hvornår skiftet sker (i kamp: bagefter).
+			# The screen decides itself when the switch happens (in combat: afterwards).
 			close()
 			on_ui.call(on)
 			return
@@ -142,7 +142,7 @@ func _ready() -> void:
 
 	var row := UI.hbox(8)
 	body.add_child(row)
-	# Vinduerne i byen og dybet kan flyttes og trækkes større; her sættes de tilbage.
+	# The windows in town and the dungeon can be moved and dragged larger; here they are put back.
 	row.add_child(UI.access(UI.button("Reset Windows", func():
 		WinLayout.reset_all(get_tree()), 160), "w"))
 	var sp := Control.new()
@@ -151,7 +151,7 @@ func _ready() -> void:
 	row.add_child(UI.access(UI.button("OK", close, 110), "o"))
 
 
-## Controller-udgaven: faner og lister (PadOptions) over hele skærmen.
+## The controller version: tabs and lists (PadOptions) over the whole screen.
 func _build_pad() -> void:
 	var po := PadOptions.make({
 		"close": close,
@@ -174,7 +174,7 @@ func _build_pad() -> void:
 
 func close() -> void:
 	get_tree().paused = false
-	# Form_Unload (FRMOPTIO.BAS:376-387): THEME, hvis intet nummer spiller.
+	# Form_Unload (FRMOPTIO.BAS:376-387): THEME, if no track is playing.
 	if Sound.music_on and not Sound.music_playing():
 		Sound.music("THEME")
 	queue_free()
@@ -232,7 +232,7 @@ func _slider(title: String, value: float, cb: Callable) -> Control:
 	return row
 
 
-## Ikonvalgene ses med det samme: karaktervinduets lister (by og dybet) tegnes om.
+## The icon choices show right away: the character window's lists (town and dungeon) are redrawn.
 func _redraw_lists() -> void:
 	var scr := get_parent()
 	if scr == null:

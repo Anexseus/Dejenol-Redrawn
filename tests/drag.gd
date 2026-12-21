@@ -1,5 +1,5 @@
 extends SceneTree
-## Træk og slip af ting: giv til en anden i gruppen, sælg i butikken, og Give to i højrekliksmenuen.
+## Drag and drop of items: give to another in the party, sell in the store, and Give to in the right-click menu.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -51,7 +51,7 @@ func _run() -> void:
 	Gm.goto("town", {})
 	await _wait(10)
 	var town = main.current
-	# 1) rigtigt mustræk: første ting i Anns taske -> Bos navn
+	# 1) real mouse drag: first item in Ann's bag -> Bo's name
 	var il: ItemList = town.sheets.item_list
 	var r := il.get_item_rect(il.item_count - 1)
 	var from := il.get_global_rect().position + r.get_center()
@@ -63,7 +63,7 @@ func _run() -> void:
 	await _drag(from, to)
 	print("træk til Bo: Ann ", before[0], "->", a["bag"].size(), "  Bo ", before[1], "->", b["bag"].size())
 	root.get_texture().get_image().save_png("/tmp/drag_give.png")
-	# 2) højreklik-menu har Give to
+	# 2) the right-click menu has Give to
 	town.sheets._set_otab("items")
 	await _wait(3)
 	il = town.sheets.item_list
@@ -80,7 +80,7 @@ func _run() -> void:
 	sub.id_pressed.emit(0)
 	await _wait(3)
 	print("efter Give to: Ann ", a["bag"].size(), "  Bo ", b["bag"].size())
-	# 3) butikken: træk Bos ting? nej - Ann giver tilbage er testet; sælg Anns sidste ting ved træk
+	# 3) the store: drag Bo's item? no - Ann giving back is tested; sell Ann's last item by dragging
 	b["bag"].clear(); b["chg"] = {}; b["idl"] = {}
 	Gm.add_charges(a, ids[0], Gm.full_charges(ids[0]), 3); a["bag"].append(ids[0])
 	var cslot: String = String(DBn.SLOTS[1])
@@ -91,7 +91,7 @@ func _run() -> void:
 	for n in root.find_children("*", "Control", true, false):
 		if n.has_meta("popup") and String(n.get_meta("popup")) == "shop":
 			shop = n
-	# Butikkens Objects & Spells flyttes, så listen ikke ligger under butiksvinduet.
+	# The store's Objects & Spells is moved, so the list is not under the store window.
 	var ow: Control = shop.sheets.obj_win
 	ow.global_position = Vector2(4, 440)
 	await _wait(3)
@@ -107,7 +107,7 @@ func _run() -> void:
 	await _drag(from, to)
 	print("vælg ved træk: taske ", n0, "->", a["bag"].size(), " guld ", g0, "->", Gm.gold, " valgt ", shop.sell_opt.selected, " besked ", shop.msg_label.text)
 	root.get_texture().get_image().save_png("/tmp/drag_shop.png")
-	# forbandet ting man har på -> Uncurse-boksen
+	# cursed item you wear -> the Uncurse box
 	il = shop.sheets.item_list
 	var si := -1
 	for q in shop.sheets.item_rows.size():
@@ -117,7 +117,7 @@ func _run() -> void:
 	shop.cursed_opt.select(0)
 	await _drag(from, shop.uncurse_box.get_global_rect().get_center())
 	print("uncurse ved træk: valgt ", shop.cursed_opt.selected, " af ", shop.cursed_rows, " slot ", cslot, " besked ", shop.msg_label.text, " stadig på ", a[cslot] == ids[1])
-	# samme ting til Sell-boksen giver en besked
+	# the same item to the Sell box gives a message
 	await _drag(from, shop.sell_box.get_global_rect().get_center())
 	print("worn til sell: ", shop.msg_label.text)
 	print("FÆRDIG")

@@ -1,7 +1,7 @@
 extends Control
-## Død som i originalen: der er intet gemt spil at gå tilbage til. Ligene ligger
-## i dybet. Man kan vente på redning, få en anden karakter til at hente dem,
-## eller betale morguen for at sende redningsfolk ud.
+## Death as in the original: there is no saved game to go back to. The bodies lie
+## in the dungeon. You can wait for rescue, get another character to fetch them,
+## or pay the morgue to send rescuers out.
 
 var names: Array = []
 var info: Label

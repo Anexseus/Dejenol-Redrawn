@@ -1,6 +1,6 @@
 class_name Tex
 extends RefCounted
-## Teksturer tegnet pixel for pixel i kode – ingen billedfiler.
+## Textures drawn pixel by pixel in code, no picture files.
 
 const S := 64
 
@@ -62,7 +62,7 @@ static func floor_tex(depth: int) -> ImageTexture:
 				var v := _noise(rng, 0.05)
 				c = Color(base.r + v, base.g + v, base.b + v)
 			img.set_pixel(x, y, c)
-	# lidt revner
+	# a few cracks
 	for i in 6:
 		var p := Vector2i(rng.randi_range(2, S - 3), rng.randi_range(2, S - 3))
 		for j in 8:
@@ -149,8 +149,8 @@ static func _hash(a: int, b: int) -> float:
 	return float(h & 0xffff) / 65535.0
 
 
-## Stenvæggen omkring en dør: væggens eget billede med et buet hul og en krans af kilesten.
-## hw = åbningens halve bredde, spring = højden hvor buen starter (verdensenheder).
+## The stone wall around a door: the wall's own picture with an arched hole and a ring of voussoirs.
+## hw = the opening's half width, spring = the height where the arch starts (world units).
 static func door_frame(wall: Image, hw: float, spring: float, cell: float, wall_h: float) -> ImageTexture:
 	var N := 128
 	var base: Image = wall.duplicate()
@@ -175,7 +175,7 @@ static func door_frame(wall: Image, hw: float, spring: float, cell: float, wall_
 				continue
 			var c := base.get_pixel(px, py)
 			if r < ring:
-				# Kilesten: buen deles i 9 sten, siderne i blokke på 0,3.
+				# Voussoirs: the arch is split into 9 stones, the sides into blocks of 0.3.
 				var block := 0
 				var edge := false
 				if arch:
@@ -200,7 +200,7 @@ static func door_frame(wall: Image, hw: float, spring: float, cell: float, wall_
 	return ImageTexture.create_from_image(img)
 
 
-## Trædøren: lodrette planker, to jernbånd med nitter, en ring som håndtag og jernbeslag langs buen.
+## The wooden door: vertical planks, two iron bands with rivets, a ring as handle and iron fittings along the arch.
 static func door_leaf(hw: float, spring: float, pad: float) -> ImageTexture:
 	var N := 128
 	var img := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
@@ -228,7 +228,7 @@ static func door_leaf(hw: float, spring: float, pad: float) -> ImageTexture:
 			var c := Color(0.42 + v, 0.27 + v * 0.8, 0.15 + v * 0.5)
 			if absf(pf - roundf(pf)) < 0.06:
 				c = c.darkened(0.5)
-			# Jernbånd og beslag langs kanten.
+			# Iron bands and fittings along the edge.
 			var iron := Color(0.16, 0.16, 0.17)
 			for by in [0.32, spring - 0.05]:
 				if absf(y - by) < 0.05:
@@ -239,7 +239,7 @@ static func door_leaf(hw: float, spring: float, pad: float) -> ImageTexture:
 				c = iron
 				if rim < 0.012:
 					c = c.darkened(0.5)
-			# Ringen som håndtag.
+			# The ring as handle.
 			var dr := Vector2(sx - lw * 0.55, y - spring * 0.62).length()
 			if absf(dr - 0.07) < 0.016:
 				c = Color(0.5, 0.42, 0.25)
@@ -250,7 +250,7 @@ static func door_leaf(hw: float, spring: float, pad: float) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Lysningens sten: væggen, lidt mørkere.
+## The stones of the opening: the wall, a little darker.
 static func reveal(wall: Image) -> ImageTexture:
 	var img: Image = wall.duplicate()
 	img.convert(Image.FORMAT_RGBA8)

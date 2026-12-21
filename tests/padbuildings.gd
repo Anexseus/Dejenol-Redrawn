@@ -1,5 +1,5 @@
 extends SceneTree
-## Controller-skærmene i byens bygninger: åbner, LB/RB/D-pad/A virker, B lukker. Screenshots i /tmp/bld_*.png.
+## The controller screens in the town's buildings: open, LB/RB/D-pad/A work, B closes. Screenshots in /tmp/bld_*.png.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -41,7 +41,7 @@ func _run() -> void:
 	PadS.layout_pad = true
 	Gm.goto("town", {})
 	await _wait(20)
-	# Join med controller: Y åbner listen, A spørger om koden på tastaturet.
+	# Join with a controller: Y opens the list, A asks for the password on the keyboard.
 	var bj: Dictionary = Gm.create_character("Bjorn", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
 	bj["pw"] = Gm.pw_hash("Q")
 	Gm.roster["Bjorn"] = bj
@@ -52,7 +52,7 @@ func _run() -> void:
 		ok = false
 	_key(JOY_BUTTON_A)
 	await _wait(4)
-	_key(JOY_BUTTON_START)   # tom kode: forkert
+	_key(JOY_BUTTON_START)   # empty password: wrong
 	await _wait(4)
 	if Gm.in_party("Bjorn") or not main.current.has_popup():
 		print("FEJL: forkert kode gav adgang eller lukkede listen")
@@ -68,7 +68,7 @@ func _run() -> void:
 	if not Gm.in_party("Bjorn") or not main.current.has_popup():
 		print("FEJL: Join med kode virkede ikke (eller menuen lukkede)")
 		ok = false
-	# Leave-fanen i samme menu: A på Bjorn.
+	# The Leave tab in the same menu: A on Bjorn.
 	var pb = main.current._popup.get_meta("pad_building")
 	pb.step_tab(1)
 	await _wait(3)

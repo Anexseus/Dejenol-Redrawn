@@ -1,5 +1,5 @@
 extends SceneTree
-## Antimagi- og slukkefelter kommer på automappet, når man træder på dem.
+## Anti-magic and extinguish squares go on the automap when you step on them.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

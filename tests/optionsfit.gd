@@ -1,8 +1,8 @@
 extends SceneTree
-## Begge Options-vinduer (hovedmenuen og inde i spillet) skal passe på skærmen i spillets
-## grundstørrelse (1422×800), så OK-knappen altid kan nås, på engelsk og på dansk. Gruppen
-## "Original Bugs" skal have alle otte rettelser i begge vinduer, slået fra som standard, og
-## et flueben skal slå indstillingen til og gemme den.
+## Both Options windows (the main menu and inside the game) must fit on the screen at the game's
+## base size (1422×800), so the OK button can always be reached, in English and in Danish. The group
+## "Original Bugs" must have all eight fixes in both windows, off by default, and
+## a checkmark must turn the setting on and save it.
 var fails := 0
 const FIXES := ["Fix: Monster Defense", "Fix: Chest Trap Resistance", "Fix: Monster Spell Damage",
 	"Fix: Thief's Reach", "Fix: Companion Spells", "Fix: Companion Stoning", "Fix: Monster Class Odds",
@@ -26,7 +26,7 @@ func _named(n: Node, text: String) -> CheckBox:
 		if (b as CheckBox).text == text:
 			return b
 	return null
-## Alle otte rettelser findes, står inden for skærmen og har en forklaring.
+## All eight fixes exist, are within the screen and have an explanation.
 func _all_fixes(n: Node, vis: Rect2, where: String) -> void:
 	var missing := []
 	var outside := []
@@ -49,7 +49,7 @@ func _run() -> void:
 	var was_lang: String = L.lang()
 	root.size = Vector2i(1422, 800)
 	var vis := root.get_visible_rect()
-	# Standard: alt er slået fra, så spillet opfører sig som originalen.
+	# Default: everything is off, so the game behaves like the original.
 	var fresh := true
 	for f in D.BUG_FIXES:
 		if D.bug_fix(String(f[0])) and not FileAccess.file_exists(D.PATH):
@@ -77,7 +77,7 @@ func _run() -> void:
 		_ok(ok != null and vis.encloses(ok.get_global_rect()), "i spillet (%s): OK er på skærmen" % lang)
 		_all_fixes(d, vis, "i spillet (%s)" % lang)
 		if lang == "en":
-			# Et flueben slår indstillingen til (og fra igen), og den gemmes.
+			# A checkmark turns the setting on (and off again), and it is saved.
 			var was: bool = D.fix_theft
 			var cb := _named(d, "Fix: Thief's Reach")
 			if cb != null:

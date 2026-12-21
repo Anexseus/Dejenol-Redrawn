@@ -1,6 +1,6 @@
 extends SceneTree
-## Giftgas og sygdomssporer: med "Fix: Chest Trap Resistance" beskytter høj modstand;
-## uden den virker fælden bagvendt som i originalen.
+## Poison gas and disease spores: with "Fix: Chest Trap Resistance" high resistance protects;
+## without it the trap works backwards like in the original.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")
@@ -30,7 +30,7 @@ func _run() -> void:
 		var r90 := _rate(G, 90, idx)
 		_ok(r90 > 0.07 and r90 < 0.13, "%s: 90 %% modstand rammes ca. hver tiende (%.3f)" % [name, r90])
 		_ok(_rate(G, 100, idx) == 0.0, "%s: 100 %% modstand rammes aldrig" % name)
-	# Originalens regel: rammes, når rulningen er under halvdelen af modstanden.
+	# The original's rule: hit when the roll is below half the resistance.
 	D.fix_traps = false
 	_ok(_rate(G, 0, 4) == 0.0, "original: 0 % modstand rammes aldrig")
 	var o90 := _rate(G, 90, 4)

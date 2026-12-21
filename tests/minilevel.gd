@@ -1,5 +1,5 @@
 extends SceneTree
-## Minimappet: pile til at skifte niveau.
+## The minimap: arrows to change level.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")

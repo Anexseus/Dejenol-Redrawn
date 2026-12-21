@@ -1,6 +1,6 @@
 class_name LevelGen
 extends RefCounted
-## Laver et labyrint-niveau ud fra et frø, så samme niveau altid ser ens ud.
+## Makes a maze level from a seed, so the same level always looks the same.
 
 const SIZE := 21
 
@@ -15,7 +15,7 @@ static func generate(depth: int, seed_value: int, max_depth: int) -> Dictionary:
 		row.fill(1)
 		g.append(row)
 
-	# 1) Labyrint med "recursive backtracker"
+	# 1) Maze with "recursive backtracker"
 	var dirs := [Vector2i(0, -2), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0)]
 	var stack: Array = [Vector2i(1, 1)]
 	g[1][1] = 0
@@ -35,7 +35,7 @@ static func generate(depth: int, seed_value: int, max_depth: int) -> Dictionary:
 			g[nxt.y][nxt.x] = 0
 			stack.append(nxt)
 
-	# 2) Ekstra åbninger, så der opstår løkker
+	# 2) Extra openings, so loops appear
 	for i in SIZE * 3:
 		var x := rng.randi_range(1, SIZE - 2)
 		var y := rng.randi_range(1, SIZE - 2)
@@ -46,7 +46,7 @@ static func generate(depth: int, seed_value: int, max_depth: int) -> Dictionary:
 		if horiz or vert:
 			g[y][x] = 0
 
-	# 3) Et par rum
+	# 3) A few rooms
 	for r in 3:
 		var w := rng.randi_range(2, 4)
 		var h := rng.randi_range(2, 4)
@@ -56,7 +56,7 @@ static func generate(depth: int, seed_value: int, max_depth: int) -> Dictionary:
 			for xx in range(rx, rx + w):
 				g[yy][xx] = 0
 
-	# 4) Afstande fra starten for at placere trappen ned længst væk
+	# 4) Distances from the start to place the stairs down farthest away
 	var start := Vector2i(1, 1)
 	var dist := {start: 0}
 	var queue: Array = [start]
@@ -71,7 +71,7 @@ static func generate(depth: int, seed_value: int, max_depth: int) -> Dictionary:
 				if int(dist[n]) > int(dist[far]):
 					far = n
 
-	# 5) Kister i blindgyder
+	# 5) Chests in dead ends
 	var dead_ends: Array = []
 	for y in range(1, SIZE - 1):
 		for x in range(1, SIZE - 1):

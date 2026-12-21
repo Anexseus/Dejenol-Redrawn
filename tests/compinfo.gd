@@ -1,5 +1,5 @@
 extends SceneTree
-## Infovindue for en ledsager: screenshot + kontrol af release.
+## Info window for a companion: screenshot + check of release.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -59,7 +59,7 @@ func _run() -> void:
 	root.get_texture().get_image().save_png("/tmp/compinfo.png")
 	var ok: bool = is_instance_valid(sh.comp_win) and sh.comp_win.is_inside_tree()
 	print("window shown: ", ok, " size=", sh.comp_win.size, " parent=", sh.comp_win.get_parent().name, " corner=", root.get_texture().get_image().get_pixel(5, 710))
-	# Release kræver to klik.
+	# Release needs two clicks.
 	var rel: Button = null
 	for n in sh.comp_win.find_children("*", "Button", true, false):
 		if n.text == "Release":

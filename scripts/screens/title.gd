@@ -1,9 +1,9 @@
 extends Control
-## Hovedmenuen som i originalen: billedet med de fire portrætter og knapperne
-## Create/Load (eller Run/Unload/Exchange/Change Password/Delete, når en karakter
-## er indlæst), Character List, Hall of Records, HelpLesson, Options, Exit, About.
+## The main menu as in the original: the picture with the four portraits and the buttons
+## Create/Load (or Run/Unload/Exchange/Change Password/Delete when a character
+## is loaded), Character List, Hall of Records, HelpLesson, Options, Exit, About.
 
-const S := 1.25  # menubilledet er 600x400; det vises forstørret
+const S := 1.25  # the menu picture is 600x400; it is shown enlarged
 
 var start_msg := ""
 var menu: PanelContainer
@@ -20,10 +20,10 @@ var pic_thread: Thread
 var mordor_status: Label
 const BUILD := "dev"
 var path_edit: LineEdit
-## Knapper, der kræver Mordor 1.1-data (Create, Load, Run, Exchange). Uden dataene kan
-## spillet ikke spilles: der er intet andet spil bagved.
+## Buttons that need Mordor 1.1 data (Create, Load, Run, Exchange). Without the data the
+## game cannot be played: there is no other game behind it.
 var play_btns: Array = []
-# opret
+# create
 var name_edit: LineEdit
 var race_opt: OptionButton
 var align_opt: OptionButton
@@ -41,14 +41,14 @@ var ex_a := ""
 var ex_b := ""
 
 
-## Hovedmenuens knapper i rækkefølge (til controller-menuen): {text, cb, btn}.
+## The main menu's buttons in order (for the controller menu): {text, cb, btn}.
 var _entries: Array = []
-## Controller-udgaven af hovedmenuen og Options (UI.pad_ui).
+## The controller version of the main menu and Options (UI.pad_ui).
 var pad_opts: PadOptions
 var pad_create: PadCreate
-var pad_pick: PadJoin   # Load Character / Character List med controller
+var pad_pick: PadJoin   # Load Character / Character List with a controller
 var reopen_options := false
-var dlg_name := ""   # titlen på den åbne dialog ("" = ingen)
+var dlg_name := ""   # the title of the open dialog ("" = none)
 
 
 func setup(args: Dictionary) -> void:
@@ -69,7 +69,7 @@ func _ready() -> void:
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
-	# Byggets dato nederst i hjørnet, så man kan se, hvilken version der kører.
+	# The build date in the bottom corner, so you can see which version is running.
 	var bl := UI.label("v%s · Build %s" % [Updater.VERSION, BUILD], 11, Color(0.2, 0.2, 0.2))
 	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	bl.offset_left = -280
@@ -115,7 +115,7 @@ func _ready() -> void:
 	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lv.add_child(l2)
 
-	# Knapperne står præcis hvor de står i originalen.
+	# The buttons stand exactly where they stand in the original.
 	play_btns = []
 	if Game.loaded == "":
 		play_btns.append(_mb(stage, "Create a Character", 177, 127, 247, _show_create))
@@ -139,7 +139,7 @@ func _ready() -> void:
 	_mb(stage, "Exit", 177, 359, 119, func(): get_tree().quit(), UI.BAD)
 	_mb(stage, "About...", 304, 359, 120, _show_about, UI.BAD)
 
-	# Dialoger vises midt på skærmen i stedet for menuen.
+	# Dialogs are shown in the middle of the screen instead of the menu.
 	overlay = CenterContainer.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.visible = false
@@ -171,7 +171,7 @@ func _mb(stage: Control, text: String, x: float, y: float, w: float, cb: Callabl
 	b.clip_text = true
 	b.add_theme_font_size_override("font_size", 15)
 	if UI.skinned:
-		# Fantasy-brugerflade: mørkebrun tekst på træknapperne, dæmpet mørkerød for Exit/About.
+		# Fantasy UI: dark brown text on the wooden buttons, muted dark red for Exit/About.
 		col = UI.SKIN_RED if col == UI.BAD else UI.SKIN_TEXT
 	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(cn, col)
@@ -180,7 +180,7 @@ func _mb(stage: Control, text: String, x: float, y: float, w: float, cb: Callabl
 	return b
 
 
-# --- Dialoger -------------------------------------------------------------
+# --- Dialogs -------------------------------------------------------------
 
 func _open_dialog(title: String, width: int = 460) -> void:
 	dlg_name = title
@@ -208,7 +208,7 @@ func _close() -> void:
 	_refocus()
 
 
-## Esc lukker det åbne vindue (Options, Hall of Records osv.), som Exit/OK-knappen.
+## Esc closes the open window (Options, Hall of Records etc.), like the Exit/OK button.
 func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or k.keycode != KEY_ESCAPE or not overlay.visible:
@@ -220,9 +220,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close()
 
 
-## F8 (main.gd): skift mellem Modern UI og originalens udseende; hovedmenuen bygges om.
-## Står Options åben, åbnes den igen. Andre dialoger (fx Create a Character) lades i fred,
-## så intet af det indtastede går tabt.
+## F8 (main.gd): switch between Modern UI and the original's look; the main menu is rebuilt.
+## If Options is open, it is opened again. Other dialogs (for example Create a Character) are left alone,
+## so nothing typed is lost.
 func toggle_modern() -> void:
 	var in_options := overlay.visible and dlg_name == "Options"
 	if overlay.visible and not in_options:
@@ -273,8 +273,8 @@ func _picked() -> String:
 	return String(names_shown[sel[0]])
 
 
-## Controller: Load Character og Character List som liste med portræt (PadJoin); koden skrives
-## på skærmtastaturet.
+## Controller: Load Character and Character List as a list with portraits (PadJoin); the password is typed
+## on the on-screen keyboard.
 func _pad_pick(title: String, action: String, pick: Callable) -> void:
 	dialog.visible = false
 	var names := Game.roster.keys()
@@ -341,7 +341,7 @@ func _unload() -> void:
 	Game.goto("title", {})
 
 
-## Den huskede karakter fra sidst: har den en kode, skal den skrives, før man går videre.
+## The remembered character from last time: if it has a password, it must be typed before you go on.
 func _need_pw(then: Callable) -> void:
 	var c: Dictionary = Game.roster.get(Game.loaded, {})
 	if Game.loaded_verified or String(c.get("pw", "")) == "":
@@ -371,7 +371,7 @@ func _run() -> void:
 		_show_options()
 		return
 	var nm := Game.loaded
-	# Husk karakteren til næste gang spillet startes (også hvis den blev indlæst før denne funktion fandtes).
+	# Remember the character for the next time the game starts (also if it was loaded before this feature existed).
 	Game.remember_loaded(nm)
 	var c: Dictionary = Game.roster[nm]
 	if c["alive"]:
@@ -381,7 +381,7 @@ func _run() -> void:
 		else:
 			Game.goto("town", {})
 		return
-	# En anden har betalt for en genoplivning: den døde skal selv sige ja (sub0930, fn16B5).
+	# Someone else has paid for a resurrection: the dead one must say yes themselves (sub0930, fn16B5).
 	if not Game.pending_raise(c).is_empty():
 		_open_dialog("RAISE")
 		dbox.add_child(UI.wrap_label(Game.raise_offer_text(c), 15))
@@ -400,10 +400,10 @@ func _run() -> void:
 			_close()
 			_run()]])
 		return
-	# Død: vent på redning, eller besøg morguen hvis liget er der.
+	# Dead: wait for rescue, or visit the morgue if the body is there.
 	_open_dialog("You are Dead")
 	dbox.add_child(UI.label(Game.death_text(c), 15, UI.BAD))
-	# Trukket ind i klippe: intet at vente på og ingen morgue (MAINMOD2.BAS:3050-3055).
+	# Pulled into rock: nothing to wait for and no morgue (MAINMOD2.BAS:3050-3055).
 	if Game.death_cause(c) == "rock":
 		dbox.add_child(UI.wrap_label("You are Dead.  You must be summoned out of the Rock before you can be resurrected.", 14))
 		_buttons([["Cancel", _close]])
@@ -491,9 +491,9 @@ func _show_options(classic: bool = false) -> void:
 	_open_dialog("Options", 1120)
 	var cols := UI.hbox(12)
 	dbox.add_child(cols)
-	# Tre kolonner, så vinduet ikke bliver højere end skærmen (OK-knappen skal kunne nås):
-	# musik, opdatering og sprog | visning | Mordor-data og Mordor II-billeder. Under dem
-	# originalens fejl i fuld bredde.
+	# Three columns, so the window does not get taller than the screen (the OK button must be reachable):
+	# music, update and language | display | Mordor data and Mordor II pictures. Below them
+	# the original's bugs in full width.
 	var leftc := UI.vbox(8)
 	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(leftc)
@@ -525,7 +525,7 @@ func _show_options(classic: bool = false) -> void:
 		if sz.x == 3840:
 			label += " (4K)"
 		res_pick.add_item(label)
-		# Vinduer større end skærmen kan kun bruges i fuldskærm.
+		# Windows larger than the screen can only be used in fullscreen.
 		if sz.x > scr.x or sz.y > scr.y:
 			res_pick.set_item_disabled(i, true)
 	res_pick.select(Display.size_index())
@@ -548,7 +548,7 @@ func _show_options(classic: bool = false) -> void:
 	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
 	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
 	bd.add_child(op)
-	# Hele hovedmenuen bygges om med det samme, så skiftet ses fuldt ud (Options åbnes igen).
+	# The whole main menu is rebuilt right away, so the change is seen in full (Options opens again).
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		Display.set_modern(on)
 		Game.goto.call_deferred("title", {"options": true}))
@@ -578,8 +578,8 @@ func _show_options(classic: bool = false) -> void:
 	urow.add_child(upd_btn)
 	bu.add_child(_check(Updater._t("Check at Start", "Tjek ved start"), Display.check_updates,
 		func(on: bool): Display.set_check_updates(on)))
-	# Fejllog: Godot skriver alt (også fejl og nedbrud) i user://logs. Knappen åbner mappen,
-	# så loggen kan sendes med, når noget går galt.
+	# Error log: Godot writes everything (also errors and crashes) in user://logs. The button opens the folder,
+	# so the log can be sent along when something goes wrong.
 	bu.add_child(UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
 		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs"))))
 	_update_upd_status()
@@ -616,7 +616,7 @@ func _show_options(classic: bool = false) -> void:
 	b2.add_child(brow)
 	brow.add_child(UI.button(Lang.t("Indlæs Mordor-data"), _import))
 	_update_status()
-	# Mordor II er valgfri: ikonerne til genstandene og portrætterne (Character Sketch).
+	# Mordor II is optional: the icons for the items and the portraits (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
 	third.add_child(g3)
 	var b3 := UI.group_body(g3)
@@ -638,9 +638,9 @@ func _show_options(classic: bool = false) -> void:
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
 	_update_m2()
-	# Rettelser af fejl i originalen (alle fra som standard), i deres egen gruppe i fuld bredde
-	# under de tre kolonner: fire ved siden af hinanden, så vinduet hverken bliver højere eller
-	# bredere end skærmen (heller ikke med de længere danske navne).
+	# Fixes for bugs in the original (all off by default), in their own full-width group
+	# below the three columns: four side by side, so the window gets neither taller nor
+	# wider than the screen (not even with the longer Danish names).
 	var gf := UI.group("Original Bugs")
 	dbox.add_child(gf)
 	UI.group_body(gf).add_child(Display.bug_fix_checks(4))
@@ -733,8 +733,8 @@ func _rec_lines(box: VBoxContainer, title: String, a: String, b: String) -> void
 
 
 # --- Exchange Items --------------------------------------------------------
-## Byt guld og ting mellem den indlæste karakter og en anden, der står samme sted.
-## Det er også den eneste måde at få ting fra en død karakter.
+## Swap gold and items between the loaded character and another standing in the same place.
+## It is also the only way to get items from a dead character.
 
 func _show_exchange() -> void:
 	_open_dialog("Exchange Items")
@@ -828,7 +828,7 @@ func _show_create() -> void:
 	left.add_child(UI.label("Sex", 14))
 	gender_opt = _opt(["Male", "Female"])
 	left.add_child(gender_opt)
-	# Køn og race vælger racens første portræt af det køn.
+	# Sex and race pick the race's first portrait of that sex.
 	gender_opt.item_selected.connect(func(_i: int): _race_portrait())
 	left.add_child(UI.label("Alignment", 14))
 	align_opt = _opt(["Good", "Neutral", "Evil"])
@@ -837,7 +837,7 @@ func _show_create() -> void:
 	race_opt.item_selected.connect(func(_i):
 		_reset_stats()
 		_race_portrait())
-	# Portræt: bladr med pilene, eller klik for oversigten.
+	# Portrait: browse with the arrows, or click for the overview.
 	left.add_child(UI.label("Portrait", 14))
 	portrait_idx = MordorPics.default_portrait("m", _c_race())
 	portrait_rect = TextureRect.new()
@@ -845,7 +845,7 @@ func _show_create() -> void:
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	left.add_child(portrait_rect)
-	# Klik på billedet (eller "All") for at se alle portrætter på én gang.
+	# Click the picture (or "All") to see all portraits at once.
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	portrait_rect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	portrait_rect.tooltip_text = "Click to see all portraits"
@@ -897,7 +897,7 @@ func _show_create() -> void:
 	_buttons([["Save Character", _save_character], ["Exit", _close]])
 	_reset_stats()
 	if UI.pad_ui:
-		# Controller: egen skærm (PadCreate), der styrer felterne i den skjulte dialog.
+		# Controller: its own screen (PadCreate), which controls the fields in the hidden dialog.
 		dialog.visible = false
 		pad_create = PadCreate.make(self)
 		add_child(pad_create)
@@ -948,12 +948,12 @@ func _update_create() -> void:
 			row.add_child(ab)
 		row.add_child(UI.label("(%d-%d)" % [int(lim["min"][k]), int(lim["max"][k])], 13, UI.DIM))
 	points_lbl.text = "%d  Stat Points Left" % points_left
-	# Guilds Allowed: sort = kan optages nu, grå = evnerne er for lave endnu.
+	# Guilds Allowed: black = can join now, grey = the stats are too low still.
 	UI.clear(guild_box)
 	for g in DB.GUILD_ORDER:
 		if not Game.guild_allows_race(g, _c_race()):
 			continue
-		# Forkert alignment: gildet står der stadig, med den alignment det kræver.
+		# Wrong alignment: the guild is still listed, with the alignment it needs.
 		var need_align := ""
 		if not Game.guild_allows_align(g, _c_align()):
 			var al := []
@@ -964,7 +964,7 @@ func _update_create() -> void:
 		var ok := need_align == "" and Game.meets_guild(base_stats, g)
 		var row := UI.hbox(2)
 		guild_box.add_child(row)
-		# Klik på et gilde for at se dets krav og besværgelser.
+		# Click a guild to see its requirements and spells.
 		var gb := Button.new()
 		gb.text = String(DB.GUILDS[g]["name"]) + (" (%s)" % need_align if need_align != "" else "")
 		gb.flat = true
@@ -977,7 +977,7 @@ func _update_create() -> void:
 		gb.pressed.connect(_guild_info.bind(String(g)))
 		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(gb)
-		# Kan gildet nås med de point, racen har? Så kan stats fordeles automatisk.
+		# Can the guild be reached with the points the race has? Then the stats can be distributed automatically.
 		if need_align != "":
 			gb.tooltip_text = Lang.t("Kræver alignment: %s") % need_align
 		elif not ok and not _auto_plan(String(g)).is_empty():
@@ -991,7 +991,7 @@ func _update_create() -> void:
 		dlg_msg.text = Lang.t("%s kan ikke have den alignment.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
 
 
-## Guild Information: krav og besværgelser for alle gilder, med de valgte stats.
+## Guild Information: requirements and spells for all guilds, with the chosen stats.
 func _guild_info(g: String) -> void:
 	GuildInfoWindow.open(self, _c_race(), _c_align(), base_stats, g)
 
@@ -1010,7 +1010,7 @@ func _save_character() -> void:
 	if err != "":
 		dlg_msg.text = err
 		return
-	# Som i originalen: den nye karakter er indlæst, og man trykker Run.
+	# As in the original: the new character is loaded, and you press Run.
 	Game.loaded = String(c["name"])
 	Game.loaded_verified = true
 	Game.remember_loaded(Game.loaded)
@@ -1048,9 +1048,9 @@ func _reset_stats() -> void:
 	_update_create()
 
 
-## Fordeling af point, så gildets krav er opfyldt: start fra racens udgangspunkt, hæv de
-## stats, gildet kræver, og tag om nødvendigt point fra stats, gildet ikke kræver
-## (Charisma først). Resten af pointene er dine at fordele. Tom ordbog = umuligt.
+## Distribution of points so the guild's requirements are met: start from the race's base, raise the
+## stats the guild needs, and if necessary take points from stats the guild does not need
+## (Charisma first). The rest of the points are yours to distribute. Empty dictionary = impossible.
 func _auto_plan(g: String) -> Dictionary:
 	var lim := Game.race_limits(_c_race())
 	var req: Dictionary = DB.GUILDS[g].get("min", {})
@@ -1121,7 +1121,7 @@ func _update_status() -> void:
 		mordor_status.text = (Lang.t("Spillet kræver filerne fra din Mordor 1.1. Peg på mappen (fx C:/MORDOR) ")
 			+ Lang.t("eller på installeren. Dataene læses kun lokalt."))
 		mordor_status.add_theme_color_override("font_color", UI.BAD)
-		# Karakterer lavet med Mordor-data er parkeret (Game.parked): sig det tydeligt.
+		# Characters made with Mordor data are parked (Game.parked): say so clearly.
 		if not Game.parked.is_empty():
 			mordor_status.text = Lang.t("Karakterer lavet med Mordor-data er skjult (%d), indtil dataene er indlæst igen. Intet er slettet.") % Game.parked.size() \
 				+ "\n" + mordor_status.text
@@ -1129,7 +1129,7 @@ func _update_status() -> void:
 	_update_play()
 
 
-## Create/Load/Run/Exchange virker kun med Mordor 1.1-data indlæst.
+## Create/Load/Run/Exchange only work with Mordor 1.1 data loaded.
 func _update_play() -> void:
 	for b in play_btns:
 		if is_instance_valid(b):
@@ -1226,7 +1226,7 @@ func _pics_done(n: int, msg: String) -> void:
 		pic_thread = null
 	MordorPics.clear()
 	if is_inside_tree():
-		# Tegn titelskærmen igen, så originalens grafik kommer med med det samme.
+		# Redraw the title screen, so the original's graphics come in right away.
 		Game.goto("title", {"msg": msg + Lang.t(" %d monsterbilleder. ") % n})
 
 
@@ -1237,11 +1237,11 @@ func _exit_tree() -> void:
 		setup_thread.wait_to_finish()
 
 
-# --- Direkte fra en installer (SetupExtract) -----------------------------------------
+# --- Directly from an installer (SetupExtract) -----------------------------------------
 var setup_thread: Thread
 
 
-## Vælg en installer (exe) til Mordor-data ("data") eller Mordor II-billeder ("m2").
+## Pick an installer (exe) for Mordor data ("data") or Mordor II pictures ("m2").
 func _browse_setup(kind: String) -> void:
 	var fd := FileDialog.new()
 	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -1254,7 +1254,7 @@ func _browse_setup(kind: String) -> void:
 	UI.popup_dialog(fd, Vector2i(900, 600))
 
 
-## Pak installeren ud i en tråd (det tager op til et halvt minut) og indlæs så som en mappe.
+## Unpack the installer in a thread (it takes up to half a minute) and then load it like a folder.
 func _from_setup(kind: String, path: String) -> void:
 	var lbl: Label = m2_status if kind == "m2" else mordor_status
 	if setup_thread != null and setup_thread.is_started():
@@ -1335,7 +1335,7 @@ func _set_language(idx: int) -> void:
 	Game.goto("title")
 
 
-# --- Opdatering fra GitHub (Updater) ------------------------------------------------
+# --- Update from GitHub (Updater) ------------------------------------------------
 static var _auto_checked := false
 var updater: Updater
 var upd_status: Label
@@ -1356,7 +1356,7 @@ func _get_updater() -> Updater:
 	return updater
 
 
-## Én gang pr. kørsel spørges GitHub i baggrunden; er der en nyere version, vises en knap.
+## Once per run GitHub is asked in the background; if there is a newer version, a button is shown.
 func _start_update_check() -> void:
 	if bool(Updater.last_info.get("newer", false)):
 		_show_update_notice(Updater.last_info)
@@ -1399,7 +1399,7 @@ func _update_upd_status() -> void:
 		upd_btn.pressed.connect(_show_update.bind(info) if newer else _check_now)
 
 
-## Lille knap nederst til højre: "Update available: v0.3.0".
+## Small button at the bottom right: "Update available: v0.3.0".
 func _show_update_notice(info: Dictionary) -> void:
 	if is_instance_valid(upd_notice):
 		return
@@ -1490,10 +1490,10 @@ func _on_update_finished(ok: bool, msg: String) -> void:
 		upd_bar.visible = false
 
 
-# --- Controller (UI.pad_ui): hovedmenuen som liste og Options som faner ---------------
+# --- Controller (UI.pad_ui): the main menu as a list and Options as tabs ---------------
 
-## Skift mellem controller- og muselayout (main.gd): menuen bygges om, men ikke midt i en dialog,
-## så intet indtastet går tabt.
+## Switching between controller and mouse layout (main.gd): the menu is rebuilt, but not in the middle of a dialog,
+## so nothing typed is lost.
 func can_relayout() -> bool:
 	return not overlay.visible
 
@@ -1502,8 +1502,8 @@ func relayout() -> void:
 	Game.goto.call_deferred("title", {"options": pad_opts != null})
 
 
-## Controller: hovedmenuen beholder sit eget layout; den valgte knap får en guldglød,
-## der holder sig inden for mellemrummet til nabo-knapperne (6 px).
+## Controller: the main menu keeps its own layout; the selected button gets a gold glow
+## that stays within the gap to the neighbouring buttons (6 px).
 const GLOW := 5
 var _last_btn: Button
 
@@ -1528,8 +1528,8 @@ func _pad_glow() -> void:
 			break
 
 
-## ChatGPT-grafikken (KortUI): den valgte knap tegnes med menu_button_selected (skaleret ned til
-## knappens højde) og en glød (menu_button_glow, sort gjort gennemsigtig), der højst går GLOW px ud.
+## The ChatGPT graphics (KortUI): the selected button is drawn with menu_button_selected (scaled down to
+## the button's height) and a glow (menu_button_glow, black made transparent) that goes at most GLOW px out.
 func _glow_art(b: Button, sel_tex: Texture2D, glow_tex: Texture2D) -> void:
 	var k := b.size.y / 128.0
 	var sel := NinePatchRect.new()
@@ -1576,7 +1576,7 @@ func _glow_changed(b: Button) -> void:
 func _draw_glow(b: Button) -> void:
 	if not b.has_focus():
 		return
-	# Gløden følger knappens skårne hjørner (ottekant), så den ikke står som en firkant.
+	# The glow follows the button's cut corners (octagon), so it does not stand as a square.
 	var r := Rect2(Vector2.ZERO, b.size)
 	for i in range(GLOW, 0, -1):
 		var a := 0.75 * (1.0 - float(i - 1) / GLOW)
@@ -1592,7 +1592,7 @@ static func _octagon(r: Rect2, c: float) -> PackedVector2Array:
 		Vector2(p.x, p.y + c), Vector2(p.x + c, p.y)])
 
 
-## Efter en dialog: markér den knap, der åbnede den (ellers den første).
+## After a dialog: highlight the button that opened it (otherwise the first).
 func _refocus() -> void:
 	if not UI.pad_ui:
 		return

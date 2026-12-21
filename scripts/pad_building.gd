@@ -1,23 +1,23 @@
 class_name PadBuilding
 extends Control
-## Controller-skærmen til byens bygninger: faner (LB/RB), en liste (op/ned, venstre/højre springer
-## til næste forbogstav eller ændrer et beløb), detaljer til højre og knapperne A/X/Y/R3 nederst.
-## Bygningen (host) giver indholdet:
-##   pad_tabs() -> [[id, titel], ...]
+## The controller screen for the town's buildings: tabs (LB/RB), a list (up/down, left/right jumps
+## to the next initial letter or changes an amount), details on the right and the buttons A/X/Y/R3 at the bottom.
+## The building (host) provides the content:
+##   pad_tabs() -> [[id, title], ...]
 ##   pad_rows(tab) -> [{"text", "sub", "icon", "dim", "col", "adjust": Callable(d), "key"}, ...]
 ##   pad_detail(tab, row) -> String (BBCode)
-##   (valgfri) pad_list_ratio() -> float: listens bredde i forhold til detaljerne (standard 1.15)
-##   pad_actions(tab, row) -> [[knap, tekst, Callable], ...]   (knap: "A", "X", "Y", "R3")
-##   pad_back() -> bool   (valgfri: B fortryder noget i bygningen i stedet for at gå ud)
-##   pad_message() -> String  (valgfri: bygningens seneste besked)
-##   pad_gold() -> bool  (valgfri: false skjuler guldet i skiltet, fx i Options og manualen)
-##   pad_start_key(tab) -> Variant  (valgfri: rækken, der er markeret, når skærmen åbner)
-##   pad_no_alpha()  (valgfri: listen er ikke alfabetisk, så ◀▶ springer ikke til næste bogstav)
-##   pad_no_chars()  (valgfri: findes den, vises "LT RT Other character" ikke)
-## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
+##   (optional) pad_list_ratio() -> float: the list's width compared to the details (default 1.15)
+##   pad_actions(tab, row) -> [[button, text, Callable], ...]   (button: "A", "X", "Y", "R3")
+##   pad_back() -> bool   (optional: B undoes something in the building instead of leaving)
+##   pad_message() -> String  (optional: the building's latest message)
+##   pad_gold() -> bool  (optional: false hides the gold on the sign, for example in Options and the manual)
+##   pad_start_key(tab) -> Variant  (optional: the row that is highlighted when the screen opens)
+##   pad_no_alpha()  (optional: the list is not alphabetical, so ◀▶ does not jump to the next letter)
+##   pad_no_chars()  (optional: if it exists, "LT RT Other character" is not shown)
+## Pictures: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (otherwise drawn with code).
 
 const ROW_H := 46
-## Indrykning i rækkerne, så ikon og navn står inden for markeringens guldspids.
+## Indent in the rows, so the icon and name stay inside the highlight's gold tip.
 const ROW_PAD_L := 44
 const ROW_PAD_R := 30
 var host: Node
@@ -40,10 +40,10 @@ var _actions: Array = []
 var _repeat := 0.0
 var _held_dir := 0
 var _tex_keep: Array = []
-## Rækkeikoner, der endnu ikke er hentet: række -> TextureRect. Hentes få pr. billede,
-## nærmest markeringen først, så lange lister (Seer) åbner med det samme.
+## Row icons not loaded yet: row -> TextureRect. A few are loaded per frame,
+## nearest the highlight first, so long lists (Seer) open right away.
 var _icon_wait := {}
-## Første gang listen fyldes, markeres host.pad_start_key(tab), hvis den findes (fx dit eget gilde).
+## The first time the list is filled, host.pad_start_key(tab) is highlighted if it exists (for example your own guild).
 var _start_pending := true
 const ICONS_PER_FRAME := 8
 
@@ -60,7 +60,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	add_child(margin)
 	var v := UI.vbox(8)
 	margin.add_child(v)
-	# Skiltet: billede, navn, guld.
+	# The sign: picture, name, gold.
 	var head := PanelContainer.new()
 	var hb := PadHud.box2("title_plaque", 90, 24, [64, 14, 96, 14])
 	head.add_theme_stylebox_override("panel", hb if hb != null else _flat(Color(0.07, 0.045, 0.03, 0.985), 8))
@@ -69,7 +69,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	head.add_child(hrow)
 	var tex := MordorPics.ui_texture(pic) if pic != "" else null
 	if hb != null:
-		# Uden billede skal navnet fri af skiltets pyntede venstre ende.
+		# Without a picture the name must clear the sign's decorated left end.
 		hb.content_margin_left = 64 if tex != null else 120
 		hb.content_margin_top = 10
 		hb.content_margin_bottom = 18
@@ -100,10 +100,10 @@ func setup(h: Node, title: String, pic: String) -> void:
 	gold_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	gold_lbl.visible = show_gold
 	hrow.add_child(gold_lbl)
-	# Fanerne.
+	# The tabs.
 	tab_row = UI.hbox(8)
 	v.add_child(tab_row)
-	# Liste og detaljer.
+	# List and details.
 	var body := UI.hbox(14)
 	v.add_child(UI.expand(body))
 	var lp := _panel()
@@ -142,12 +142,12 @@ func setup(h: Node, title: String, pic: String) -> void:
 	msg_lbl = UI.wrap_label("", 16, Color(1.0, 0.86, 0.5))
 	msg_lbl.custom_minimum_size.x = 0
 	rv.add_child(msg_lbl)
-	# Knapperne.
+	# The buttons.
 	var pchip := PadHud.chip()
 	pchip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(pchip)
 	prompts = UI.hbox(18)
-	# Fast højde, så listen ikke hopper, når en linje ingen knapper har (fx en grå menulinje).
+	# Fixed height, so the list does not jump when a line has no buttons (for example a grey menu line).
 	prompts.custom_minimum_size.y = 28
 	pchip.add_child(prompts)
 	tabs = host.call("pad_tabs")
@@ -172,7 +172,7 @@ func _panel() -> PanelContainer:
 	return p
 
 
-## Tegn det hele om (efter en handling). Den markerede linje bevares, så vidt det går.
+## Redraw it all (after an action). The highlighted line is kept as far as possible.
 func refresh() -> void:
 	if host == null or not is_instance_valid(host):
 		return
@@ -309,7 +309,7 @@ func _paint_sel() -> void:
 		if p == null:
 			continue
 		if i == sel:
-			# Bjælken vokser ud om rækken, så ikoner og tekst holder sig inden for guldkanten.
+			# The bar grows out around the row, so icons and text stay within the gold edge.
 			var b := PadHud.box2("row_selected", 40, 14, [ROW_PAD_L, 0, ROW_PAD_R, 0])
 			if b != null:
 				p.add_theme_stylebox_override("panel", b)
@@ -389,7 +389,7 @@ func _fill_prompts() -> void:
 		prompts.add_child(row)
 
 
-## Lange, alfabetiske lister: venstre/højre springer til forrige/næste forbogstav.
+## Long, alphabetical lists: left/right jumps to the previous/next initial letter.
 func _alpha() -> bool:
 	return rows.size() > 14 and not host.has_method("pad_no_alpha")
 
@@ -431,7 +431,7 @@ func _jump_letter(d: int) -> void:
 		var l := String((rows[i] as Dictionary).get("text", "")).substr(0, 1).to_upper()
 		if l != cur:
 			if d < 0:
-				# Til det første navn med det bogstav.
+				# To the first name with that letter.
 				while i > 0 and String((rows[i - 1] as Dictionary).get("text", "")).substr(0, 1).to_upper() == l:
 					i -= 1
 			_select(i)
@@ -454,8 +454,8 @@ func _do(key: String) -> bool:
 		if String(a[0]) == key:
 			var cb: Callable = a[2]
 			if cb.is_valid():
-				# Udsat til efter input-behandlingen: handlingen kan skifte skærm (fx Unload
-				# Character), og så må denne skærm ikke køre videre midt i sin egen _input.
+				# Deferred until after input handling: the action can change the screen (for example Unload
+				# Character), and then this screen must not carry on in the middle of its own _input.
 				_run_action.call_deferred(cb)
 			return true
 	return false
@@ -477,9 +477,9 @@ func _back() -> void:
 		refresh()
 
 
-## Er en dialog fra bygningen åben (fx gildets spørgsmål)? Så styrer den knapperne.
+## Is a dialog from the building open (for example the guild's question)? Then it controls the buttons.
 func _dialog_open() -> bool:
-	# Et vindue, bygningen har lagt oven på sig efter start (fx Library).
+	# A window the building has put on top of itself after start (for example Library).
 	for ch in host.get_children():
 		if ch is Control and ch != self and (ch as Control).visible and not (ch as Control).has_meta("pad_hidden"):
 			return true
@@ -523,7 +523,7 @@ func _input(event: InputEvent) -> void:
 		if used:
 			get_viewport().set_input_as_handled()
 		return
-	# Venstre pind: op/ned i listen.
+	# Left stick: up/down in the list.
 	var m := event as InputEventJoypadMotion
 	if m != null and m.axis in [JOY_AXIS_LEFT_Y, JOY_AXIS_LEFT_X]:
 		get_viewport().set_input_as_handled()
@@ -556,7 +556,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_load_icons()
-	# Højre pind ruller teksten til højre (lange forklaringer, manualen).
+	# The right stick scrolls the text on the right (long explanations, the manual).
 	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
 	if absf(ry) > 0.25 and detail.visible and not _dialog_open():
 		detail.get_v_scroll_bar().value += ry * 900.0 * delta
@@ -590,7 +590,7 @@ func _process(delta: float) -> void:
 		_side(signi(d))
 
 
-## Detaljer om en genstand som i karakterarkets Info (lyst kort, så tabellen kan læses).
+## Details about an item as in the character sheet's Info (light card, so the table can be read).
 static func item_card(id: String, known: bool = true, idl: int = -1, head: String = "") -> Control:
 	var v := UI.vbox(8)
 	if head != "":

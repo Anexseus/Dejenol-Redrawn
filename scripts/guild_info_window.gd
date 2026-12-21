@@ -1,10 +1,10 @@
 class_name GuildInfoWindow
 extends CenterContainer
-## Guild & Race Information (til Create Character). Gilder: beskrivelse, krav (stats, racer,
-## alignment) og hvilke besværgelser man lærer på hvilket gilde-niveau. Racer: beskrivelse,
-## stat-grænser, levetid, modstandskraft og hvilke gilder de kan komme i.
-## Beskrivelserne er fra spillerens egen Mordor-hjælp (MORDOR.hhc), ellers en kort tekst.
-## Krav, man ikke opfylder med de valgte stats/race/alignment, står med rødt.
+## Guild & Race Information (for Create Character). Guilds: description, requirements (stats, races,
+## alignment) and which spells you learn at which guild level. Races: description,
+## stat limits, lifespan, resistances and which guilds they can join.
+## The descriptions are from the player's own Mordor help (MORDOR.hhc), otherwise a short text.
+## Requirements not met with the chosen stats/race/alignment are shown in red.
 
 const GUILD_BLURB := {
 	"Nomad": "Everyone starts here. Learns quickly and fights decently, with some thieving and no magic.",
@@ -137,7 +137,7 @@ func _show_item(id: String) -> void:
 		_show_race(id)
 
 
-## Originalens engelske navn ud fra id'et (g_sorcerer -> Sorcerer).
+## The original's English name from the id (g_sorcerer -> Sorcerer).
 static func _en(id: String) -> String:
 	return id.substr(2).capitalize()
 
@@ -185,7 +185,7 @@ func _show(g: String) -> void:
 		t += "[cell]%s  [/cell][cell][color=%s]%d[/color]      [/cell]" % [STAT_NAMES.get(k, k), col, need]
 	t += "[/table]\n\n"
 
-	# Racer
+	# Races
 	t += "[b]Races[/b]\n"
 	var races := []
 	for r in DB.RACE_ORDER:
@@ -211,7 +211,7 @@ func _show(g: String) -> void:
 		t += "  [color=%s](not %s)[/color]" % [bad, align.capitalize()]
 	t += "\n\n"
 
-	# Besværgelser
+	# Spells
 	var learn: Dictionary = gd.get("spells", {})
 	t += "[b]Spells[/b] (%d)\n" % learn.size()
 	if learn.is_empty():

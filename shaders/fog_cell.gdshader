@@ -1,6 +1,6 @@
 shader_type spatial;
-// Tåge set udefra: bløde, runde skydotter, der altid vender mod kameraet (ingen plader),
-// og som fader ud, hvor de rører væg, gulv og loft.
+// Fog seen from outside: soft, round cloud puffs that always face the camera (no plates),
+// and that fade out where they touch wall, floor and ceiling.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
 uniform vec3 tint : source_color = vec3(0.80, 0.82, 0.86);
@@ -18,7 +18,7 @@ varying float walls;
 void vertex() {
 	center = MODEL_MATRIX[3].xyz;
 	float s = length(MODEL_MATRIX[0].xyz);
-	// Billboard: dotten vender altid mod kameraet.
+	// Billboard: the puff always faces the camera.
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	VERTEX *= s;
 	vec2 c = floor(center.xz / cell);
@@ -49,11 +49,11 @@ void fragment() {
 	float t = TIME * 0.15;
 	vec3 q = vec3(uv * 2.2, seed * 13.0 + t);
 	float n = noise(q * 2.0) * 0.6 + noise(q * 4.3 + 5.0) * 0.4;
-	// Rund og blød, med en kant der bølger lidt.
+	// Round and soft, with an edge that ripples a little.
 	float r = length(uv) * 2.0 + (n - 0.5) * 0.45;
 	float puff = 1.0 - smoothstep(0.15, 1.0, r);
 	float a = density * puff * (0.6 + 0.6 * n);
-	// Blødt ud, hvor dotten skærer ind i en væg (som "proximity fade").
+	// Soft where the puff cuts into a wall (like "proximity fade").
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, d) * 2.0 - 1.0, 1.0);
@@ -62,9 +62,9 @@ void fragment() {
 #endif
 	vp.xyz /= vp.w;
 	a *= clamp((VERTEX.z - vp.z) / 0.45, 0.0, 1.0);
-	// Kun inden for sit eget felt: ellers stikker dotten ud gennem væggen til gangen ved siden af.
+	// Only within its own square: otherwise the puff pokes out through the wall into the corridor next door.
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Kun sider med væg eller dør skærer dotten af; mod åbne felter flyder tågen frit.
+	// Only sides with a wall or door cut the puff off; toward open squares the fog flows freely.
 	int wm = int(walls + 0.5);
 	vec2 rel = wp.xz - cell_mid;
 	float h = cell * 0.5;
@@ -74,7 +74,7 @@ void fragment() {
 	if ((wm & 4) != 0) o = max(o, rel.y - h);
 	if ((wm & 8) != 0) o = max(o, -rel.x - h);
 	a *= 1.0 - smoothstep(-0.12, 0.02, o);
-	// Lidt mørkere og mere blåhvid i midten af skyen.
+	// A little darker and more blue-white in the middle of the cloud.
 	ALBEDO = tint * (0.88 + 0.2 * n);
 	ALPHA = clamp(a, 0.0, 0.95);
 }

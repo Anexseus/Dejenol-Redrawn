@@ -1,18 +1,18 @@
 class_name MordorPics
 extends RefCounted
-## Monsterbilleder fra spillerens egen Mordor-kopi.
-##  - SSAVER/MON<n>.BMP: billede nr. n i 300x300 (pauseskærmens udgave).
-##  - DATA/MG11.DLL: et ark med alle billeder i 60x60 (10 pr. række).
-## Billederne gemmes som PNG i brugermappen, så de kun skal læses én gang.
+## Monster pictures from the player's own Mordor copy.
+##  - SSAVER/MON<n>.BMP: picture no. n in 300x300 (the screensaver's version).
+##  - DATA/MG11.DLL: a sheet with all pictures in 60x60 (10 per row).
+## The pictures are saved as PNG in the user folder, so they only need to be read once.
 
 const DIR := "user://mordor_pics"
 
 static var _cache := {}
 
 
-## Billedet til et monster i kampvinduet, fangehullet m.m.: vores egen figur (første idle-billede,
-## beskåret og lagt på en mørk baggrund), hvis den findes og indstillingen er slået til,
-## ellers originalens illustration.
+## The picture for a monster in the combat window, the dungeon etc.: our own figure (the first idle frame,
+## cropped and put on a dark background), if it exists and the setting is turned on,
+## otherwise the original's illustration.
 static var _own_mon := {}
 
 
@@ -27,7 +27,7 @@ static func monster_texture(m: Dictionary) -> Texture2D:
 				return _own_mon[art]
 	var MS2 = load("res://scripts/monster_sprites_3d.gd")
 	if MS2.unidentified(m):
-		# Originalens billede af det monster, gruppen tror, den ser – ikke det rigtige.
+		# The original's picture of the monster the party thinks it sees, not the real one.
 		var sm: Dictionary = MS2.shown_monster(m)
 		if not sm.is_empty():
 			return texture(int(sm.get("pic", 0)))
@@ -47,7 +47,7 @@ static func _still(frames: Array) -> Texture2D:
 	var used := src.get_used_rect()
 	if used.size.x <= 0:
 		return null
-	# Kvadratisk udsnit om figuren med lidt luft, så små monstre også fylder billedet.
+	# Square crop around the figure with a little air, so small monsters fill the picture too.
 	var side := maxi(used.size.x, used.size.y) + 16
 	var out := Image.create(side, side, false, Image.FORMAT_RGBA8)
 	var cx := side / 2.0
@@ -66,7 +66,7 @@ static func path_for(pic: int) -> String:
 	return "%s/mon_%d.png" % [DIR, pic]
 
 
-## Hent billedet til monster-billednummer `pic` (1-baseret), eller null.
+## Load the picture for monster picture number `pic` (1-based), or null.
 static func texture(pic: int) -> Texture2D:
 	if pic <= 0:
 		return null
@@ -92,7 +92,7 @@ static func clear() -> void:
 	_portraits.clear()
 
 
-## Den opskalerede udgave fra res://hd, hvis HD er slået til og den findes.
+## The upscaled version from res://hd, if HD is turned on and it exists.
 static func hd_texture(name: String) -> Texture2D:
 	Display.load_settings()
 	if not Display.hd:
@@ -100,7 +100,7 @@ static func hd_texture(name: String) -> Texture2D:
 	var path := "res://hd/%s.png" % name
 	if not ResourceLoader.exists(path):
 		return null
-	# Med mipmaps, så de store billeder også ser pæne ud, når de vises små.
+	# With mipmaps, so the big pictures also look nice when shown small.
 	var src: Texture2D = load(path)
 	var img := src.get_image()
 	if img == null:
@@ -114,7 +114,7 @@ static func hd_texture(name: String) -> Texture2D:
 static var _ui_cache := {}
 
 
-## Originalens brugerflade-grafik (bygninger, baggrund osv.), fx ui_texture("bank").
+## The original's UI graphics (buildings, background etc.), for example ui_texture("bank").
 static func ui_texture(name: String) -> Texture2D:
 	if _ui_cache.has(name):
 		return _ui_cache[name]
@@ -123,7 +123,7 @@ static func ui_texture(name: String) -> Texture2D:
 		if fp != "":
 			_ui_cache[name] = load(fp)
 			return _ui_cache[name]
-	# Baggrunden lægges som fliser i sin egen størrelse, så den beholder originalens.
+	# The background is tiled at its own size, so it keeps the original's.
 	var tex: Texture2D = hd_texture("ui_" + name) if name != "bg" else null
 	if tex != null:
 		_ui_cache[name] = tex
@@ -133,14 +133,14 @@ static func ui_texture(name: String) -> Texture2D:
 		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
 		if img != null and not img.is_empty():
 			tex = ImageTexture.create_from_image(img)
-	# Spillets egne billeder i samme stil (fx Tavernaen).
+	# The game's own pictures in the same style (for example the Tavern).
 	if tex == null and ResourceLoader.exists("res://art/ui_%s.png" % name):
 		tex = load("res://art/ui_%s.png" % name)
 	_ui_cache[name] = tex
 	return tex
 
 
-## Vores egne UI-billeder (own_art/ui), når fantasy-brugerfladen er slået til.
+## Our own UI pictures (own_art/ui), when the fantasy UI is turned on.
 const FANTASY_UI := {"store": "town/store", "morgue": "town/morgue", "guilds": "town/guilds",
 	"dungeon": "town/dungeon", "confine": "town/confine", "seer": "town/seer", "bank": "town/bank",
 	"tavern": "town/tavern", "exit": "town/exit", "library": "town/library", "inn": "town/inn",
@@ -166,7 +166,7 @@ static func ui_image(name: String) -> Image:
 	return Image.load_from_file(ProjectSettings.globalize_path(p))
 
 
-## Bygningsbilleder, baggrund og menubillede fra MORDOR.EXE samt en væg fra MG11.DLL.
+## Building pictures, background and menu picture from MORDOR.EXE plus a wall from MG11.DLL.
 static func import_ui(folder: String) -> int:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var count := 0
@@ -201,7 +201,7 @@ static func import_ui(folder: String) -> int:
 		var b2 := FileAccess.get_file_as_bytes(dll)
 		for off in find_bmps(b2):
 			if b2.decode_s32(off + 18) == 270 and absi(b2.decode_s32(off + 22)) == 45:
-				# Originalens ikoner: dødningehoved, fred, kasse, kiste, magisk låst, dæmon.
+				# The original's icons: skull, peace, box, chest, magically locked, demon.
 				var icons := decode_bmp(b2, off)
 				if icons != null:
 					var names := ["skull", "peace", "box", "chest", "locked", "demon"]
@@ -209,14 +209,14 @@ static func import_ui(folder: String) -> int:
 						icons.get_region(Rect2i(i * 45, 0, 45, 45)).save_png(
 							ProjectSettings.globalize_path("%s/ui_%s.png" % [DIR, names[i]]))
 					count += 1
-			# Automappets ikoner ("PICS", 405x15): celle n = feltets bit n (AutomapPics).
+			# The automap's icons ("PICS", 405x15): cell n = the square's bit n (AutomapPics).
 			if b2.decode_s32(off + 18) == 405 and absi(b2.decode_s32(off + 22)) == 15:
 				var pics := decode_bmp(b2, off)
 				if pics != null:
 					pics.save_png(ProjectSettings.globalize_path(DIR + "/ui_automap.png"))
 					count += 1
-			# Tågen ("FOG", 50x50): lægges som fliser over hele billedet, når man står i tåge.
-			# Vand ("WATR", 50x20) og kviksand ("QSND", 50x18): en stribe nederst i billedet.
+			# The fog ("FOG", 50x50): tiled over the whole picture when you stand in fog.
+			# Water ("WATR", 50x20) and quicksand ("QSND", 50x18): a strip at the bottom of the picture.
 			var bw := b2.decode_s32(off + 18)
 			var bh := absi(b2.decode_s32(off + 22))
 			if bw == 50 and bh in [50, 20, 18]:
@@ -238,7 +238,7 @@ static func import_ui(folder: String) -> int:
 	return count
 
 
-## Læs en 8-bit BMP (ukomprimeret eller RLE8) fra `b` med start ved `off`.
+## Read an 8-bit BMP (uncompressed or RLE8) from `b` starting at `off`.
 static func decode_bmp(b: PackedByteArray, off: int) -> Image:
 	if off + 54 > b.size() or b[off] != 0x42 or b[off + 1] != 0x4D:
 		return null
@@ -317,7 +317,7 @@ static func decode_bmp(b: PackedByteArray, off: int) -> Image:
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGB8, rgb)
 
 
-## Find alle BMP-billeder i en fil (fx MG11.DLL) og returnér deres startpositioner.
+## Find all BMP pictures in a file (for example MG11.DLL) and return their start positions.
 static func find_bmps(b: PackedByteArray) -> Array:
 	var out := []
 	var i := 0
@@ -330,8 +330,8 @@ static func find_bmps(b: PackedByteArray) -> Array:
 	return out
 
 
-## Læs billederne ind og gem dem som PNG. Returnerer antal billeder.
-## Kører gerne i en baggrundstråd – den rører ikke scenetræet.
+## Read the pictures in and save them as PNG. Returns the number of pictures.
+## Fine to run in a background thread; it does not touch the scene tree.
 static func import_all(folder: String, max_pic: int) -> int:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var atlas: Image = null
@@ -368,10 +368,10 @@ static func import_all(folder: String, max_pic: int) -> int:
 	return count
 
 
-# --- Genstandsikoner (fra Mordor II) -----------------------------------------------
-## Mordor II har et 50×50-ikon for hver genstand (MGRAPH32.DLL, bitmap 1000-1078). De ligger i
-## res://item_icons som icon_0..icon_78.png, og map.json siger, hvilket ikon hver genstand fra
-## Mordor 1 har: efter navn (Mordor II's MDATA3, felt 254), ellers efter genstandstype.
+# --- Item icons (from Mordor II) -----------------------------------------------
+## Mordor II has a 50×50 icon for each item (MGRAPH32.DLL, bitmap 1000-1078). They are in
+## res://item_icons as icon_0..icon_78.png, and map.json says which icon each item from
+## Mordor 1 has: by name (Mordor II's MDATA3, field 254), otherwise by item type.
 
 const ICON_DIR := "res://item_icons"
 static var _icon_map := {}
@@ -390,9 +390,9 @@ static func _icons() -> Dictionary:
 	return _icon_map
 
 
-# --- Egne billeder (own_art) -------------------------------------------------------------
-## Modden har sine egne portrætter og ikoner, tegnet til den (dev/own_art_src). De bruges, når
-## spilleren ikke har Mordor II's billeder, eller når "Own Pictures" er slået til i Options.
+# --- Own pictures (own_art) -------------------------------------------------------------
+## The mod has its own portraits and icons, drawn for it (dev/own_art_src). They are used when
+## the player does not have Mordor II's pictures, or when "Own Pictures" is turned on in Options.
 const OWN_DIR := "res://own_art"
 const OWN_TYPE := {"weapon": 3, "armor": 10, "potion": 23, "stat": 23, "misc": 33}
 static var _own_tex := {}
@@ -417,27 +417,27 @@ static func _own(path: String) -> Texture2D:
 	return tex
 
 
-## Genstandens eget ikon i Modern UI (own_art/icons/items/item_<id>.png, Christians egne billeder), når den er
-## identificeret til mindst niveau 2. Ellers, eller hvis billedet mangler, typens generiske ikon
-## (Game.ITEM_TYPE_NAMES). Mana-drikke får kun den blå flaske, når de er identificeret, så farven ikke
-## afslører dem.
+## The item's own icon in Modern UI (own_art/icons/items/item_<id>.png, Christian's own pictures), when it is
+## identified to at least level 2. Otherwise, or if the picture is missing, the type's generic icon
+## (Game.ITEM_TYPE_NAMES). Mana potions only get the blue bottle when they are identified, so the colour does not
+## give them away.
 const OWN_ITEM_DIR := "res://own_art/icons/items"
 const OWN_SPELL_DIR := "res://own_art/icons/spells"
 
 
-## Er besværgelsesikonerne lagt ind? (Ellers reserveres der ikke plads til dem i listerne.)
+## Are the spell icons installed? (Otherwise no room is reserved for them in the lists.)
 static func has_spell_icons() -> bool:
 	return ResourceLoader.exists(OWN_SPELL_DIR.path_join("spell_s1.png"))
 
 
-## Besværgelsens eget ikon (own_art/icons/spells/spell_<nøgle>.png, Christians egne billeder), eller null.
+## The spell's own icon (own_art/icons/spells/spell_<key>.png, Christian's own pictures), or null.
 static func spell_icon(sid: String) -> Texture2D:
 	var p := OWN_SPELL_DIR.path_join("spell_%s.png" % sid)
 	return _own(p) if ResourceLoader.exists(p) else null
 
 
 static func own_item_icon(it: Dictionary, base: String = "", generic: bool = false) -> Texture2D:
-	# Kun Modern UI; det klassiske udseende beholder typeikonerne.
+	# Modern UI only; the classic look keeps the type icons.
 	if not generic and base != "" and Display.modern:
 		var p := OWN_ITEM_DIR.path_join("item_%s.png" % base)
 		if ResourceLoader.exists(p):
@@ -450,13 +450,13 @@ static func own_item_icon(it: Dictionary, base: String = "", generic: bool = fal
 	return _own(OWN_DIR.path_join("icons/type_%d.png" % t))
 
 
-## Ikonet til genstanden `id`. Med `generic` (identificeret under niveau 2) kun typens ikon.
+## The icon for the item `id`. With `generic` (identified below level 2) only the type's icon.
 static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	var base := id.split("@")[0]
 	if not DB.ITEMS.has(base):
 		return null
 	var it: Dictionary = DB.ITEMS[base]
-	# Mordor II-ikonerne hører til det klassiske udseende; Modern UI bruger altid vores egne.
+	# The Mordor II icons belong to the classic look; Modern UI always uses our own.
 	if Display.modern or use_own():
 		return own_item_icon(it, base, generic)
 	var m := _icons()
@@ -480,17 +480,17 @@ static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	return tex
 
 
-# --- Portrætter ---------------------------------------------------------------------
-## 1-24: Mordor II's "Character Sketch" (MGRAPH32.DLL, bitmap 1-24) i res://portraits, 1-8 kvinder og
-## 9-24 mænd. Med egne billeder vises de gamle own_art-portrætter 1-24 i stedet.
-## 25-78: moddens malede raceportrætter (own_art/portraits/races) og 79-132: moddens skitser
-## (own_art/portraits/sketch), begge uden baggrund og med seks pr. race i RACE_KEYS' rækkefølge:
-## kvinde 1-3 og mand 1-3.
+# --- Portraits ---------------------------------------------------------------------
+## 1-24: Mordor II's "Character Sketch" (MGRAPH32.DLL, bitmap 1-24) in res://portraits, 1-8 women and
+## 9-24 men. With own pictures the old own_art portraits 1-24 are shown instead.
+## 25-78: the mod's painted race portraits (own_art/portraits/races) and 79-132: the mod's sketches
+## (own_art/portraits/sketch), both without background and with six per race in RACE_KEYS' order:
+## female 1-3 and male 1-3.
 const M2_PORTRAITS := 24
 const RACE_KEYS := ["human", "elf", "giant", "gnome", "dwarf", "ogre", "morloch", "osiri", "troll"]
 const PER_RACE := 6
 const SET_SIZE := PER_RACE * 9
-## Stilarter: "m2" (Mordor II), "painted" og "sketch".
+## Styles: "m2" (Mordor II), "painted" and "sketch".
 const RACE_FIRST := 25
 const SKETCH_FIRST := RACE_FIRST + SET_SIZE
 const PORTRAITS := SKETCH_FIRST - 1 + SET_SIZE
@@ -498,13 +498,13 @@ const STYLE_FIRST := {"painted": RACE_FIRST, "sketch": SKETCH_FIRST}
 static var _portraits := {}
 
 
-## Racens nøgle i RACE_KEYS ud fra race-id'et ("human", "r_human" ...). Ukendte racer bliver mennesker.
+## The race's key in RACE_KEYS from the race id ("human", "r_human" ...). Unknown races become humans.
 static func race_key(race: String) -> String:
 	var k := race.to_lower().trim_prefix("r_")
 	return k if k in RACE_KEYS else "human"
 
 
-## Raceportrættets nummer: k = 0-2 inden for køn, style "painted" eller "sketch".
+## The race portrait's number: k = 0-2 within sex, style "painted" or "sketch".
 static func race_portrait(race: String, gender: String, k: int = 0, style: String = "painted") -> int:
 	return int(STYLE_FIRST.get(style, RACE_FIRST)) + RACE_KEYS.find(race_key(race)) * PER_RACE \
 		+ (3 if gender == "m" else 0) + clampi(k, 0, 2)
@@ -520,31 +520,31 @@ static func style_of(n: int) -> String:
 	return "painted" if n >= RACE_FIRST else "m2"
 
 
-## [racenøgle, køn, 1-3] for et raceportræt.
+## [race key, sex, 1-3] for a race portrait.
 static func _race_info(n: int) -> Array:
 	var r := (n - RACE_FIRST) % SET_SIZE
 	return [RACE_KEYS[r / PER_RACE], "f" if (r % PER_RACE) < 3 else "m", (r % 3) + 1]
 
 
-## Classic mode med Mordor II's billeder (styrer kun startportrættet).
+## Classic mode with Mordor II's pictures (only controls the starting portrait).
 static func m2_mode() -> bool:
 	return not (Display.modern or use_own())
 
 
-## 0 = intet portræt (None).
+## 0 = no portrait (None).
 const NO_PORTRAIT := 0
 
 
-## Startportrættet for en ny figur: i Modern UI racens første maleri af det køn, i classic mode
-## Mordor II's første (1/9), eller racens skitse, hvis Mordor II ikke bruges.
+## The starting portrait for a new character: in Modern UI the race's first painting of that sex, in classic mode
+## Mordor II's first (1/9), or the race's sketch if Mordor II is not used.
 static func default_portrait(gender: String, race: String = "human") -> int:
 	if m2_mode():
 		return 1 if gender == "f" else 9
 	return race_portrait(race, gender, 0, "painted" if Display.modern else "sketch")
 
 
-## Stilarterne, man kan vælge imellem: malerier og skitser altid, og Mordor II's portrætter,
-## når de findes (og "Own Pictures" ikke er slået til). Tilstandens egen stil står først.
+## The styles you can choose between: paintings and sketches always, and Mordor II's portraits
+## when they exist (and "Own Pictures" is not turned on). The mode's own style comes first.
 static func styles() -> Array:
 	var out := ["sketch", "painted"] if not Display.modern else ["painted", "sketch"]
 	if not use_own():
@@ -555,7 +555,7 @@ static func styles() -> Array:
 	return out
 
 
-## De portrætter, man kan vælge imellem i den nuværende tilstand. (None vælges for sig.)
+## The portraits you can choose between in the current mode. (None is chosen separately.)
 static func portrait_list() -> Array:
 	var out := []
 	for st in styles():
@@ -566,7 +566,7 @@ static func portrait_list() -> Array:
 	return out
 
 
-## Racens seks portrætter i én stil, eller kun de tre af det ene køn.
+## The race's six portraits in one style, or only the three of one sex.
 static func race_portraits(race: String, gender: String = "", style: String = "painted") -> Array:
 	var out := []
 	for g in (["f", "m"] if gender == "" else [gender]):
@@ -575,8 +575,8 @@ static func race_portraits(race: String, gender: String = "", style: String = "p
 	return out
 
 
-## Portrætterne til vælgerens filtre; "" = alle. Mordor II's 24 har ingen race og kommer
-## kun med, når alle racer vises.
+## The portraits for the picker's filters; "" = all. Mordor II's 24 have no race and are
+## only included when all races are shown.
 static func filter_portraits(race: String, gender: String, style: String = "") -> Array:
 	var out := []
 	for n in portrait_list():
@@ -597,7 +597,7 @@ static func filter_portraits(race: String, gender: String, style: String = "") -
 	return out
 
 
-## Racens navn som i spillet (fx "Dværg" på dansk), ellers nøglen med stort.
+## The race's name as in the game (for example "Dværg" in Danish), otherwise the key capitalized.
 static func race_label(key: String) -> String:
 	for id in DB.RACES:
 		if race_key(String(id)) == key and String(id).to_lower().trim_prefix("r_") == key:
@@ -605,12 +605,12 @@ static func race_label(key: String) -> String:
 	return key.capitalize()
 
 
-## Stilartens navn til dropdownen.
+## The style's name for the dropdown.
 static func style_label(style: String) -> String:
 	return {"m2": "Mordor II", "painted": "Painted", "sketch": "Sketch"}.get(style, style)
 
 
-## Tekst til portrættet, fx "Dwarf, Female 2 (Sketch)".
+## Text for the portrait, for example "Dwarf, Female 2 (Sketch)".
 static func portrait_name(n: int) -> String:
 	if not is_race_portrait(n):
 		return "Portrait %d" % n
@@ -619,7 +619,7 @@ static func portrait_name(n: int) -> String:
 	return "%s, %s %d (%s)" % [String(info[0]).capitalize(), Lang.t(sex), info[2], Lang.t(style_label(style_of(n)))]
 
 
-## Det næste (step = 1) eller forrige (step = -1) portræt i listen.
+## The next (step = 1) or previous (step = -1) portrait in the list.
 static func step_portrait(n: int, step: int) -> int:
 	var lst := portrait_list()
 	var i := lst.find(n)
@@ -637,7 +637,7 @@ static func portrait(n: int) -> Texture2D:
 		if style_of(n) == "sketch":
 			return _own(OWN_DIR.path_join("portraits/sketch/legacy_%s_%s%d.png" % info))
 		return _own(OWN_DIR.path_join("portraits/races/portrait_%s_%s%d.png" % info))
-	# Mordor II's portrætter, når de findes; ellers (gamle figurer) moddens gamle egne 1-24.
+	# Mordor II's portraits when they exist; otherwise (old characters) the mod's old own 1-24.
 	if use_own():
 		return _own(OWN_DIR.path_join("portraits/portrait_%d.png" % n))
 	if _portraits.has(n):
@@ -651,17 +651,17 @@ static func portrait(n: int) -> Texture2D:
 	return tex
 
 
-# --- Import fra Mordor II ------------------------------------------------------------
-## Mordor II's billeder kan følge med i spillet (res://item_icons og res://portraits) eller
-## – i en udgave uden originalens filer – hentes fra brugerens egen Mordor II. Så læses de
-## direkte ud af MGRAPH32.DLL og gemmes i user://mordor_pics som m2_icon_N / m2_portrait_N.
+# --- Import from Mordor II ------------------------------------------------------------
+## Mordor II's pictures can come with the game (res://item_icons and res://portraits) or,
+## in a version without the original's files, be loaded from the user's own Mordor II. Then they are read
+## directly out of MGRAPH32.DLL and saved in user://mordor_pics as m2_icon_N / m2_portrait_N.
 
 const M2_ICONS := 79
-## Steder, Mordor II normalt ligger. Findes den, hentes billederne selv første gang.
+## Places where Mordor II usually is. If it is found, the pictures are loaded by themselves the first time.
 const M2_PATHS := ["C:/Program Files (x86)/Mordor II", "C:/Program Files/Mordor II", "C:/Mordor II", "C:/MORDOR2"]
 
 
-## Det indbyggede billede, ellers det importerede, ellers null.
+## The built-in picture, otherwise the imported one, otherwise null.
 static func _m2_tex(res_path: String, name: String) -> Texture2D:
 	if ResourceLoader.exists(res_path):
 		return load(res_path)
@@ -672,7 +672,7 @@ static func _m2_tex(res_path: String, name: String) -> Texture2D:
 	return ImageTexture.create_from_image(img) if img != null else null
 
 
-## "builtin", "imported" eller "" (ingen Mordor II-billeder).
+## "builtin", "imported" or "" (no Mordor II pictures).
 static func m2_state() -> String:
 	if ResourceLoader.exists("res://portraits/portrait_1.png"):
 		return "builtin"
@@ -681,7 +681,7 @@ static func m2_state() -> String:
 	return ""
 
 
-## Mordor II-mappen på et af de sædvanlige steder, eller "".
+## The Mordor II folder in one of the usual places, or "".
 static func find_m2() -> String:
 	for p in M2_PATHS:
 		if MordorImport.find_file(p, "MGRAPH32.DLL") != "":
@@ -689,7 +689,7 @@ static func find_m2() -> String:
 	return ""
 
 
-## Hent ikoner og portrætter fra Mordor II i `folder`. Giver {"ok", "msg"}.
+## Load icons and portraits from Mordor II in `folder`. Gives {"ok", "msg"}.
 static func import_m2(folder: String) -> Dictionary:
 	var dll := MordorImport.find_file(folder, "MGRAPH32.DLL")
 	if dll == "":
@@ -717,7 +717,7 @@ static func import_m2(folder: String) -> Dictionary:
 	return {"ok": true, "msg": "Mordor II: %d item icons and %d portraits imported." % [icons, portraits]}
 
 
-## Alle bitmap-ressourcer (RT_BITMAP = 2) i en 32-bit Windows-DLL: id -> DIB (uden filhoved).
+## All bitmap resources (RT_BITMAP = 2) in a 32-bit Windows DLL: id -> DIB (without file header).
 static func pe_bitmaps(b: PackedByteArray) -> Dictionary:
 	var out := {}
 	if b.size() < 0x40 or b[0] != 0x4D or b[1] != 0x5A:
@@ -746,11 +746,11 @@ static func pe_bitmaps(b: PackedByteArray) -> Dictionary:
 	var root: int = to_off.call(res_rva)
 	if root < 0:
 		return out
-	# Niveau 1: typer. Find RT_BITMAP.
+	# Level 1: types. Find RT_BITMAP.
 	for e in _res_entries(b, root):
 		if e[0] != 2 or not e[2]:
 			continue
-		# Niveau 2: id'er, niveau 3: sprog (den første).
+		# Level 2: ids, level 3: language (the first).
 		for e2 in _res_entries(b, root + int(e[1])):
 			if not e2[2]:
 				continue
@@ -765,7 +765,7 @@ static func pe_bitmaps(b: PackedByteArray) -> Dictionary:
 	return out
 
 
-## [id, offset, er_mappe] for hver post i en ressourcemappe.
+## [id, offset, is_dir] for each entry in a resource directory.
 static func _res_entries(b: PackedByteArray, d: int) -> Array:
 	var r := []
 	if d + 16 > b.size():
@@ -781,7 +781,7 @@ static func _res_entries(b: PackedByteArray, d: int) -> Array:
 	return r
 
 
-## En DIB (BITMAPINFOHEADER + farver + pixels), 8 eller 24 bit, ukomprimeret.
+## A DIB (BITMAPINFOHEADER + colours + pixels), 8 or 24 bit, uncompressed.
 static func decode_dib(b: PackedByteArray) -> Image:
 	if b.size() < 40:
 		return null
@@ -824,15 +824,15 @@ static func decode_dib(b: PackedByteArray) -> Image:
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGB8, rgb)
 
 
-## Figurens portræt. Classic mode med Mordor II viser kun dens 24, ellers raceportrætterne; et
-## portræt fra den anden tilstand vises som tilstandens startportræt. 0 = None.
+## The character's portrait. Classic mode with Mordor II only shows its 24, otherwise the race portraits; a
+## portrait from the other mode is shown as the mode's starting portrait. 0 = None.
 static func portrait_of(c: Dictionary) -> int:
 	var g := String(c.get("gender", "m"))
 	var race := String(c.get("race", "human"))
 	if c.has("portrait") and int(c["portrait"]) == NO_PORTRAIT:
 		return NO_PORTRAIT
 	var n := int(c.get("portrait", -1))
-	# Et portræt fra den anden tilstand bliver til tilstandens eget startportræt.
+	# A portrait from the other mode becomes the mode's own starting portrait.
 	if n in portrait_list():
 		return n
 	return default_portrait(g, race)

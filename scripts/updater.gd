@@ -1,25 +1,25 @@
 class_name Updater
 extends Node
-## Opdatering fra GitHub: spørger GitHub om den nyeste release af Dejenol Redrawn,
-## henter zip-filen (eller exe'en), pakker Mordor.exe ud og bytter den ud med den kørende.
+## Update from GitHub: asks GitHub for the newest release of Dejenol Redrawn,
+## downloads the zip file (or the exe), unpacks Mordor.exe and swaps it with the running one.
 ##
-## Windows tillader ikke, at man overskriver en exe, der kører, men den må gerne omdøbes.
-## Derfor: Mordor.exe -> Mordor.exe.old, den nye -> Mordor.exe, start den nye og luk.
-## Ved næste start slettes Mordor.exe.old (cleanup()).
+## Windows does not allow overwriting a running exe, but it may be renamed.
+## So: Mordor.exe -> Mordor.exe.old, the new one -> Mordor.exe, start the new one and close.
+## At the next start Mordor.exe.old is deleted (cleanup()).
 ##
-## Sikkerhed: før noget skiftes ud, tjekkes det, at spilmappen kan skrives i, at den hentede fil
-## har den størrelse og SHA-256, som GitHub oplyser, og at den nye exe kan starte
-## (`--updater-selftest`, som main.gd svarer på med kode 42). Fejler noget, bliver den gamle exe
-## stående urørt. Går omdøbningen galt halvvejs, lægges den gamle tilbage.
+## Safety: before anything is swapped, it is checked that the game folder is writable, that the downloaded file
+## has the size and SHA-256 that GitHub reports, and that the new exe can start
+## (`--updater-selftest`, which main.gd answers with code 42). If anything fails, the old exe
+## stays untouched. If the rename goes wrong halfway, the old one is put back.
 ##
-## VERSION skal passe med tagget på den release, exe'en lægges op i (v0.2.0 -> "0.2.0").
+## VERSION must match the tag of the release the exe is uploaded to (v0.2.0 -> "0.2.0").
 
 const VERSION := "0.3.6"
 const REPO := "Anexseus/Dejenol-Redrawn"
 const API_LATEST := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
 const DOWNLOAD := "user://update_download"
-## Den nye exe skal svare med denne kode på --updater-selftest (se main.gd).
+## The new exe must answer with this code on --updater-selftest (see main.gd).
 const SELFTEST_ARG := "--updater-selftest"
 const SELFTEST_CODE := 42
 const SELFTEST_SECS := 90
@@ -28,7 +28,7 @@ signal checked(info: Dictionary)
 signal progress(done: int, total: int)
 signal finished(ok: bool, msg: String)
 
-## Resultatet af det seneste tjek i denne kørsel ({} = ikke tjekket endnu).
+## The result of the latest check in this run ({} = not checked yet).
 static var last_info: Dictionary = {}
 
 var _http: HTTPRequest
@@ -38,7 +38,7 @@ var _asset_name := ""
 var _want_size := 0
 var _want_sha := ""
 
-## Til tests: en anden "exe" end den, der kører, og en anden kommando til selvtesten.
+## For tests: another "exe" than the running one, and another command for the self-test.
 static var exe_override := ""
 static var selftest_cmd: Array = []
 
@@ -51,12 +51,12 @@ static func _t(en: String, da: String) -> String:
 	return da if Lang.lang() == "da" else en
 
 
-## Kan spillet selv skifte sin exe ud? Kun den eksporterede Windows-udgave.
+## Can the game swap its own exe? Only the exported Windows version.
 static func can_self_update() -> bool:
 	return OS.get_name() == "Windows" and OS.has_feature("template") and not OS.has_feature("editor")
 
 
-## "v0.10.2" -> [0, 10, 2]. Alt andet end tal ignoreres.
+## "v0.10.2" -> [0, 10, 2]. Anything other than numbers is ignored.
 static func parse_version(s: String) -> Array:
 	var out: Array = []
 	var clean := s.strip_edges().trim_prefix("v").trim_prefix("V")
@@ -73,7 +73,7 @@ static func parse_version(s: String) -> Array:
 	return out
 
 
-## Er versionen i tagget nyere end den, der kører?
+## Is the version in the tag newer than the one running?
 static func is_newer(tag: String, current: String = VERSION) -> bool:
 	var a := parse_version(tag)
 	var b := parse_version(current)
@@ -85,7 +85,7 @@ static func is_newer(tag: String, current: String = VERSION) -> bool:
 	return false
 
 
-## Vælg filen fra releasen: helst en .exe, ellers en .zip til Windows.
+## Pick the file from the release: preferably an .exe, otherwise a .zip for Windows.
 static func pick_asset(assets: Array) -> Dictionary:
 	var zip_pick: Dictionary = {}
 	for a in assets:
@@ -99,7 +99,7 @@ static func pick_asset(assets: Array) -> Dictionary:
 	return zip_pick
 
 
-## Slet den gamle exe fra sidste opdatering og den hentede fil.
+## Delete the old exe from the last update and the downloaded file.
 static func cleanup() -> void:
 	if OS.get_name() != "Windows" or not OS.has_feature("template"):
 		return
@@ -137,10 +137,10 @@ func _headers() -> PackedStringArray:
 		"Accept: application/vnd.github+json"])
 
 
-# --- Tjek ---------------------------------------------------------------------
+# --- Check ---------------------------------------------------------------------
 
-## Spørg GitHub om den nyeste release. Svarer med checked(info), hvor info har
-## ok, newer, tag, name, notes, page, url, size og msg.
+## Ask GitHub for the newest release. Answers with checked(info), where info has
+## ok, newer, tag, name, notes, page, url, size and msg.
 func check() -> void:
 	if _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
@@ -179,7 +179,7 @@ func _on_checked(result: int, code: int, _h: PackedStringArray, body: PackedByte
 			info["url"] = String(a.get("browser_download_url", ""))
 			info["size"] = int(a.get("size", 0))
 			info["asset"] = String(a.get("name", ""))
-			# GitHub giver "sha256:<hex>" for hver fil (findes ikke på meget gamle releases).
+			# GitHub gives "sha256:<hex>" for each file (missing on very old releases).
 			var dg = a.get("digest", "")
 			info["sha256"] = String(dg).trim_prefix("sha256:").to_lower() if dg != null and String(dg).begins_with("sha256:") else ""
 			info["newer"] = is_newer(String(info["tag"]))
@@ -193,10 +193,10 @@ func _on_checked(result: int, code: int, _h: PackedStringArray, body: PackedByte
 	checked.emit(info)
 
 
-# --- Hent og installér --------------------------------------------------------
+# --- Download and install --------------------------------------------------------
 
-## Hent filen fra info["url"], pak den ud og skift exe'en ud. Svarer med finished(ok, msg);
-## ved succes startes den nye udgave, og spillet lukkes.
+## Download the file from info["url"], unpack it and swap the exe. Answers with finished(ok, msg);
+## on success the new version is started and the game closes.
 func install(info: Dictionary) -> void:
 	if not can_self_update():
 		finished.emit(false, _t("This version cannot update itself. Download the new version from GitHub.",
@@ -210,14 +210,14 @@ func install(info: Dictionary) -> void:
 	_asset_name = String(info.get("asset", "")).to_lower()
 	_want_size = int(info.get("size", 0))
 	_want_sha = String(info.get("sha256", ""))
-	# Kan vi overhovedet skrive i spilmappen? Hellere vide det, før der hentes 400 MB.
+	# Can we write in the game folder at all? Better to know before downloading 400 MB.
 	if not can_write_dir(exe_path().get_base_dir()):
 		finished.emit(false, _write_error(exe_path()))
 		return
 	var target := DOWNLOAD + (".exe" if _asset_name.ends_with(".exe") else ".zip")
 	_disconnect_all()
 	_http.download_file = target
-	_http.timeout = 0.0   # store filer: ingen samlet tidsgrænse
+	_http.timeout = 0.0   # large files: no overall time limit
 	_http.request_completed.connect(_on_downloaded.bind(target))
 	var err := _http.request(url, PackedStringArray(["User-Agent: DejenolRedrawn-Updater/" + VERSION]))
 	if err != OK:
@@ -247,19 +247,19 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 			"Overførslen mislykkedes (%d/%d). Prøv igen.") % [result, code])
 		return
 	progress.emit(_http.get_body_size(), _http.get_body_size())
-	# Udpakning af en exe på ~500 MB tager et øjeblik, så det sker i en tråd.
+	# Unpacking an exe of ~500 MB takes a moment, so it happens in a thread.
 	_thread = Thread.new()
 	_thread.start(func():
 		var r := _prepare(ProjectSettings.globalize_path(target))
 		call_deferred("_prepared", r))
 
 
-## Mordor.exe -> Mordor.new.exe (endelsen .exe, så Windows vil starte den til selvtesten).
+## Mordor.exe -> Mordor.new.exe (the .exe extension, so Windows will start it for the self-test).
 static func new_exe_path(exe: String) -> String:
 	return exe.get_basename() + ".new." + exe.get_extension() if exe.get_extension() != "" else exe + ".new"
 
 
-## Kan der oprettes en fil i mappen?
+## Can a file be created in the folder?
 static func can_write_dir(dir: String) -> bool:
 	var probe := dir.path_join(".mordor_write_test")
 	var f := FileAccess.open(probe, FileAccess.WRITE)
@@ -271,7 +271,7 @@ static func can_write_dir(dir: String) -> bool:
 	return true
 
 
-## SHA-256 af en fil som hex (i bidder, så en stor fil ikke skal ligge i hukommelsen).
+## SHA-256 of a file as hex (in pieces, so a large file does not have to sit in memory).
 static func file_sha256(path: String) -> String:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
@@ -284,7 +284,7 @@ static func file_sha256(path: String) -> String:
 	return ctx.finish().hex_encode()
 
 
-## Er den hentede fil hel? Størrelse og SHA-256 sammenlignes med GitHubs oplysninger.
+## Is the downloaded file whole? Size and SHA-256 are compared with GitHub's information.
 static func verify_download(file: String, want_size: int, want_sha: String) -> String:
 	if not FileAccess.file_exists(file):
 		return _t("The downloaded file is missing.", "Den hentede fil mangler.")
@@ -301,7 +301,7 @@ static func verify_download(file: String, want_size: int, want_sha: String) -> S
 	return ""
 
 
-## Start den nye exe med --updater-selftest og vent på svaret. "" = den virker.
+## Start the new exe with --updater-selftest and wait for the answer. "" = it works.
 static func selftest(path: String) -> String:
 	var cmd: Array = selftest_cmd if not selftest_cmd.is_empty() else [path, "--headless", SELFTEST_ARG]
 	var args := PackedStringArray()
@@ -326,7 +326,7 @@ static func selftest(path: String) -> String:
 	return ""
 
 
-## Omdøb, med et par forsøg (antivirus kan holde en ny exe låst et øjeblik).
+## Rename, with a few tries (antivirus can keep a new exe locked for a moment).
 static func rename_retry(from: String, to: String) -> bool:
 	for i in 10:
 		if DirAccess.rename_absolute(from, to) == OK:
@@ -335,7 +335,7 @@ static func rename_retry(from: String, to: String) -> bool:
 	return false
 
 
-## Læg den nye exe ved siden af den gamle som Mordor.new.exe og test den. Returnerer {ok, msg, path}.
+## Put the new exe next to the old one as Mordor.new.exe and test it. Returns {ok, msg, path}.
 func _prepare(file: String) -> Dictionary:
 	var exe := exe_path()
 	var new_path := new_exe_path(exe)
@@ -413,8 +413,8 @@ func _prepared(r: Dictionary) -> void:
 		get_tree().quit()
 
 
-## Byt exe'erne: exe -> exe.old, ny -> exe, og start den nye. Går noget galt, lægges den gamle
-## tilbage. "" = det lykkedes.
+## Swap the exes: exe -> exe.old, new -> exe, and start the new one. If anything goes wrong, the old one is put
+## back. "" = it worked.
 static func swap_in(exe: String, new_path: String) -> String:
 	var old := exe + ".old"
 	if FileAccess.file_exists(old):
@@ -423,13 +423,13 @@ static func swap_in(exe: String, new_path: String) -> String:
 		DirAccess.remove_absolute(new_path)
 		return _write_error(exe)
 	if not rename_retry(new_path, exe):
-		rename_retry(old, exe)   # læg den gamle tilbage
+		rename_retry(old, exe)   # put the old one back
 		DirAccess.remove_absolute(new_path)
 		return _write_error(exe)
 	if exe_override != "":
-		return ""   # test: start ikke noget
+		return ""   # test: do not start anything
 	if OS.create_process(exe, OS.get_cmdline_args()) <= 0:
-		# Den nye ville ikke starte: læg den gamle tilbage, så spillet stadig kan startes.
+		# The new one would not start: put the old one back, so the game can still be started.
 		DirAccess.rename_absolute(exe, new_path)
 		DirAccess.rename_absolute(old, exe)
 		DirAccess.remove_absolute(new_path)

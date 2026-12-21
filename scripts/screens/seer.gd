@@ -1,10 +1,10 @@
 extends BaseScreen
-## Seeren (FRMSEEK.BAS via OpenDejenol): finder monstre, genstande og personer i dybet mod betaling.
-## Prisen er 132.567,52 × Log(niveau + 1) × niveau (for monstre plus op til en fjerdedel og
-## halveret), han når kun ned til niveau 12, og jo dybere, jo oftere fejler han. Et monster
-## findes i et område, hvor dets klasse kan komme (eller tre gange ud af fire i dets hule),
-## og han tager op til fire felter fejl hver vej. For en genstand nævner han op til tre monstre,
-## der kan bære den (FRMSEEK.BAS:262-317, OpenDejenol Seer.Carriers).
+## The Seer (FRMSEEK.BAS via OpenDejenol): finds monsters, items and people in the dungeon for a fee.
+## The price is 132,567.52 × Log(level + 1) × level (for monsters plus up to a quarter and
+## halved), he only reaches down to level 12, and the deeper, the more often he fails. A monster
+## is found in an area where its class can come (or three times out of four in its lair),
+## and he is up to four squares off each way. For an item he names up to three monsters
+## that can carry it (FRMSEEK.BAS:262-317, OpenDejenol Seer.Carriers).
 
 const DEEPEST := 12
 
@@ -58,7 +58,7 @@ func _refresh() -> void:
 		box.add_child(UI.wrap_label(Lang.t("Seeren ser kun tåge. (Hun kan kun se i Mordors egne kort – indlæs dem på titelskærmen.)"), 15, UI.DIM))
 		return
 	var f := filter.text.strip_edges().to_lower()
-	# Personer i dybet.
+	# People in the dungeon.
 	for nm in Game.roster:
 		var c: Dictionary = Game.roster[nm]
 		if f != "" and not String(nm).to_lower().begins_with(f):
@@ -82,7 +82,7 @@ func _refresh() -> void:
 		box.add_child(line)
 		line.add_child(UI.expand(UI.label(String(m["name"]), 15)))
 		line.add_child(UI.button("Search", _offer_monster.bind(m)))
-	# Genstande: fra post 0 i originalens rækkefølge (FRMSEEK.BAS:224-233).
+	# Items: from record 0 in the original's order (FRMSEEK.BAS:224-233).
 	for iid in Game._items_in_order():
 		if shown > 40:
 			break
@@ -99,7 +99,7 @@ func _refresh() -> void:
 		line.add_child(UI.button("Search", _offer_item.bind(String(iid))))
 
 
-# --- Controller (PadBuilding): kategorier og alfabetiske lister i stedet for at skrive -------
+# --- Controller (PadBuilding): categories and alphabetical lists instead of typing -------
 
 func pad_tab_icon(id: String) -> Texture2D:
 	return PadHud.tex({"creatures": "cat_creatures", "items": "cat_items", "chars": "cat_characters"}.get(id, ""))
@@ -109,7 +109,7 @@ func pad_tabs() -> Array:
 	return [["creatures", "Creatures"], ["items", "Items"], ["chars", "Characters"]]
 
 
-## Navnene i kategorien, alfabetisk: [[navn, Callable, id], ...].
+## The names in the category, alphabetically: [[name, Callable, id], ...].
 func _pad_entries(cat: String) -> Array:
 	var out := []
 	match cat:
@@ -137,7 +137,7 @@ func pad_rows(cat: String) -> Array:
 		return out
 	for e in _pad_entries(cat):
 		var r := {"text": String(e[0]), "cb": e[1]}
-		# Billederne hentes først, når rækken vises (PadBuilding henter få ad gangen).
+		# The pictures are only loaded when the row is shown (PadBuilding loads a few at a time).
 		if String(e[2]) != "":
 			r["icon_fn"] = MordorPics.item_icon.bind(String(e[2]))
 		elif e.size() > 3:
@@ -244,7 +244,7 @@ func _search_monster(m: Dictionary, level: int) -> void:
 	var mp: Dictionary = DB.MAPS[level - 1]
 	var x := int(spot[0])
 	var y := int(spot[1])
-	# sub321C: op til fire felter ved siden af, hver vej.
+	# sub321C: up to four squares off, each way.
 	x = x - int(Game.rng.randf() * 5) if Game.rng.randi_range(0, 1) == 1 else x + int(Game.rng.randf() * 5)
 	y = y - int(Game.rng.randf() * 5) if Game.rng.randi_range(0, 1) == 1 else y + int(Game.rng.randf() * 5)
 	x = clampi(x, 1, int(mp["w"]))
@@ -280,10 +280,10 @@ func _search_item(it: Dictionary, level: int) -> void:
 	_tell(carriers_text(carriers(it)))
 
 
-## Seer.Carriers (FRMSEEK.BAS:262-290): et monster kan bære tingen, hvis en af dets elleve
-## skatteposter er tingens type og dets drop-niveau ligger fra tingens niveau og op til to
-## dybere (båndet slås én gang), eller hvis en post er netop denne ting (-(id + 2), "very strong").
-## Én linje pr. post, som i originalen. Giver [[navn, sikker], ...].
+## Seer.Carriers (FRMSEEK.BAS:262-290): a monster can carry the item if one of its eleven
+## treasure records is the item's type and its drop level is from the item's level and up to two
+## deeper (the band is rolled once), or if a record is exactly this item (-(id + 2), "very strong").
+## One line per record, as in the original. Gives [[name, sure], ...].
 func carriers(it: Dictionary) -> Array:
 	var band := Game.rng.randi_range(0, 2)
 	var floor_lv := int(it.get("level", 0))
@@ -303,8 +303,8 @@ func carriers(it: Dictionary) -> Array:
 	return found
 
 
-## FRMSEEK.BAS:292-317: en tilfældig andel af fundene, højst tre og mindst én; en trækning,
-## der rammer en allerede nævnt, giver ingenting.
+## FRMSEEK.BAS:292-317: a random share of the finds, at most three and at least one; a draw
+## that hits one already named gives nothing.
 func carriers_text(found: Array) -> String:
 	if found.is_empty():
 		return "I was unable to sense the presense of a creature who specifically carries such an item."
@@ -321,9 +321,9 @@ func carriers_text(found: Array) -> String:
 	return "The creature(s) known as %s come to me as possible carriers for the item you seek." % " and ".join(names)
 
 
-## Seer.Locate: gå niveauet igennem en søjle ad gangen. Monstrets hule slutter søgningen tre
-## gange ud af fire; ellers et tilfældigt af de områder, hvor dets klasse kan komme.
-## Giver [x, y, klasser i området, hule] (1-baseret) eller [].
+## Seer.Locate: go through the level one column at a time. The monster's lair ends the search three
+## times out of four; otherwise a random one of the areas where its class can come.
+## Gives [x, y, classes in the area, lair] (1-based) or [].
 func _locate(mp: Dictionary, m: Dictionary) -> Array:
 	var w := int(mp["w"])
 	var h := int(mp["h"])
@@ -361,7 +361,7 @@ func _locate(mp: Dictionary, m: Dictionary) -> Array:
 	return cands[Game.rng.randi_range(0, cands.size() - 1)]
 
 
-## Et konkret sted fra Seeren kommer på automappet som en markør (Game.seer_mark).
+## A specific place from the Seer goes on the automap as a marker (Game.seer_mark).
 func _mark(level: int, cell: Vector2i) -> void:
 	Game.set_seer_mark(level, cell)
 	Game.save_world()
@@ -411,7 +411,7 @@ func _locate_char(nm: String) -> void:
 				_tell("I can detect them somewhere on level %d, but I've lost connection." % lv if roll + 10 >= need \
 					else "I cannot locate \"%s\".  Another try may work, though." % nm)
 				return
-			# Samme koordinater som dybets visning: y tælles nordpå fra 1.
+			# The same coordinates as the dungeon's display: y is counted north from 1.
 			var oy := int(c["loc"][2]) + 1
 			if lv <= DB.MAPS.size():
 				oy = int(DB.MAPS[lv - 1]["h"]) - int(c["loc"][2])

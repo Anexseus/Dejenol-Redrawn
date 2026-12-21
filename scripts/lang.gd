@@ -1,7 +1,7 @@
 class_name Lang
 extends RefCounted
-## Sprog: engelsk er standard; dansk kan vælges under Options.
-## Kildeteksterne i koden er danske; t() slår den engelske tekst op.
+## Language: English is the default; Danish can be chosen under Options.
+## The source texts in the code are Danish; t() looks up the English text.
 
 const PATH := "user://lang.json"
 static var language := ""
@@ -20,7 +20,7 @@ static func lang() -> String:
 static var _da: DaTranslation
 
 
-## Slår dansk brugerflade til eller fra: knapper, overskrifter m.m. oversættes automatisk.
+## Turns the Danish UI on or off: buttons, headings etc. are translated automatically.
 static func apply_locale() -> void:
 	if _da == null:
 		_da = DaTranslation.new()
@@ -28,7 +28,7 @@ static func apply_locale() -> void:
 	TranslationServer.set_locale("da" if lang() == "da" else "en")
 
 
-## En besked til loggen på det valgte sprog (BBCode bevares).
+## A message for the log in the chosen language (BBCode is kept).
 static func msg(text: String) -> String:
 	if lang() != "da":
 		return text

@@ -1,5 +1,5 @@
 extends SceneTree
-## Skift af level: 3D-billedet er skjult, til det er tegnet, og vises så.
+## Level change: the 3D picture is hidden until it is drawn, and then shown.
 
 func _initialize() -> void:
 	call_deferred("_run")

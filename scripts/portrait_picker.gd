@@ -1,18 +1,18 @@
 class_name PortraitPicker
 extends CenterContainer
-## Oversigt over portrætterne, så man kan vælge direkte i stedet for at bladre.
-## Viser først figurens egen race og køn; knapperne forneden skifter til hele racen eller alle.
-## Klik (eller Enter / A på controller) vælger; Esc / B lukker uden at ændre noget.
+## Overview of the portraits, so you can pick directly instead of browsing.
+## First shows the character's own race and sex; the buttons at the bottom switch to the whole race or all.
+## Click (or Enter / A on a controller) selects; Esc / B closes without changing anything.
 
-## To racer (12 portrætter) pr. række, når alle vises.
+## Two races (12 portraits) per row when all are shown.
 const COLS := 12
 
 var current := 1
 var on_pick: Callable
-## Filtrene: racens nøgle ("human" ...) og køn ("f"/"m"); "" = alle.
+## The filters: the race's key ("human" ...) and sex ("f"/"m"); "" = all.
 var race := ""
 var gender := ""
-## Stilart: "m2", "painted", "sketch" eller "" for alle.
+## Style: "m2", "painted", "sketch" or "" for all.
 var style := ""
 var _buttons: Array = []
 var _body: VBoxContainer
@@ -23,8 +23,8 @@ var _sex_opt: OptionButton
 var _style_opt: OptionButton
 
 
-## race_id og sex er figurens (fx "r_dwarf" og "f"), som vælges i dropdownene fra start.
-## Uden dem vises alle portrætter.
+## race_id and sex are the character's (for example "r_dwarf" and "f"), which are selected in the dropdowns from the start.
+## Without them all portraits are shown.
 static func open(parent: Node, cur: int, cb: Callable, race_id: String = "", sex: String = "") -> PortraitPicker:
 	var d := PortraitPicker.new()
 	d.current = cur
@@ -61,7 +61,7 @@ func _ready() -> void:
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(row)
-	# Race: hver race + All. Køn: Male, Female + All.
+	# Race: each race + All. Sex: Male, Female + All.
 	var rl := UI.label("Race", 15)
 	row.add_child(rl)
 	var ro := OptionButton.new()
@@ -75,7 +75,7 @@ func _ready() -> void:
 		race = "" if i == 0 else String(MordorPics.RACE_KEYS[i - 1])
 		_fill())
 	row.add_child(ro)
-	# Classic mode med Mordor II: start på alle racer, så Mordor II's portrætter (uden race) ses.
+	# Classic mode with Mordor II: start on all races, so Mordor II's portraits (without race) are seen.
 	if MordorPics.m2_mode():
 		race = ""
 		ro.select(0)
@@ -90,7 +90,7 @@ func _ready() -> void:
 		gender = ["", "m", "f"][i]
 		_fill())
 	row.add_child(so)
-	# Stil: Painted/Sketch (eller Mordor II/Sketch i classic mode) + All.
+	# Style: Painted/Sketch (or Mordor II/Sketch in classic mode) + All.
 	row.add_child(UI.label("Style", 15))
 	var sto := OptionButton.new()
 	sto.focus_mode = Control.FOCUS_NONE
@@ -120,7 +120,7 @@ func _fill() -> void:
 	_grid.columns = cols
 	var rows := ceili(float(lst.size()) / cols)
 	var vp := get_viewport().get_visible_rect().size
-	# Billedstørrelse efter vinduet, så alle rækker altid kan ses. Få billeder vises store.
+	# Picture size by the window, so all rows can always be seen. A few pictures are shown large.
 	var cell := int(clampf(minf((vp.x - 120.0) / cols, (vp.y - 220.0) / rows) - 8.0, 40.0, 160.0))
 	var focus := 0
 	for n in lst:
@@ -139,11 +139,11 @@ func _fill() -> void:
 		_buttons.append(b)
 	if not _buttons.is_empty():
 		(_buttons[focus] as Button).grab_focus.call_deferred()
-	# Vinduet krymper/vokser med indholdet.
+	# The window shrinks/grows with the content.
 	_win.reset_size.call_deferred()
 
 
-## Numrene på de viste portrætter (til tests).
+## The numbers of the shown portraits (for tests).
 func _buttons_n() -> Array:
 	return _list()
 

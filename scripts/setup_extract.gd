@@ -1,28 +1,28 @@
 class_name SetupExtract
 extends RefCounted
-## Henter Mordor-filerne direkte ud af en installer (MordorSetup2026.exe, MordorDemoSetup.exe).
-## Begge er lavet med Tarma InstallMate: efter mærket "tiz3" ligger én rå LZMA-strøm, og i den
-## ligger filerne ukomprimeret. Først kommer en filtabel ("file"-poster med navn, id og
-## størrelse), derefter hver fil bag et "tzf3"-hoved med samme id (selve filen 0x40 efter).
-## Strømmen pakkes kun ud, så langt som de ønskede filer ligger.
+## Gets the Mordor files directly out of an installer (MordorSetup2026.exe, MordorDemoSetup.exe).
+## Both are made with Tarma InstallMate: after the mark "tiz3" there is one raw LZMA stream, and in it
+## the files are uncompressed. First comes a file table ("file" records with name, id and
+## size), then each file behind a "tzf3" header with the same id (the file itself 0x40 after).
+## The stream is only unpacked as far as the wanted files are.
 
-## Filer, spillet bruger (data, monsterbilleder, originalens grafik).
+## Files the game uses (data, monster pictures, the original's graphics).
 const WANT := ["MDATA1.MDR", "MDATA2.MDR", "MDATA3.MDR", "MDATA5.MDR", "MDATA11.MDR", "MORDOR.EXE", "MG11.DLL"]
 
 
-## Er filen en installer, vi kan læse? (Kun hovedet læses.)
+## Is the file an installer we can read? (Only the header is read.)
 static func is_setup(path: String) -> bool:
 	return _stream_start(path) >= 0
 
 
-## Find LZMA-strømmen: efter "tiz3" står egenskabsbyten 0x5D og en ordbogsstørrelse.
+## Find the LZMA stream: after "tiz3" there is the property byte 0x5D and a dictionary size.
 static func _stream_start(path: String) -> int:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null or f.get_length() < 0x1000:
 		return -1
 	var len := f.get_length()
-	# Mærket ligger i en sektion (.tsuarch) eller efter exe'ens egen del; læs i bidder.
-	# Der kan være flere strømme (installerens eget program og selve filerne): tag den største.
+	# The mark is in a section (.tsuarch) or after the exe's own part; read in pieces.
+	# There can be several streams (the installer's own program and the files themselves): take the largest.
 	var chunk := 1 << 20
 	var pos := 0
 	var tag := "tiz3".to_ascii_buffer()
@@ -65,8 +65,8 @@ static func _find(b: PackedByteArray, pat: PackedByteArray, from: int) -> int:
 	return -1
 
 
-## Pak filerne ud i `dest`/DATA (MDR) og `dest` (resten). Returnerer {"ok", "msg", "files"}.
-## `progress` kaldes med (byte pakket ud) undervejs (fra en tråd: brug call_deferred).
+## Unpack the files into `dest`/DATA (MDR) and `dest` (the rest). Returns {"ok", "msg", "files"}.
+## `progress` is called with (bytes unpacked) along the way (from a thread: use call_deferred).
 static func extract(path: String, dest: String, progress: Callable = Callable(), names: Array = WANT) -> Dictionary:
 	var start := _stream_start(path)
 	if start < 0:
@@ -76,10 +76,10 @@ static func extract(path: String, dest: String, progress: Callable = Callable(),
 	var src := f.get_buffer(f.get_length() - start)
 	var dec := Lzma.new()
 	dec.begin(src)
-	var table := {}       # id (hex) -> [navn, størrelse]
-	var found := {}       # navn -> PackedByteArray
-	var scan_t := 0       # så langt filtabellen er gennemsøgt
-	var scan_h := 0       # så langt filhovederne er gennemsøgt
+	var table := {}       # id (hex) -> [name, size]
+	var found := {}       # name -> PackedByteArray
+	var scan_t := 0       # how far the file table has been searched
+	var scan_h := 0       # how far the file headers have been searched
 	var step := 1 << 20
 	var target := step
 	var file_tag := "file".to_ascii_buffer()
@@ -87,7 +87,7 @@ static func extract(path: String, dest: String, progress: Callable = Callable(),
 	while true:
 		var more := dec.run(target)
 		var out := dec.out
-		# Filtabellen: "file" 0 0 0 0, id (8), ..., størrelse ved +0x3C, navnelængde ved +0x54.
+		# The file table: "file" 0 0 0 0, id (8), ..., size at +0x3C, name length at +0x54.
 		var i := scan_t
 		while true:
 			i = _find(out, file_tag, i)
@@ -101,8 +101,8 @@ static func extract(path: String, dest: String, progress: Callable = Callable(),
 						table[out.slice(i + 8, i + 16).hex_encode()] = [nm, out.decode_u32(i + 0x3C)]
 			i += 4
 		scan_t = maxi(scan_t, out.size() - 0x100)
-		# Filerne selv: "tzf3" 0 0 0 0 id, data fra +0x40. Et hoved, hvis fil ikke er færdig endnu,
-		# søges igen næste gang.
+		# The files themselves: "tzf3" 0 0 0 0 id, data from +0x40. A header whose file is not finished yet
+		# is searched again next time.
 		var j := scan_h
 		while not table.is_empty():
 			j = _find(out, hdr_tag, j)

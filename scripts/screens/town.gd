@@ -1,11 +1,11 @@
 extends Control
-## Byen som i originalen: værktøjslinje øverst, karaktervinduet med faneblade,
-## The City, Objects & Spells, Party Information og Messages.
+## The town as in the original: toolbar at the top, the character window with tabs,
+## The City, Objects & Spells, Party Information and Messages.
 
 var start_msg := ""
 var sheets: Sheets
 var from_dungeon := false
-var reopen := ""   # F8: bygningen, der var åben, åbnes igen efter skiftet
+var reopen := ""   # F8: the building that was open is opened again after the switch
 var party_box: VBoxContainer
 var party_extra: HBoxContainer
 var tool_label: Label
@@ -21,17 +21,17 @@ func setup(args: Dictionary) -> void:
 
 func _ready() -> void:
 	Game.depth = 0
-	# I byen kommer livspoint og magi tilbage, og gift og sygdom bliver kureret.
+	# In town hit points and magic come back, and poison and disease are cured.
 	Game.cure_ailments()
 	for c in Game.alive_members():
-		# Kun ved ankomst fra dybet; hvilen heler og ælder efter hvor såret man var.
+		# Only on arrival from the dungeon; the rest heals and ages by how wounded you were.
 		var before := Game.age_in_days(c)
 		var r := Game.rest_in_town(c) if from_dungeon else ""
-		# Gruppens første person "vender butikken" med de dage, hvilen tog.
+		# The party's first person "turns over the store" with the days the rest took.
 		if from_dungeon and c == Game.party[0]:
 			Game.replenish_store(Game.age_in_days(c) - before)
-			# Livligere butik (valg): fire ekstra omgange med den højeste chance (50 %), uanset hvile.
-			# Kun butikken; Confinement følger stadig originalen.
+			# Livelier store (option): four extra rounds with the highest chance (50 %), regardless of rest.
+			# Only the store; Confinement still follows the original.
 			if Display.busy_store:
 				for i in 4:
 					Game.replenish_store(50, false)
@@ -39,7 +39,7 @@ func _ready() -> void:
 		c["mp"] = Game.max_mp_total(c)
 		if r != "":
 			start_msg += ("\n" if start_msg != "" else "") + r
-	# Døde i gruppen bringes til morguen og forlader gruppen.
+	# The dead in the party are brought to the morgue and leave the party.
 	for nm in Game.drop_dead():
 		start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s ligger nu i morguen.") % nm
 	for c in Game.party:
@@ -63,14 +63,14 @@ func _ready() -> void:
 		Game.goto.call_deferred(reopen, {})
 
 
-## Det normale layout: værktøjslinje, vinduerne med karakter, byen, gruppe og beskeder.
+## The normal layout: toolbar, the windows with character, the town, party and messages.
 func _build_desk() -> void:
 	add_child(UI.desktop())
 
-	# --- Værktøjslinje ---
+	# --- Toolbar ---
 	var bar := UI.yellow_panel()
 	if UI.skinned:
-		# Fantasy-brugerflade: mørk bjælke i stil med vinduernes titelbjælker.
+		# Fantasy UI: dark bar in the style of the windows' title bars.
 		bar = PanelContainer.new()
 		bar.add_theme_stylebox_override("panel", UI.skin_box("titlebar", [12, 4, 12, 4], [8, 3, 20, 3]))
 	bar.anchor_right = 1.0
@@ -94,7 +94,7 @@ func _build_desk() -> void:
 	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(desk)
 
-	# --- Karaktervinduet og Objects & Spells (fælles med dybet) ---
+	# --- The character window and Objects & Spells (shared with the dungeon) ---
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	sheets.changed_fn = _refresh_rest
@@ -118,7 +118,7 @@ func _build_desk() -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 6)
 	cc.add_child(grid)
-	# Alt-tasterne fra frmCityMain (FRMCTYM.BAS:35-58): S, M, G, D, C, R, B og X.
+	# The Alt keys from frmCityMain (FRMCTYM.BAS:35-58): S, M, G, D, C, R, B and X.
 	_building(grid, "store", "General Store", "shop", "s")
 	_building(grid, "morgue", "Morgue", "temple", "m")
 	_building(grid, "guilds", "Guilds", "guild", "g")
@@ -126,7 +126,7 @@ func _build_desk() -> void:
 	_building(grid, "confine", "Confinement", "confine", "c")
 	_building(grid, "seer", "Seer", "seer", "r")
 	_building(grid, "bank", "Bank", "bank", "b")
-	# Tavernaen fra Mordor II (kan slås fra under Game Options).
+	# The tavern from Mordor II (can be turned off under Game Options).
 	if with_tavern:
 		_building(grid, "tavern", "Tavern", "tavern", "t")
 	grid.add_child(UI.picture_button(MordorPics.ui_texture("exit"), "Exit", _ask_quit, _bsize(), "x"))
@@ -186,9 +186,9 @@ func _build_desk() -> void:
 	UI.window_body(mw).add_child(log_label)
 
 
-# --- Controller-layout ----------------------------------------------------------
-## Når controlleren bruges (UI.pad_ui): store bygningsbilleder midt på skærmen, gruppen som kort
-## nederst og knapperne nederst til højre. Bygningerne åbner som før.
+# --- Controller layout ----------------------------------------------------------
+## When the controller is used (UI.pad_ui): big building pictures in the middle of the screen, the party as cards
+## at the bottom and the buttons at the bottom right. The buildings open as before.
 
 const PAD_STRIP := 0.17
 var pad_mode := false
@@ -242,7 +242,7 @@ func _build_pad_town() -> void:
 	tool_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info.add_child(tool_label)
 
-	# Bygningerne som store billeder.
+	# The buildings as big pictures.
 	var cc := CenterContainer.new()
 	cc.anchor_right = 1.0
 	cc.anchor_bottom = 1.0 - PAD_STRIP
@@ -275,7 +275,7 @@ func _build_pad_town() -> void:
 			lbl.add_theme_constant_override("outline_size", 5)
 		var nm := String(e[1])
 		btn.focus_mode = Control.FOCUS_ALL
-		# Den valgte bygning gløder (gylden glorie bag billedet og en guldkant), de andre dæmpes.
+		# The selected building glows (golden halo behind the picture and a gold edge), the others are dimmed.
 		var glow := Panel.new()
 		var gs := StyleBoxFlat.new()
 		gs.bg_color = Color(1.0, 0.78, 0.3, 0.55)
@@ -314,7 +314,7 @@ func _build_pad_town() -> void:
 			if lbl != null:
 				lbl.add_theme_color_override("font_color", PadHud.TEXT))
 
-	# Den valgte bygning (venstre) og knapperne (højre) over gruppens bånd.
+	# The selected building (left) and the buttons (right) above the party strip.
 	pad_desc = UI.label("", 17, PadHud.TEXT)
 	pad_desc.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	pad_desc.add_theme_constant_override("outline_size", 5)
@@ -338,9 +338,9 @@ func _build_pad_town() -> void:
 	log_label.add_theme_font_size_override("normal_font_size", 14)
 	log_label.add_theme_color_override("default_color", PadHud.DIM)
 	log_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # ingen gul rullebjælke midt i billedet
+	log_label.get_v_scroll_bar().self_modulate = Color(1, 1, 1, 0)   # no yellow scroll bar in the middle of the picture
 	desk.add_child(log_label)
-	# Præcis to linjer, så der ikke stikker et halvt, skåret linjestykke op over beskrivelsen.
+	# Exactly two lines, so half a cut-off line does not poke up above the description.
 	var lh := log_label.get_theme_font("normal_font").get_height(14)
 	log_label.offset_top = -6 - ceilf(lh * 2.0) - 1
 	pad_prompts = UI.vbox(6)
@@ -359,7 +359,7 @@ func _build_pad_town() -> void:
 	party_box = UI.vbox(0)
 	party_extra = UI.hbox(0)
 
-	# Karakterark og taske (L3): de samme vinduer som i det normale layout.
+	# Character sheet and bag (L3): the same windows as in the normal layout.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	sheets.changed_fn = _refresh_rest
@@ -390,7 +390,7 @@ func _refresh_pad_party() -> void:
 	PadHud.center_cards(pad_party)
 
 
-## L3: karakterark og taske frem/væk.
+## L3: character sheet and bag in/out.
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
 	city_grid.get_parent().visible = not pad_sheet
@@ -405,7 +405,7 @@ func _pad_toggle_sheet() -> void:
 	_pad_prompts()
 
 
-## Controllerens knapper, som main.gd ikke tager: L3 (ark), B (luk ark / afslut), LT/RT (karakter).
+## The controller's buttons that main.gd does not take: L3 (sheet), B (close sheet / exit), LT/RT (character).
 var _trig := {}
 
 
@@ -458,7 +458,7 @@ func _pad_town_input(event: InputEvent) -> bool:
 	return false
 
 
-## Y: Party-menuen med controller – Join (karakterer i byen, koden på skærmtastaturet) og Leave.
+## Y: the Party menu with a controller: Join (characters in town, the password on the on-screen keyboard) and Leave.
 func _pad_join() -> void:
 	var pj := PadJoin.make(Game.joinable(), _pad_join_one, close_popup.bind(""), false)
 	pj.names_fn = Game.joinable
@@ -487,7 +487,7 @@ func _pad_join_one(nm: String, pw: String) -> String:
 	return m
 
 
-## main.gd: byg byen om i det andet layout; en åben bygning åbnes igen.
+## main.gd: rebuild the town in the other layout; an open building is opened again.
 func relayout() -> void:
 	var bld := ""
 	if has_popup() and _popup != null and _popup.has_meta("popup"):
@@ -500,7 +500,7 @@ func can_relayout() -> bool:
 	return not pad_sheet and not has_popup()
 
 
-## Controlleren starter på General Store.
+## The controller starts on the General Store.
 func pad_first() -> Control:
 	if has_popup():
 		return Pad.first_focusable(_popup)
@@ -509,7 +509,7 @@ func pad_first() -> Control:
 	return Pad.first_focusable(city_grid) if city_grid != null else null
 
 
-# --- Bygninger som popup-vinduer ---------------------------------------------------
+# --- Buildings as popup windows ---------------------------------------------------
 
 var _popup: Control = null
 var _popup_holder: Control = null
@@ -519,7 +519,7 @@ func has_popup() -> bool:
 	return _popup_holder != null and is_instance_valid(_popup_holder)
 
 
-## Åbn en bygning (en skærm som butikken) som flytbare vinduer oven på byen.
+## Open a building (a screen like the store) as movable windows on top of the town.
 func open_popup(p: Control) -> void:
 	if has_popup():
 		_popup_holder.queue_free()
@@ -530,14 +530,14 @@ func open_popup(p: Control) -> void:
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	holder.add_to_group("popup_root")
 	add_child(holder)
-	# Byen ses bagved, men kan ikke bruges, mens bygningen er åben.
+	# The town is seen behind it, but cannot be used while the building is open.
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.22)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	holder.add_child(shade)
 	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Samme flade som byens vinduer (under værktøjslinjen), så vinduerne passer oven i hinanden.
+	# The same surface as the town's windows (below the toolbar), so the windows fit on top of each other.
 	p.offset_top = 38
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(p)
@@ -565,7 +565,7 @@ func close_popup(msg: String = "") -> void:
 var _focus_saved := {}
 
 
-## Mens en bygning er åben, kan controlleren ikke markere noget i byen bagved.
+## While a building is open, the controller cannot highlight anything in the town behind it.
 func _lock_town_focus(lock: bool) -> void:
 	if lock:
 		_focus_saved = {}
@@ -602,16 +602,16 @@ func _popupify(p: Control) -> void:
 	for ch in p.get_children():
 		if ch is Control and (ch as Control).has_meta("desktop"):
 			ch.queue_free()
-	# Bygningens egne karakter-/genstandsvinduer starter, hvor byens står.
+	# The building's own character/item windows start where the town's are.
 	var ps = p.get("sheets")
 	if ps != null:
 		for pair in [[ps.char_win, sheets.char_win, "char"], [ps.obj_win, sheets.obj_win, "objects"]]:
 			var pw: Control = pair[0]
 			if pw != null and is_instance_valid(pw) and pw.is_inside_tree():
-				# Hver bygning husker selv, hvor dens karakter-/genstandsvindue står.
+				# Each building remembers itself where its character/item window is.
 				WinLayout.manage_like(pw, pair[1], "town", "bld_%s_%s" % [name_key, pair[2]])
 				(pair[1] as Control).visible = false
-	# Bygningens hovedvindue: et almindeligt BaseScreen-vindue, eller et centreret vindue.
+	# The building's main window: an ordinary BaseScreen window, or a centered window.
 	var bw = p.get("win")
 	if bw is PanelContainer:
 		UI.place(bw, 0.16, 0.08, 0.84, 0.92)
@@ -623,9 +623,9 @@ func _popupify(p: Control) -> void:
 			return
 
 
-## Controller-layoutet: bygningen fylder skærmen over gruppens bånd, med sin egen baggrund
-## (own_art/ui/pad/bld_<navn>.png, ellers byen nedtonet), uden de små karaktervinduer, og med
-## controllerens knapper nederst. Bygningen kan selv tilføje knapper med pad_prompts().
+## The controller layout: the building fills the screen above the party strip, with its own background
+## (own_art/ui/pad/bld_<name>.png, otherwise the town dimmed), without the small character windows, and with
+## the controller's buttons at the bottom. The building can add buttons itself with pad_prompts().
 const PAD_BLD_PIC := {"shop": "bld_store"}
 const PAD_BLD_INFO := {"shop": ["General Store", "store"], "guild": ["Guilds", "guilds"], "bank": ["Bank", "bank"],
 	"confine": ["Confinement", "confine"], "join": ["Party", ""], "seer": ["Seer", "seer"], "temple": ["Morgue", "morgue"],
@@ -665,7 +665,7 @@ func _pad_popup(p: Control) -> void:
 		var w = p.get(prop)
 		if w is PanelContainer:
 			main_w = w
-	# Bygninger med eget controller-indhold (pad_tabs): den fælles controller-skærm.
+	# Buildings with their own controller content (pad_tabs): the shared controller screen.
 	if p.has_method("pad_tabs"):
 		for ch in p.get_children():
 			if ch is Control:
@@ -685,7 +685,7 @@ func _pad_popup(p: Control) -> void:
 			if ch is CenterContainer:
 				(ch as Control).anchor_left = 0.0
 				(ch as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Knapperne nederst, lige over båndet.
+	# The buttons at the bottom, right above the strip.
 	var chip := PadHud.chip()
 	chip.anchor_left = 0.5
 	chip.anchor_right = 0.5
@@ -718,7 +718,7 @@ func _pad_popup_prompts() -> void:
 		_pad_bld_prompts.add_child(row)
 
 
-## Et centreret vindue løftes ud af sin CenterContainer, så det kan flyttes og trækkes.
+## A centered window is lifted out of its CenterContainer, so it can be moved and dragged.
 func _uncenter(p: Control, cc: CenterContainer, name_key: String) -> void:
 	if not is_instance_valid(p) or not is_instance_valid(cc):
 		return
@@ -747,7 +747,7 @@ func _uncenter(p: Control, cc: CenterContainer, name_key: String) -> void:
 func say(text: String) -> void:
 	var t := Lang.msg(text)
 	if pad_mode:
-		# Mørk tekst kan ikke læses på den mørke baggrund.
+		# Dark text cannot be read on the dark background.
 		t = t.replace("#000080", "#e0c070").replace("#606060", "#a09070")
 	log_label.append_text(t + "\n")
 	Sound.ding()
@@ -760,14 +760,14 @@ func _building(grid: GridContainer, pic: String, title: String, screen: String, 
 	grid.add_child(UI.picture_button(MordorPics.ui_texture(pic), title, cb, _bsize(), key))
 
 
-## Med Tavernaen er der 9 bygninger i 5 kolonner, så billederne bliver lidt mindre.
+## With the Tavern there are 9 buildings in 5 columns, so the pictures get a little smaller.
 func _bsize() -> Vector2:
 	return Vector2(118, 86) if Tavern.enabled() else Vector2(138, 100)
 
 
-## Byens øvrige taster som i originalen (fn1521): Alt+1-4 skifter karakter, n = næste,
-## a = bed om at slutte sig til, Alt+L = forlad gruppen, Alt+P = saml gruppens guld,
-## q = tilbage til hovedmenuen, F1 = hjælp, F-tasterne og Ctrl+bogstav = faneblade.
+## The town's other keys as in the original (fn1521): Alt+1-4 changes character, n = next,
+## a = ask to join, Alt+L = leave the party, Alt+P = pool the party's gold,
+## q = back to the main menu, F1 = help, the F keys and Ctrl+letter = tabs.
 func _input(event: InputEvent) -> void:
 	if pad_mode and (event is InputEventJoypadButton or event is InputEventJoypadMotion) \
 			and not get_viewport().gui_get_focus_owner() is LineEdit:
@@ -779,7 +779,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
-	# En åben bygning har sine egne taster; Esc lukker den.
+	# An open building has its own keys; Esc closes it.
 	if has_popup():
 		if k.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -813,7 +813,7 @@ func _input(event: InputEvent) -> void:
 		action.call()
 
 
-## Alt+P: hele gruppens guld samles hos den aktive karakter.
+## Alt+P: the whole party's gold is pooled with the active character.
 func _pool_gold() -> void:
 	var c := _cur()
 	if not c.has("name"):
@@ -829,7 +829,7 @@ func _pool_gold() -> void:
 	_refresh()
 
 
-## Exit og q spørger først, som originalens "Exit to Main Menu?".
+## Exit and q ask first, like the original's "Exit to Main Menu?".
 func _ask_quit() -> void:
 	var d := ConfirmationDialog.new()
 	d.title = "EXIT"
@@ -842,7 +842,7 @@ func _ask_quit() -> void:
 	UI.popup_dialog(d)
 
 
-# --- Opdatering -------------------------------------------------------------
+# --- Update -------------------------------------------------------------
 
 func _cur() -> Dictionary:
 	return Game.active_char()
@@ -918,7 +918,7 @@ func _refresh_party() -> void:
 			r.add_child(l)
 
 
-## Game Options i byen: sprogskift tegner byen igen; Modern UI toner over.
+## Game Options in town: a language change redraws the town; Modern UI cross-fades.
 func open_options() -> void:
 	var d := OptionsDialog.open(self, true, func(): Game.goto("town", {}))
 	d.on_ui = func(on: bool):
@@ -926,8 +926,8 @@ func open_options() -> void:
 			toggle_modern()
 
 
-## F8 (main.gd): skift mellem Modern UI og originalens udseende; byen tegnes om.
-## Er en bygning åben (fx butikken), tegnes den også om og åbnes igen.
+## F8 (main.gd): switch between Modern UI and the original's look; the town is redrawn.
+## If a building is open (for example the store), it is also redrawn and opened again.
 func toggle_modern() -> void:
 	var bld := ""
 	if has_popup() and _popup != null and _popup.has_meta("popup"):
@@ -948,7 +948,7 @@ func _switch_next() -> void:
 	_refresh()
 
 
-## Party Options: hvad karakteren gør som standard, når en kamp begynder.
+## Party Options: what the character does by default when a fight begins.
 func _party_options() -> void:
 	UI.clear(party_extra)
 	var c := _cur()
@@ -960,7 +960,7 @@ func _party_options() -> void:
 	opt.focus_mode = Control.FOCUS_NONE
 	for m in ["Nothing", "Fight", "Defend"]:
 		opt.add_item(m)
-	# Combat Setting kan også være en besværgelse, som så kastes hver runde.
+	# Combat Setting can also be a spell, which is then cast every round.
 	for sid in Game.spells_for(c):
 		var t := String(DB.SPELLS[sid].get("type", ""))
 		if t in ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]:
@@ -975,7 +975,7 @@ func _party_options() -> void:
 	party_extra.add_child(UI.button("OK", func(): UI.clear(party_extra)))
 
 
-## Andre karakterer i byen kan slutte sig til (med deres kode), som i originalen.
+## Other characters in town can join (with their password), as in the original.
 func _ask_join() -> void:
 	UI.clear(party_extra)
 	var names := Game.joinable()
@@ -1008,7 +1008,7 @@ func _leave() -> void:
 	_refresh()
 
 
-# --- Værktøjslinje ---------------------------------------------------------------
+# --- Toolbar ---------------------------------------------------------------
 
 func _help() -> void:
 	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = Fight, D = Defend (i kamp), Mellemrum = stop/trapper, ")

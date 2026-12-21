@@ -1,5 +1,5 @@
 extends SceneTree
-## Skærmbillede: Scavenger + Gredlan Rogue i 3D-kampvisningen.
+## Screenshot: Scavenger + Gredlan Rogue in the 3D combat view.
 
 func _initialize() -> void:
 	call_deferred("_run")

@@ -1,5 +1,5 @@
 extends SceneTree
-## Guldbeløb med punktum ved tusinder i banken og i guld-linjen.
+## Gold amounts with a dot for thousands in the bank and in the gold line.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

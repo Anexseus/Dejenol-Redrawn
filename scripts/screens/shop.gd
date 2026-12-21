@@ -1,6 +1,6 @@
 extends Control
-## General Store med originalens opbygning: Uncurse Items, Combine Items og
-## Identify, Realign & Sell Items til venstre; Buy Items til højre.
+## General Store with the original's layout: Uncurse Items, Combine Items and
+## Identify, Realign & Sell Items on the left; Buy Items on the right.
 
 var msg_label: Label
 var gold_label: Label
@@ -8,7 +8,7 @@ var buy_box: VBoxContainer
 var buy_scroll: ScrollContainer
 var buy_btn: Button
 var _sel_row_btn: Button
-## Controller-navigation: knapperne i venstre side, rækkerne i Buy-listen osv.
+## Controller navigation: the buttons on the left side, the rows in the Buy list etc.
 var _nav_left: Array = []
 var _nav_realign: Array = []
 var _row_btns: Array = []
@@ -18,15 +18,15 @@ var buy_item: Label
 var buy_cost: Label
 var search: LineEdit
 var selected_buy := ""
-## Den valgte hylde: "u", "g", "n" eller "e".
+## The selected shelf: "u", "g", "n" or "e".
 var selected_align := "u"
 var cursed_opt: OptionButton
 var cursed_rows: Array = []
 var uncurse_cost: Label
 var sell_opt: OptionButton
 var sell_rows: Array = []
-var _sell_char := ""   # karakteren, salgslisten sidst blev fyldt for
-## Butikkens vindue: slip en ting fra tasken her for at sælge den.
+var _sell_char := ""   # the character the sell list was last filled for
+## The store's window: drop an item from the bag here to sell it.
 var store_win: Control
 var uncurse_box: Control
 var sell_box: Control
@@ -39,13 +39,13 @@ var realign_btns := {}
 
 func _ready() -> void:
 	add_child(UI.desktop())
-	# Som i originalen bliver karaktervinduet stående til venstre; Info vises under Misc.
+	# As in the original the character window stays on the left; Info is shown under Misc.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	add_child(sheets)
 	sheets.build()
-	# Karaktervinduet øverst til venstre og tasken (Objects & Spells) under det, så man kan se,
-	# hvad man har og kan sælge. Vælger man en ting i tasken, vælges den også under Sell.
+	# The character window at the top left and the bag (Objects & Spells) below it, so you can see
+	# what you have and can sell. If you pick an item in the bag, it is also picked under Sell.
 	UI.place(sheets.char_win, 0.0, 0.0, 0.30, 0.55)
 	add_child(sheets.char_win)
 	UI.place(sheets.obj_win, 0.0, 0.55, 0.30, 1.0)
@@ -57,7 +57,7 @@ func _ready() -> void:
 			_update_left()
 	var pair := UI.centered_window("General Store")
 	store_win = pair[1]
-	# Flyt og skift størrelse som byens vinduer (husker placeringen); kan klemmes smalt.
+	# Move and resize like the town's windows (remembers the placement); can be squeezed narrow.
 	pair[0].remove_child(store_win)
 	pair[0].queue_free()
 	UI.place(store_win, 0.32, 0.08, 0.98, 0.84)
@@ -69,7 +69,7 @@ func _ready() -> void:
 	var cols := UI.hbox(14)
 	root.add_child(cols)
 
-	# --- Venstre side ---
+	# --- Left side ---
 	var left := UI.vbox(10)
 	left.custom_minimum_size.x = 250
 	cols.add_child(left)
@@ -128,17 +128,17 @@ func _ready() -> void:
 	r4.add_child(UI.access(id_btn, "i"))
 	b3.add_child(r4)
 
-	# --- Højre side ---
+	# --- Right side ---
 	var g4 := UI.group("Buy Items")
 	g4.custom_minimum_size.x = 300
-	# Købslisten fylder den plads, vinduet får (vinduet kan gøres større og mindre).
+	# The buy list fills the room the window gets (the window can be made larger and smaller).
 	g4.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	(g4.get_child(1) as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.add_child(g4)
 	var b4 := UI.group_body(g4)
-	# Overskrifterne står præcis over tallene: samme bredde og afstand som rækkerne, og til
-	# højre lige så meget luft som listens kant og rullebjælke fylder (_sync_head).
+	# The headings stand exactly above the numbers: the same width and spacing as the rows, and on
+	# the right as much air as the list's edge and scroll bar take up (_sync_head).
 	var head := UI.hbox(0)
 	head.add_child(UI.expand(UI.label("Item", 14, UI.BAD)))
 	for a in ["U", "G", "N", "E"]:
@@ -151,7 +151,7 @@ func _ready() -> void:
 	b4.add_child(head)
 	var scroll := ScrollContainer.new()
 	buy_scroll = scroll
-	# Controller/tastatur: listen ruller med, når markeringen flytter sig nedad.
+	# Controller/keyboard: the list scrolls along when the highlight moves down.
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.y = 250
@@ -192,7 +192,7 @@ func _ready() -> void:
 	search.text_changed.connect(func(_t): _fill_buy())
 	b4.add_child(_line("Search for What?", search, 130))
 
-	# --- Bund ---
+	# --- Bottom ---
 	var bottom := UI.hbox(10)
 	root.add_child(bottom)
 	gold_label = UI.label("", 14)
@@ -211,7 +211,7 @@ func _opt() -> OptionButton:
 	var o := OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
-	# Ellers bliver knappen (og hele butiksvinduet) bredere, når et langt navn kommer på listen.
+	# Otherwise the button (and the whole store window) gets wider when a long name comes on the list.
 	o.fit_to_longest_item = false
 	o.custom_minimum_size.x = 120
 	var st := StyleBoxFlat.new()
@@ -250,7 +250,7 @@ func say(text: String, good: bool = true) -> void:
 	msg_label.add_theme_color_override("font_color", UI.GOOD if good else UI.BAD)
 
 
-## Guld tages fra karakteren og derefter fra banken, som i originalen.
+## Gold is taken from the character and then from the bank, as in the original.
 func _funds() -> int:
 	return Game.gold + Game.bank_gold
 
@@ -270,23 +270,23 @@ func _refresh() -> void:
 		sheets.refresh()
 	var c := Game.active_char()
 	gold_label.text = "%s – Gold: %s   Bank: %s" % [c.get("name", "?"), Game.fmt(Game.gold), Game.fmt(Game.bank_gold)]
-	# forbandede ting, karakteren har på
+	# cursed items the character is wearing
 	var keep_c := cursed_opt.selected
 	cursed_opt.clear()
 	cursed_rows = []
 	for slot in DB.SLOTS:
 		if c.get("cursed", {}).get(slot, false):
 			cursed_rows.append(slot)
-			# Under det navn, karakteren kender netop det eksemplar ved.
+			# Under the name the character knows that exact copy by.
 			cursed_opt.add_item(Game.label_for_level(String(c.get(slot, "")), Game.worn_id_level(c, slot)))
 	if cursed_rows.is_empty():
 		cursed_opt.add_item(Lang.t("(ingen forbandede ting)"))
 	cursed_opt.select(clampi(keep_c, 0, cursed_opt.item_count - 1))
-	# tasken
+	# the bag
 	var keep_s := sell_opt.selected
 	sell_opt.clear()
 	sell_rows = []
-	# Samme numre som i tasken (Hands og det, man har på, kommer først).
+	# The same numbers as in the bag (Hands and what you wear come first).
 	var first := 2
 	for slot in DB.SLOTS:
 		if String(c.get(slot, "")) != "":
@@ -298,7 +298,7 @@ func _refresh() -> void:
 		sell_opt.add_item(Lang.t("(tasken er tom)"))
 		sell_opt.select(0)
 	elif keep_s < 0 or String(c.get("name", "")) != _sell_char:
-		# Intet er valgt, før man selv vælger en ting (også efter skift af karakter).
+		# Nothing is selected until you pick an item yourself (also after changing character).
 		sell_opt.select(-1)
 	else:
 		sell_opt.select(clampi(keep_s, 0, sell_opt.item_count - 1))
@@ -330,7 +330,7 @@ func _update_left() -> void:
 		id_field.text = "Completely Identified" if _sel_idl() >= 3 else Game.fmt(_id_price(id))
 
 
-## Træk og slip: en ting fra tasken, der slippes over butikkens vindue, sælges (som Sell).
+## Drag and drop: an item from the bag dropped over the store's window is sold (like Sell).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_drag = get_viewport().gui_get_drag_data()
@@ -342,7 +342,7 @@ func _notification(what: int) -> void:
 			return
 		if not _over(store_win):
 			return
-		# Hver boks tager imod sin slags: Uncurse får ting, man har på; ellers vælges tingen til Sell/ID/Realign.
+		# Each box accepts its kind: Uncurse gets items you wear; otherwise the item is picked for Sell/ID/Realign.
 		if _over(uncurse_box):
 			uncurse_dragged(d)
 		elif ItemDrag.is_worn(d):
@@ -351,7 +351,7 @@ func _notification(what: int) -> void:
 			sell_dragged(d)
 
 
-## Musens sidste plads under trækket (fra selve musehændelserne, så det også virker i test).
+## The mouse's last position during the drag (from the mouse events themselves, so it also works in tests).
 var _drag_ev: InputEventMouse
 
 
@@ -388,7 +388,7 @@ func sell_dragged(d: Dictionary) -> void:
 	var k := int(d["k"])
 	if k < 0 or k >= sell_rows.size():
 		return
-	# Kun vælg tingen i Identify, Realign & Sell-boksen; spilleren trykker selv ID/Sell/Realign.
+	# Only pick the item in the Identify, Realign & Sell box; the player presses ID/Sell/Realign themselves.
 	sell_opt.select(k)
 	_update_left()
 	sell_opt.grab_focus()
@@ -407,14 +407,14 @@ func _shop_items() -> Array:
 		var it: Dictionary = DB.ITEMS[id]
 		if it.get("variant", false):
 			continue
-		# Kun originalens ting. Moddens gamle prøve-eliksirer (500/800 guld) findes ikke i Mordor
-		# og gjorde heling alt for billig; originalens Potion of Healing koster over 100.000.
+		# Only the original's items. The mod's old test potions (500/800 gold) do not exist in Mordor
+		# and made healing far too cheap; the original's Potion of Healing costs over 100,000.
 		if not it.get("mordor", false):
 			continue
 		var st := Game.stock_of(id)
 		if int(st["u"]) + int(st["g"]) + int(st["n"]) + int(st["e"]) > 0:
 			out.append(id)
-	# Som i originalen: efter type, så niveau (butikkens faste varer først), så nummer.
+	# As in the original: by type, then level (the store's fixed goods first), then number.
 	out.sort_custom(func(a, b):
 		var ia: Dictionary = DB.ITEMS[a]
 		var ib: Dictionary = DB.ITEMS[b]
@@ -427,7 +427,7 @@ func _shop_items() -> Array:
 	return out
 
 
-## Originalens hylder: faste varer viser prisen, de andre antal pr. U G N E.
+## The original's shelves: fixed goods show the price, the others the count per U G N E.
 var _head_pad: Control
 
 
@@ -456,10 +456,10 @@ func _fill_buy() -> void:
 		var fixed: bool = int(it.get("level", 0)) == 0 or not it.get("mordor", false)
 		var row := UI.hbox(0)
 		var sel: bool = id == selected_buy
-		# Som originalen (fn11B6): fed skrift = noget, den aktive karakter kan bruge.
+		# Like the original (fn11B6): bold text = something the active character can use.
 		var col := Color.WHITE if sel else UI.TEXT
 		var b := _cell(String(it["name"]), col, sel, HORIZONTAL_ALIGNMENT_LEFT, usable)
-		# Genstandens ikon (fra Mordor II), som i 2'eren.
+		# The item's icon (from Mordor II), as in the second game.
 		if Display.item_icons():
 			b.icon = MordorPics.item_icon(String(id))
 		b.add_theme_constant_override("icon_max_width", 30)
@@ -492,7 +492,7 @@ func _fill_buy() -> void:
 	_pad_nav()
 
 
-## Faste controller-retninger, så op/ned følger listen og ikke springer til venstre side.
+## Fixed controller directions, so up/down follows the list and does not jump to the left side.
 func _pad_nav() -> void:
 	if _nav_left.is_empty():
 		return
@@ -519,7 +519,7 @@ func _pad_nav() -> void:
 
 func _cell(text: String, col: Color, sel: bool, align: int, bold: bool) -> Button:
 	var b := Button.new()
-	# Ikke flat: en flad knap tegner ikke sin baggrund, så den valgte række fik kun hvid tekst.
+	# Not flat: a flat button does not draw its background, so the selected row only got white text.
 	b.flat = false
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size.y = 24
@@ -564,7 +564,7 @@ func _update_buy_fields() -> void:
 func _pick_buy(id: String, a: String) -> void:
 	selected_buy = id
 	if a == "":
-		# Første hylde med varer, helst karakterens egen alignment.
+		# The first shelf with goods, preferably the character's own alignment.
 		var me := String(Game.ALIGN_SHORT.get(String(Game.active_char().get("align", "neutral")), "n"))
 		a = ""
 		for cand in ["u", me, "g", "n", "e"]:
@@ -575,7 +575,7 @@ func _pick_buy(id: String, a: String) -> void:
 			a = "u"
 	selected_align = a
 	_fill_buy()
-	# Med controller: A på en vare flytter markeringen til BUY. Op fra BUY går tilbage til varen.
+	# With a controller: A on an item moves the highlight to BUY. Up from BUY goes back to the item.
 	if Pad.active and buy_btn != null:
 		call_deferred("_pad_to_buy")
 
@@ -600,7 +600,7 @@ func _id_price(id: String) -> int:
 	return Game.identify_fee(id, _sel_idl())
 
 
-## Pladsen i tasken, der er valgt til salg, og hvor godt netop den ting er identificeret.
+## The slot in the bag picked for sale, and how well that exact item is identified.
 func _sel_k() -> int:
 	if sell_rows.is_empty() or sell_opt.selected < 0:
 		return -1
@@ -664,8 +664,8 @@ func _uncurse() -> void:
 		return
 	c["cursed"].erase(slot)
 	if id != "":
-		# FRMCTYS.BAS:310-319: tingen kommer tilbage i tasken fuldt identificeret og føres ind i
-		# biblioteket, og den beholder de ladninger, den havde (før kom den tilbage fuldt opladet).
+		# FRMCTYS.BAS:310-319: the item comes back into the bag fully identified and is entered into
+		# the library, and it keeps the charges it had (before, it came back fully charged).
 		if not c.has("eqidl"):
 			c["eqidl"] = {}
 		c["eqidl"][slot] = 3
@@ -724,7 +724,7 @@ func _sell() -> void:
 	var ch := Game.charges_at(c, i)
 	var full := Game.full_charges(id)
 	if Game.sold_by_charge(id) and ch > full:
-		# en hel tings ladninger købes; resten bliver i tasken (Store.cs 1061-1066)
+		# a whole item's charges are bought; the rest stay in the bag (Store.cs 1061-1066)
 		Game.set_charges_at(c, i, ch - full)
 		Game.store_put(id)
 	else:
@@ -737,7 +737,7 @@ func _sell() -> void:
 	_refresh()
 
 
-## Combine Items: alle eksemplarer af den valgte ting hældes sammen (ladningerne lægges sammen).
+## Combine Items: all copies of the selected item are poured together (the charges are added up).
 func _combine() -> void:
 	var id := _sel_sell()
 	if id == "":
@@ -749,7 +749,7 @@ func _combine() -> void:
 	_refresh()
 
 
-## F-tasterne og Ctrl+bogstav skifter faneblad, som i byen.
+## The F keys and Ctrl+letter change tabs, as in town.
 func _input(event: InputEvent) -> void:
 	if _drag != null and event is InputEventMouse:
 		_drag_ev = event
@@ -760,8 +760,8 @@ func _input(event: InputEvent) -> void:
 
 # --- Controller (PadBuilding) -----------------------------------------------------------
 
-var _pad_al := {}   # vare -> valgt hylde (u/g/n/e) under Buy
-var _pad_ra := {}   # taskens plads -> ny tilbøjelighed under Realign
+var _pad_al := {}   # item -> chosen shelf (u/g/n/e) under Buy
+var _pad_ra := {}   # the bag's slot -> new alignment under Realign
 
 
 func pad_tabs() -> Array:

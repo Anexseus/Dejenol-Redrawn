@@ -1,5 +1,5 @@
 extends SceneTree
-## F8 i hovedmenuen: skifter Modern UI og bygger menuen om; Options genåbnes; Create lades i fred.
+## F8 in the main menu: switches Modern UI and rebuilds the menu; Options is reopened; Create is left alone.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

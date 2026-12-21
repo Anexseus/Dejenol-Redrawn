@@ -1,7 +1,7 @@
 class_name Lzma
 extends RefCounted
-## LZMA1-udpakker (rå strøm: 5 bytes egenskaber og så data, uden længde), efter LZMA SDK's
-## LzmaSpec. Bruges til Mordor-installerne (SetupExtract). Kan køres i bidder med run().
+## LZMA1 decoder (raw stream: 5 bytes of properties and then data, without length), following the LZMA SDK's
+## LzmaSpec. Used for the Mordor installers (SetupExtract). Can be run in pieces with run().
 
 const PROB_INIT := 1024
 const K_TOP := 1 << 24
@@ -20,7 +20,7 @@ var _lp := 0
 var _pb := 2
 var _dict := 0
 var _lit := PackedInt32Array()
-var _probs := PackedInt32Array()   # alt andet (se offsets nedenfor)
+var _probs := PackedInt32Array()   # everything else (see offsets below)
 var _state := 0
 var _rep0 := 0
 var _rep1 := 0
@@ -29,7 +29,7 @@ var _rep3 := 0
 var _done := false
 var _error := ""
 
-# Offsets i _probs.
+# Offsets in _probs.
 const IS_MATCH := 0                 # 12 << 4
 const IS_REP := 192                 # 12
 const IS_REP_G0 := 204
@@ -39,7 +39,7 @@ const IS_REP0_LONG := 240           # 12 << 4
 const POS_SLOT := 432               # 4 * 64
 const POS_DECODERS := 688           # 115 (1 + 114)
 const ALIGN := 803                  # 16
-const LEN := 819                    # len-dekoder: 2 + 16*8 + 16*8 + 256 = 514
+const LEN := 819                    # len decoder: 2 + 16*8 + 16*8 + 256 = 514
 const REP_LEN := 1333
 const N_PROBS := 1847
 
@@ -52,7 +52,7 @@ func error() -> String:
 	return _error
 
 
-## Start på strømmen `src` (egenskaberne er de første 5 bytes).
+## Start on the stream `src` (the properties are the first 5 bytes).
 func begin(src: PackedByteArray) -> void:
 	_src = src
 	var d := src[0]
@@ -68,7 +68,7 @@ func begin(src: PackedByteArray) -> void:
 	_probs.fill(PROB_INIT)
 	out_buf.resize(1 << 20)
 	out_pos = 0
-	# Range-dekoderen: første byte skal være 0.
+	# The range decoder: the first byte must be 0.
 	_range = MASK
 	_code = 0
 	if _src[_ip] != 0:
@@ -154,7 +154,7 @@ func _put(b: int) -> void:
 	out_pos += 1
 
 
-## Pak ud, til der er mindst `target` byte (eller strømmen slutter). Returnerer true, hvis der er mere.
+## Unpack until there are at least `target` bytes (or the stream ends). Returns true if there is more.
 func run(target: int) -> bool:
 	var pb_mask := (1 << _pb) - 1
 	var lp_mask := (1 << _lp) - 1
@@ -162,7 +162,7 @@ func run(target: int) -> bool:
 		var pos_state := out_pos & pb_mask
 		var s2 := (_state << 4) + pos_state
 		if _bit(_probs, IS_MATCH + s2) == 0:
-			# Bogstav.
+			# Literal.
 			var prev := out_buf[out_pos - 1] if out_pos > 0 else 0
 			var lit_state := ((out_pos & lp_mask) << _lc) + (prev >> (8 - _lc))
 			var base := 0x300 * lit_state
@@ -189,7 +189,7 @@ func run(target: int) -> bool:
 				break
 			if _bit(_probs, IS_REP_G0 + _state) == 0:
 				if _bit(_probs, IS_REP0_LONG + s2) == 0:
-					# Kort gentagelse: én byte.
+					# Short repeat: one byte.
 					_state = 9 if _state < 7 else 11
 					_put(out_buf[out_pos - _rep0 - 1])
 					continue
@@ -214,7 +214,7 @@ func run(target: int) -> bool:
 			_rep1 = _rep0
 			length = _len(LEN, pos_state)
 			_state = 7 if _state < 7 else 10
-			# Afstand.
+			# Distance.
 			var lstate := mini(length, 3)
 			var slot := _tree(_probs, POS_SLOT + (lstate << 6), 6)
 			var dist := slot

@@ -1,6 +1,6 @@
 extends SceneTree
-## Charm of Opening uden for kamp: kastet fra besværgelseslisten låser en magisk låst kiste op
-## i stedet for at sige "kan kun bruges i kamp".
+## Charm of Opening outside combat: cast from the spell list it unlocks a magically locked chest
+## instead of saying "can only be used in combat".
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")

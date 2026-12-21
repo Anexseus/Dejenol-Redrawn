@@ -1,9 +1,9 @@
 class_name PadSheet
 extends Control
-## Karakterark og taske i controller-layoutet (dybet og byen), bygget som bygningerne
-## (PadBuilding): faner med LB/RB, en liste til venstre, detaljer til højre og knapperne nederst.
-## Anden karakter med LT/RT, B eller L3 lukker. Handlingerne er de samme som i Sheets
-## (Use/Wear, Drop, Give to, Set Buffer, Cast), men valg sker i listen i stedet for i menuer.
+## Character sheet and bag in the controller layout (the dungeon and town), built like the buildings
+## (PadBuilding): tabs with LB/RB, a list on the left, details on the right and the buttons at the bottom.
+## Other character with LT/RT, B or L3 closes. The actions are the same as in Sheets
+## (Use/Wear, Drop, Give to, Set Buffer, Cast), but choices are made in the list instead of in menus.
 
 const TABS := [["items", "Bag"], ["spells", "Spells"], ["stats", "Stats"], ["buffers", "Buffers"],
 	["resist", "Resist."], ["guild", "Guild"], ["char", "Char"], ["look", "Look"], ["comp", "Companions"]]
@@ -11,7 +11,7 @@ const TABS := [["items", "Bag"], ["spells", "Spells"], ["stats", "Stats"], ["buf
 var sheets: Sheets
 var cur := "items"
 var pad: PadBuilding
-## Et valg, der venter (Give to, Set Buffer, Drop?): {title, info, options: [[tekst, Callable]]}.
+## A pending choice (Give to, Set Buffer, Drop?): {title, info, options: [[text, Callable]]}.
 var _pick := {}
 var _msg := ""
 
@@ -25,7 +25,7 @@ func setup(s: Sheets) -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.set_meta("pad_hidden", true)
 	add_child(bg)
-	# Sheets' egne vinduer bruges ikke her; deres beskeder går stadig til skærmens log.
+	# Sheets' own windows are not used here; their messages still go to the screen's log.
 	visible = false
 
 
@@ -33,7 +33,7 @@ func _ensure_pad() -> void:
 	if pad != null:
 		return
 	pad = PadBuilding.new()
-	pad.focus_mode = Control.FOCUS_ALL   # så main.gd har noget at markere, mens arket er åbent
+	pad.focus_mode = Control.FOCUS_ALL   # so main.gd has something to highlight while the sheet is open
 	add_child(pad)
 	pad.setup(self, _title(), "")
 	pad.offset_bottom = -6
@@ -68,13 +68,13 @@ func first_focus() -> Control:
 	return pad if visible else null
 
 
-## Efter en handling (fx en eliksir i kamp).
+## After an action (for example a potion in combat).
 func update() -> void:
 	if visible and pad != null:
 		pad.refresh()
 
 
-## Efter LT/RT: anden karakter.
+## After LT/RT: another character.
 func refresh() -> void:
 	if not visible or pad == null:
 		return
@@ -88,12 +88,12 @@ func step_tab(d: int) -> void:
 	pad.step_tab(d)
 
 
-## Er et valg åbent? Så tager B det i stedet for at lukke arket.
+## Is a choice open? Then B takes it instead of closing the sheet.
 func busy() -> bool:
 	return not _pick.is_empty()
 
 
-## Knapperne tages af PadBuilding; skærmen tager selv L3 og LT/RT.
+## The buttons are handled by PadBuilding; the screen handles L3 and LT/RT itself.
 func handle(_event: InputEvent) -> bool:
 	return false
 
@@ -112,10 +112,10 @@ func _changed() -> void:
 		sheets.changed_fn.call()
 
 
-# --- PadBuilding-værten ------------------------------------------------------
+# --- The PadBuilding host ------------------------------------------------------
 
 func pad_no_chars() -> void:
-	pass   # LT/RT vises af vores egne knapper nedenfor
+	pass   # LT/RT are shown by our own buttons below
 
 
 func pad_tab_icon(_id: String) -> Texture2D:
@@ -178,7 +178,7 @@ func pad_rows(tab: String) -> Array:
 	return _info_rows(tab, c)
 
 
-# --- Taske ---------------------------------------------------------------------
+# --- Bag ---------------------------------------------------------------------
 
 func _item_rows(c: Dictionary) -> Array:
 	var out := []
@@ -206,8 +206,8 @@ func _item_rows(c: Dictionary) -> Array:
 	return out
 
 
-## Sheets' handlinger læser den valgte linje i item_list; her får de en lille liste med netop
-## den linje, så Use/Wear og Take off opfører sig præcis som med musen.
+## Sheets' actions read the selected line in item_list; here they get a small list with just
+## that line, so Use/Wear and Take off behave exactly as with the mouse.
 func _sheets_item(r: Dictionary) -> void:
 	sheets.item_list = ItemList.new()
 	sheets.item_list.add_item("x")
@@ -277,7 +277,7 @@ func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> voi
 	_pick = {"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts}
 
 
-# --- Besværgelser ----------------------------------------------------------------
+# --- Spells ----------------------------------------------------------------
 
 func _spell_rows(c: Dictionary) -> Array:
 	var out := []
@@ -312,7 +312,7 @@ func _buffer_rows(c: Dictionary) -> Array:
 	return out
 
 
-# --- Stats, Resist., Guild, Char og Look: Sheets' egne linjer, læst som rækker ----
+# --- Stats, Resist., Guild, Char and Look: Sheets' own lines, read as rows ----
 
 func _info_rows(tab: String, c: Dictionary) -> Array:
 	var s := Sheets.new()
@@ -341,7 +341,7 @@ func _info_rows(tab: String, c: Dictionary) -> Array:
 	_states = []
 	_collect(box, out)
 	box.free()
-	# Tilstande (fx See Invisible, Poisoned) i deres eget afsnit i stedet for efter en evne.
+	# States (for example See Invisible, Poisoned) in their own section instead of after a stat.
 	if not _states.is_empty():
 		out.append({"text": Lang.t("Tilstande"), "col": UI.SKIN_TITLE})
 		for st in _states:
@@ -357,7 +357,7 @@ var _states: Array = []
 
 func _texts(n: Node, acc: Array) -> void:
 	if n is TextureRect:
-		return   # portrættet (og dets "No portrait")
+		return   # the portrait (and its "No portrait")
 	if n is Label and n.has_meta("pad_state"):
 		var t0 := (n as Label).text.strip_edges()
 		if t0 != "":
@@ -393,7 +393,7 @@ func _collect(n: Node, out: Array) -> void:
 		out.append(r)
 
 
-# --- Detaljer og knapper -----------------------------------------------------------
+# --- Details and buttons -----------------------------------------------------------
 
 func pad_detail(tab: String, r: Dictionary) -> Variant:
 	var c := Game.active_char()

@@ -1,5 +1,5 @@
 extends SceneTree
-## Options på titelskærmen skal passe på skærmen (1422×800, spillets grundstørrelse), og Esc lukker.
+## Options on the title screen must fit on the screen (1422×800, the game's base size), and Esc closes.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")

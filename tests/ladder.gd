@@ -1,5 +1,5 @@
 extends SceneTree
-## Moderne udseende: stiger og lemme i stedet for trapper (skærmbilleder).
+## Modern look: ladders and hatches instead of stairs (screenshots).
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

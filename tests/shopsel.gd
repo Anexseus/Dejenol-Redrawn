@@ -1,5 +1,5 @@
 extends SceneTree
-## Butikken: valgt række har synlig baggrund; Identify, Realign & Sell er tom, til man vælger.
+## The store: the selected row has a visible background; Identify, Realign & Sell is empty until you pick.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

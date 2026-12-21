@@ -1,5 +1,5 @@
 extends Control
-## Tegner en natlig by som baggrund. Alt er tegnet i kode.
+## Draws a town at night as background. Everything is drawn in code.
 
 var night_tint := Color(1, 1, 1)
 
@@ -29,7 +29,7 @@ func _draw() -> void:
 	draw_circle(moon, 46, Color(0.95, 0.92, 0.8))
 	draw_circle(moon + Vector2(16, -8), 42, Color(0.06, 0.05, 0.14))
 
-	# Fjerne bjerge
+	# Distant mountains
 	var hills := PackedVector2Array([Vector2(0, h * 0.62)])
 	var x := 0.0
 	while x < w + 80:
@@ -40,7 +40,7 @@ func _draw() -> void:
 	hills.append(Vector2(0, h))
 	draw_colored_polygon(hills, Color(0.09, 0.07, 0.11))
 
-	# Huse
+	# Houses
 	x = -20.0
 	while x < w:
 		var bw := rng.randf_range(80, 170)

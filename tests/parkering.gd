@@ -1,8 +1,8 @@
 extends SceneTree
-## Karakterer lavet med Mordor-data må ikke miste noget, når de læses, mens Mordor-data ikke er
-## indlæst (fx efter "Brug spillets egne data"). De parkeres urørt (Game.parked) og skrives
-## uændret tilbage. Verdenen med Mordor-indhold får heller ikke spillets egne data oveni.
-## Kræver ikke originalens data: Mordor-karakteren er skrevet i hånden.
+## Characters made with Mordor data must not lose anything when they are read while Mordor data is not
+## loaded (for example after "Use the game's own data"). They are parked untouched (Game.parked) and written
+## back unchanged. The world with Mordor content does not get the game's own data on top either.
+## Does not need the original data: the Mordor character is written by hand.
 var fails := 0
 const FILES := ["user://characters.json", "user://characters.json.bak", "user://dybet_world.json",
 	"user://dybet_world.json.bak", "user://dybet_world_egne.json", "user://dybet_world_egne.json.bak"]
@@ -12,7 +12,7 @@ func _ok(c: bool, what: String) -> void:
 	print(("OK   " if c else "FAIL ") + what)
 	if not c:
 		fails += 1
-## Gem de rigtige gemte spil af vejen, mens testen kører, og læg dem tilbage bagefter.
+## Move the real saved games out of the way while the test runs, and put them back afterwards.
 func _stash() -> void:
 	for f in FILES:
 		var g := ProjectSettings.globalize_path(f)
@@ -46,7 +46,7 @@ func _run() -> void:
 	var basse: Dictionary = Gm.create_character("Basse", "human", "warrior", stats, "good")
 	basse["bag"] = ["dagger"]
 	_write(Gm.ROSTER_PATH, {"chars": {"Mora": mora, "Basse": basse}})
-	# En ældre verden uden mærke, med Mordor-ting på butikkens hylder.
+	# An older world without a mark, with Mordor items on the store's shelves.
 	_write(Gm.WORLD_PATH, {"seed": 5, "day": 9, "stock": {"m1": {"u": 2}}})
 
 	Gm.load_roster()
@@ -54,7 +54,7 @@ func _run() -> void:
 	_ok(Gm.roster.has("Basse") and Gm.roster["Basse"]["bag"] == ["dagger"], "karakteren med spillets egne data læses som før")
 	var twin: Dictionary = Gm.create_character("Mora", "human", "warrior", stats, "good")
 	_ok(Gm.add_character(twin, "") != "", "en ny karakter kan ikke tage den parkeredes navn")
-	# To gem i træk: både filen og dens .bak skal stadig have alt.
+	# Two saves in a row: both the file and its .bak must still have everything.
 	Gm.save_roster()
 	Gm.save_roster()
 	for path in [Gm.ROSTER_PATH, Gm.ROSTER_PATH + ".bak"]:
@@ -66,7 +66,7 @@ func _run() -> void:
 		_ok(str(m.get("chg", {})) == str({"m1": [3.0]}) or str(m.get("chg", {})) == str({"m1": [3]}), "%s: ladningerne er bevaret" % tag)
 	_ok(_disk(Gm.ROSTER_PATH).get("chars", {}).has("Basse"), "den anden karakter gemmes også")
 
-	# Verdenen: Mordor-verdenen står urørt, og spillets egne data får deres egen fil.
+	# The world: the Mordor world stays untouched, and the game's own data gets its own file.
 	_ok(Gm.world_path() == Gm.WORLD_BASE_PATH, "spillets egne data bruger deres egen verdensfil")
 	Gm.load_world()
 	Gm.day = 2
@@ -75,12 +75,12 @@ func _run() -> void:
 	var w := _disk(Gm.WORLD_PATH)
 	_ok(int(w.get("day", 0)) == 9 and w.get("stock", {}).has("m1"), "Mordor-verdenen er ikke rørt")
 
-	# En spiller, der kun har brugt spillets egne data, beholder sin verden i hovedfilen.
+	# A player who has only used the game's own data keeps their world in the main file.
 	_write(Gm.ROSTER_PATH, {"chars": {"Basse": basse}})
 	_write(Gm.WORLD_PATH, {"seed": 5, "day": 3, "stock": {"dagger": {"u": 1}}})
 	Gm.load_roster()
 	_ok(Gm.parked.is_empty() and Gm.world_path() == Gm.WORLD_PATH, "uden Mordor-indhold bruges hovedverdenen som før")
-	# En verden gemt af denne version er mærket.
+	# A world saved by this version is marked.
 	Gm.load_world()
 	Gm.save_world()
 	_ok(_disk(Gm.WORLD_PATH).has("mordor") and not bool(_disk(Gm.WORLD_PATH)["mordor"]), "verdenen mærkes med sit datasæt")

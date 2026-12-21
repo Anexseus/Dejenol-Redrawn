@@ -1,5 +1,5 @@
 extends SceneTree
-## Kampfart: indstillingen gemmes og giver kortere runder.
+## Combat speed: the setting is saved and gives shorter rounds.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")

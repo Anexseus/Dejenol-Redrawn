@@ -1,20 +1,20 @@
 class_name PadOptions
 extends Control
-## Options med controller (UI.pad_ui): samme indstillinger som Options-vinduerne, men som faner
-## og lister i PadBuilding: op/ned vælger, ◀▶ eller A ændrer, LB/RB skifter fane, B lukker.
-## Bruges af hovedmenuens Options (title.gd) og Game Options (OptionsDialog).
+## Options with a controller (UI.pad_ui): the same settings as the Options windows, but as tabs
+## and lists in PadBuilding: up/down selects, ◀▶ or A changes, LB/RB switches tab, B closes.
+## Used by the main menu's Options (title.gd) and Game Options (OptionsDialog).
 ##
-## ctx (alle valgfri):
-##   close: Callable()            lukker (kaldes af B og "Luk")
-##   lang: Callable(idx)          skifter sprog (0 = English, 1 = Dansk); mangler = kan ikke skiftes her
-##   modern: Callable(on)         skifter Modern UI (skærmen bygges om)
-##   redraw: Callable()           tegner lister om efter et ikonvalg
-##   title: bool                  hovedmenuen: opdateringer, logmappe og Mordor-data
-##   check_now: Callable()        tjek for opdatering
+## ctx (all optional):
+##   close: Callable()            closes (called by B and "Close")
+##   lang: Callable(idx)          changes language (0 = English, 1 = Danish); missing = cannot be changed here
+##   modern: Callable(on)         switches Modern UI (the screen is rebuilt)
+##   redraw: Callable()           redraws lists after an icon choice
+##   title: bool                  the main menu: updates, log folder and Mordor data
+##   check_now: Callable()        check for updates
 ##   upd_status: Callable() -> String
 ##   data_status: Callable() -> String
-##   classic: Callable()          åbn det almindelige vindue (fx for at vælge mapper med musen)
-##   reset_windows: bool          vis "Reset Windows" (byen og dybet)
+##   classic: Callable()          open the ordinary window (for example to pick folders with the mouse)
+##   reset_windows: bool          show "Reset Windows" (town and the dungeon)
 
 var ctx := {}
 var pad: PadBuilding
@@ -51,7 +51,7 @@ func _close() -> void:
 		queue_free()
 
 
-# --- PadBuilding-værten ------------------------------------------------------
+# --- The PadBuilding host ------------------------------------------------------
 
 func pad_gold() -> bool:
 	return false
@@ -84,7 +84,7 @@ func _onoff(on: bool) -> String:
 	return Lang.t("Til") if on else Lang.t("Fra")
 
 
-## Række med Til/Fra: ◀▶ og A skifter.
+## Row with On/Off: ◀▶ and A toggle.
 func _toggle(text: String, on: bool, cb: Callable, info: String = "") -> Dictionary:
 	var flip := func(_d: int = 0):
 		cb.call(not on)
@@ -92,13 +92,13 @@ func _toggle(text: String, on: bool, cb: Callable, info: String = "") -> Diction
 		"adjust": flip, "act": flip, "info": info, "key": text}
 
 
-## Række med en procent (0..1 i trin på 5 %).
+## Row with a percentage (0..1 in steps of 5 %).
 func _volume(text: String, v: float, cb: Callable, info: String = "") -> Dictionary:
 	return {"text": text, "sub": "%d%%" % roundi(v * 100.0), "info": info, "key": text,
 		"adjust": func(d: int): cb.call(clampf(snappedf(v + 0.05 * d, 0.05), 0.0, 1.0))}
 
 
-## Række, der vælger mellem faste valg (◀▶ bladrer, A tager det næste).
+## Row that picks between fixed choices (◀▶ browses, A takes the next).
 func _choice(text: String, labels: Array, cur: int, cb: Callable, info: String = "",
 		allowed: Callable = Callable()) -> Dictionary:
 	var step := func(d: int):

@@ -1,10 +1,10 @@
 class_name PadCreate
 extends Control
-## Create Character med controller (UI.pad_ui): samme skærm som bygningerne. Den almindelige
-## dialog bygges stadig (skjult) i title.gd, og denne side styrer dens felter, så reglerne
-## (stat points, Auto, gilder, gem) kun findes ét sted.
-##   Faner: Karakter (navn, race, køn, alignment, portræt), Evner, Gilder og Gem.
-##   ◀▶ ændrer, A skriver navn/password eller vælger, B går tilbage til hovedmenuen.
+## Create Character with a controller (UI.pad_ui): the same screen as the buildings. The ordinary
+## dialog is still built (hidden) in title.gd, and this page controls its fields, so the rules
+## (stat points, Auto, guilds, save) only exist in one place.
+##   Tabs: Character (name, race, sex, alignment, portrait), Stats, Guilds and Save.
+##   ◀▶ changes, A types the name/password or selects, B goes back to the main menu.
 
 var t: Node   # title.gd
 var pad: PadBuilding

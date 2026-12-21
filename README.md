@@ -27,8 +27,9 @@ unzip it, run `Mordor.exe` and point it to your own Mordor 1.1 files under **Opt
 ## Language
 
 The game, this page and the release notes are in English. The game can also be switched to
-Danish under Options. The developer is Danish, so the comments in the source code and some
-older commit messages are in Danish. You do not need to read them to play or build the game.
+Danish under Options. The code comments are in English too. The developer is Danish, so some
+older commit messages are in Danish, and the game's built-in texts are written in Danish in the
+code and translated to English at runtime (`scripts/lang.gd`).
 
 ## Download and install (Windows)
 
@@ -121,7 +122,7 @@ Windows), and they are played instead. These are not included.
 2. Clone this repository, import `project.godot` and press **F5**.
 3. Export for Windows with the *Windows Desktop* preset.
 
-`scripts/` holds the game code (the comments are in Danish), `scenes/` the scenes and `own_art/`
+`scripts/` holds the game code, `scenes/` the scenes and `own_art/`
 all the new pictures.
 
 ## Tests

@@ -1,6 +1,6 @@
 extends SceneTree
-## Controller-layoutet i dybet: bygges med UI.pad_ui, skifter med Pad.layout_pad (Auto), og
-## en kamp/skærm bygges om uden fejl. Screenshots i /tmp/padlayout_*.png. Kræver ikke originalens data.
+## The controller layout in the dungeon: built with UI.pad_ui, switches with Pad.layout_pad (Auto), and
+## a fight/screen is rebuilt without errors. Screenshots in /tmp/padlayout_*.png. Does not need the original data.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -36,7 +36,7 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_dungeon.png")
-	# Karakterark (L3), med et par ting i tasken.
+	# Character sheet (L3), with a few items in the bag.
 	for id in DBn.ITEMS.keys().slice(0, 4):
 		Gm.party[0]["bag"].append(String(id))
 	d._pad_toggle_sheet()
@@ -46,7 +46,7 @@ func _run() -> void:
 	if d.pad_sheet_ui == null or not d.pad_sheet_ui.visible:
 		print("FEJL: controller-arket blev ikke vist")
 		ok = false
-	# A på en ting i tasken tager den på (Wear), som Use/Wear med musen.
+	# A on an item in the bag puts it on (Wear), like Use/Wear with the mouse.
 	var nbag: int = Gm.party[0]["bag"].size()
 	var ab := InputEventJoypadButton.new()
 	ab.button_index = JOY_BUTTON_A
@@ -56,7 +56,7 @@ func _run() -> void:
 	if Gm.party[0]["bag"].size() != nbag - 1:
 		print("FEJL: A tog ikke tingen på (%d -> %d)" % [nbag, Gm.party[0]["bag"].size()])
 		ok = false
-	# En tilstand (Poisoned) står i sit eget afsnit på Stats, ikke efter en evne.
+	# A state (Poisoned) is in its own section on Stats, not after a stat.
 	var ail: Dictionary = Gm.party[0].get("ail", {})
 	ail["poison"] = 1
 	Gm.party[0]["ail"] = ail
@@ -82,12 +82,12 @@ func _run() -> void:
 		ok = false
 	d._pad_toggle_sheet()
 	await _wait(3)
-	# Spell-ikonerne (own_art/icons/spells) findes og kan hentes.
+	# The spell icons (own_art/icons/spells) exist and can be loaded.
 	var MPi = load("res://scripts/mordor_pics.gd")
 	if MPi.spell_icon("s1") == null or MPi.spell_icon("s93_102") == null or not MPi.has_spell_icons():
 		print("FEJL: spell-ikonerne mangler")
 		ok = false
-	# Buffer-hjulet: venstre pind skubbes (man går med D-pad'en).
+	# The buffer wheel: the left stick is pushed (you walk with the D-pad).
 	var PadA = load("res://scripts/pad.gd")
 	PadA.active = true
 	var pos0: Vector2i = Gm.pos
@@ -114,7 +114,7 @@ func _run() -> void:
 	if Gm.pos != pos0 or d.moving:
 		print("FEJL: venstre pind flyttede gruppen")
 		ok = false
-	# X: Cast/Use-menuen i controller-stil.
+	# X: the Cast/Use menu in controller style.
 	var xb := InputEventJoypadButton.new()
 	xb.button_index = JOY_BUTTON_X
 	xb.pressed = true
@@ -135,7 +135,7 @@ func _run() -> void:
 		if is_instance_valid(cm) and not cm.is_queued_for_deletion():
 			print("FEJL: B lukker ikke Cast/Use")
 			ok = false
-	# R3: Join med controller (Rowan venter på samme felt, uden kode).
+	# R3: Join with a controller (Rowan waits on the same square, without a password).
 	var ro: Dictionary = Gm.party.pop_back()
 	ro["loc"] = [Gm.depth, Gm.pos.x, Gm.pos.y]
 	var r3 := InputEventJoypadButton.new()
@@ -160,7 +160,7 @@ func _run() -> void:
 			ok = false
 	if not Gm.in_party("Rowan"):
 		Gm.party.append(ro)
-	# Y: saml et lig op, og Y igen lægger det fra (uden for kamp).
+	# Y: pick up a body, and Y again puts it down (outside combat).
 	var dead: Dictionary = Gm.create_character("Corwin", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
 	dead["alive"] = false
 	dead["loc"] = [Gm.depth, Gm.pos.x, Gm.pos.y, 0]
@@ -179,7 +179,7 @@ func _run() -> void:
 		print("FEJL: Y lagde ikke liget fra")
 		ok = false
 	Gm.roster.erase("Corwin")
-	# Skift af udseende bevarer retningen, også mod en væg.
+	# A change of look keeps the direction, even toward a wall.
 	var LvS = load("res://scripts/levels.gd")
 	var wall_dir := -1
 	for k in 4:
@@ -193,7 +193,7 @@ func _run() -> void:
 		if Gm.facing != wall_dir:
 			print("FEJL: skift af udseende drejede gruppen (%d -> %d)" % [wall_dir, Gm.facing])
 			ok = false
-	# Det store kort med controller: VIEW åbner, LT zoomer, B lukker.
+	# The big map with a controller: VIEW opens, LT zooms, B closes.
 	var vb := InputEventJoypadButton.new()
 	vb.button_index = JOY_BUTTON_BACK
 	vb.pressed = true
@@ -224,7 +224,7 @@ func _run() -> void:
 		if d.big_map != null and is_instance_valid(d.big_map):
 			print("FEJL: B lukker ikke det store kort")
 			ok = false
-	# Tilbage til mus: en tydelig musebevægelse skifter layoutet.
+	# Back to the mouse: a clear mouse movement switches the layout.
 	var mm := InputEventMouseMotion.new()
 	mm.relative = Vector2(200, 0)
 	PadS.note_input(mm)
@@ -238,7 +238,7 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_mouse.png")
-	# Et lille puf til musen skifter ikke.
+	# A small nudge of the mouse does not switch.
 	var jb := InputEventJoypadButton.new()
 	jb.button_index = JOY_BUTTON_A
 	jb.pressed = true
@@ -254,7 +254,7 @@ func _run() -> void:
 	if not UIs.pad_ui:
 		print("FEJL: ikke bygget om til controller")
 		ok = false
-	# Kamp i controller-layoutet, og et skift til mus midt i kampen: kampen fortsætter.
+	# Combat in the controller layout, and a switch to the mouse in the middle of the fight: the fight continues.
 	var gs: Array = [[Gm.def_id(DBn.MONSTERS[1][0]), 3], [Gm.def_id(DBn.MONSTERS[1][1 % DBn.MONSTERS[1].size()]), 1]]
 	var mons: Array = Gm.monsters_from_groups(gs)
 	mons[0]["engaged"] = true
@@ -282,7 +282,7 @@ func _run() -> void:
 	if not main.current.in_combat or not UIs.pad_ui:
 		print("FEJL: kampen fulgte ikke med tilbage")
 		ok = false
-	# Byen i controller-layoutet, og skiftet til mus og tilbage.
+	# The town in the controller layout, and the switch to the mouse and back.
 	Dp.pad_layout = "auto"
 	PadS.note_input(jb)
 	Gm.goto("town", {})
@@ -293,7 +293,7 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_town.png")
-	# Ja/Nej-vinduet i controller-stil: B fortryder.
+	# The Yes/No window in controller style: B cancels.
 	t._ask_quit()
 	await _wait(4)
 	var dq: ConfirmationDialog = null
