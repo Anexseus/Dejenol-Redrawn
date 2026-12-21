@@ -321,6 +321,15 @@ const ITEM_DESC_NAMES := ["Weapon", "Armor", "Shield", "Head Protection", "Hand 
 	"Foot Protection", "Wrist Protection", "Garment", "Ornament", "Liquid", "Particles", "Parchment",
 	"Book", "Stick", "Neck Ornament", "Round Object", "Square Object", "Waist Protection", "Old Object",
 	"Element", "Glittering Object", "Crest", "Miscellaneous Object"]
+## Danske navne til uidentificerede ting (samme rækkefølge som de engelske ovenfor).
+const ITEM_TYPE_NAMES_DA := ["Kamphænder", "Dolk", "Kors", "Sværd", "Stav", "Stridskølle", "Økse", "Hammer",
+	"Læderrustning", "Ringbrynje", "Pladerustning", "Skjold", "Hue", "Hjelm", "Handsker", "Panserhandsker",
+	"Kappe", "Armskinner", "Skærf", "Bælte", "Støvler", "Ring", "Amulet", "Eliksir", "Skriftrulle", "Bog", "Støv",
+	"Krystal", "Stav (magisk)", "Sten", "Kugle", "Terning", "Artefakt", "Diverse ting", "Gildemærke"]
+const ITEM_DESC_NAMES_DA := ["Våben", "Rustning", "Skjold", "Hovedbeskyttelse", "Håndbeskyttelse", "Klæde",
+	"Fodbeskyttelse", "Håndledsbeskyttelse", "Klædning", "Smykke", "Væske", "Støvkorn", "Pergament",
+	"Bog", "Pind", "Halssmykke", "Rund genstand", "Firkantet genstand", "Taljebeskyttelse", "Gammel genstand",
+	"Element", "Glitrende genstand", "Mærke", "Diverse genstand"]
 const MONSTER_GROUP_NAMES := ["Humanoid", "Slime", "Demon", "Devil", "Elemental", "Reptile", "Dragon",
 	"Animal", "Insect", "Undead", "Water-Dweller", "Giant", "Mythical", "Lycanthrope", "Humanoid",
 	"Humanoid", "Humanoid", "Indigini"]
@@ -363,9 +372,10 @@ func item_label(item_id: String) -> String:
 	var t := int(it.get("itype", -1))
 	if t < 0 or t >= ITEM_TYPE_NAMES.size():
 		return Lang.t("Ukendt %s") % String(it.get("kind", "genstand")).to_lower()
+	var da := Lang.lang() == "da"
 	if lvl == 1:
-		return ITEM_TYPE_NAMES[t]
-	return ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
+		return ITEM_TYPE_NAMES_DA[t] if da else ITEM_TYPE_NAMES[t]
+	return ITEM_DESC_NAMES_DA[ITEM_TYPE_DESC[t]] if da else ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
 
 
 func role(c: Dictionary) -> String:
@@ -5657,9 +5667,10 @@ func label_for_level(item_id: String, lvl: int) -> String:
 	var t := int(it.get("itype", -1))
 	if t < 0 or t >= ITEM_TYPE_NAMES.size():
 		return Lang.t("Ukendt %s") % String(it.get("kind", "genstand")).to_lower()
+	var da := Lang.lang() == "da"
 	if lvl == 1:
-		return ITEM_TYPE_NAMES[t]
-	return ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
+		return ITEM_TYPE_NAMES_DA[t] if da else ITEM_TYPE_NAMES[t]
+	return ITEM_DESC_NAMES_DA[ITEM_TYPE_DESC[t]] if da else ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
 
 
 var _last_taken_idl := 3

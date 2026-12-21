@@ -74,6 +74,13 @@ func _run() -> void:
 		print("DA| ", game.lib_monster_text(mons[0]))
 	if not items.is_empty():
 		print("DA| ", game.lib_item_text(String(items[0])))
+	# Unidentified items show their type name.
+	for id in db.ITEMS:
+		for lvl in [0, 1]:
+			var lab: String = game.label_for_level(String(id), lvl)
+			if lab in game.ITEM_TYPE_NAMES or lab in game.ITEM_DESC_NAMES:
+				if not (lab in game.ITEM_TYPE_NAMES_DA or lab in game.ITEM_DESC_NAMES_DA):
+					print("EN| ", lab)
 	print("SWEEP DONE")
 	Lang.set_language("en")
 	quit()
