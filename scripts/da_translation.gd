@@ -59,6 +59,7 @@ const EXACT := {
 	"%s has become the new Guildmaster!": "%s er blevet den nye laugsmester!",
 	"%s has broken a level of binding!": "%s har brudt et niveau af binding!",
 	"%s is becoming restless!": "%s bliver urolig!",
+	"Slot #%d now contains your %s.": "Plads %d i tasken: %s.",
 	"%s is now pinned.": "%s er nu fastholdt.",
 	"%s leaves the party.": "%s forlader gruppen.",
 	"%s spit on \"%s\"%s!": "%s spyttede på \"%s\"%s!",
