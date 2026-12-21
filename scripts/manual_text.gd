@@ -84,7 +84,7 @@ Viser alle i gruppen med navn, hits, mana, status og deres valg i kamp. Switch T
 - About: om spillet. Exit: afslut.
 
 # Indstillinger
-Options i hovedmenuen og Game Options i byen og dybet åbner samme vindue.
+Options i hovedmenuen og Game Options i byen og dybet åbner samme vindue. Det har faner: Sound, Display, Gameplay, Original Bugs og Other (i hovedmenuen også Mordor Data). Klik på en fane, eller skift med Ctrl+Tab og Ctrl+Shift+Tab.
 
 ## Lyd og musik
 - No Music, No Sound FX, No Message Sound og No HELP Sound slår lydtyper fra.
@@ -535,7 +535,7 @@ Shows everyone in the party with name, hits, mana, status and their combat choic
 - About: about the game. Exit: quit.
 
 # Settings
-Options in the main menu and Game Options in the city and the dungeon open the same window.
+Options in the main menu and Game Options in the city and the dungeon open the same window. It has tabs: Sound, Display, Gameplay, Original Bugs and Other (in the main menu also Mordor Data). Click a tab, or switch with Ctrl+Tab and Ctrl+Shift+Tab.
 
 ## Sound and music
 - No Music, No Sound FX, No Message Sound and No HELP Sound turn kinds of sound off.
