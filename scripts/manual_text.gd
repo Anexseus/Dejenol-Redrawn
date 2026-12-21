@@ -149,7 +149,7 @@ Karakterer ældes, når de hviler, bliver genoplivet, rammes af visse fælder og
 {RACES}
 
 ## Racernes modstand og erfaring
-Exp er racens erfaringsfaktor: jo højere, jo mere erfaring skal racen bruge pr. niveau. Resten er modstand i procent mod Fire, Cold, Electrical, Mind, Disease, Poison, Magic, Stone, Paralysis, Drain og Acid.
+Exp er racens erfaringsfaktor: jo højere, jo mere erfaring skal racen bruge pr. niveau. Resten er modstand i procent mod ild, kulde, elektricitet, sind, sygdom, gift, magi, sten, lammelse, dræn og syre.
 {RACE_RES}
 
 # Gilder
@@ -323,11 +323,11 @@ Besværgelser kommer fra dine gilder. Hver besværgelse koster mana, og nye besv
 - Din styrke med en besværgelse afhænger af dit niveau i det gilde, du lærte den i.
 - Monstrenes modstand mod en type magi gør skaden mindre.
 - Nogle besværgelser virker kun på én slags væsen.
-- Charm gør et monster til din ledsager, hvis besværgelsen ville have dræbt det.
+- Charme-besværgelser gør et monster til din ledsager, hvis besværgelsen ville have dræbt det.
 - Intelligens og visdom bestemmer, hvor meget mana du har.
 
 ## Skolerne
-Besværgelserne er delt i 18 skoler: Fire, Cold, Electrical, Mind, Damage, Element, Kill, Charm, Bind, Heal, Movement, Banish, Dispell, Resistant, Visual, Magical, Location og Protection. Hvert gilde lærer hver skole i sit eget tempo, og nogle skoler slet ikke.
+Besværgelserne er delt i 18 skoler: Ild, Kulde, Elektricitet, Sind, Skade, Element, Drab, Charme, Binding, Helbredelse, Bevægelse, Forvisning, Fordrivelse, Modstand, Syn, Magi, Sted og Beskyttelse. Hvert gilde lærer hver skole i sit eget tempo, og nogle skoler slet ikke.
 
 ## Alle besværgelser
 Level er besværgelsens niveau, Mana dens grundpris, og Gilder viser, hvilke gilder der lærer den, og fra hvilket gildeniveau.
@@ -366,7 +366,7 @@ Drikke, skriftruller, stave og lignende har ladninger. Saml i butikken lægger l
 Nogle monstre efterlader en kasse eller kiste. Den bedste i gruppen til at finde fælder undersøger den med det samme.
 - Fælderne er bl.a. giftgas, sygdomssporer, eksplosion, ild, slim, teleporter, blackout, frygt og visnen.
 - Feltet viser den fælde, du tror det er, hvor sikker du er, og din chance for at desarmere den. N skifter til en anden karakter.
-- Åbn åbner kisten. Er den låst med magi, kan Charm of Opening låse den op. Forlad lader den stå.
+- Åbn åbner kisten. Er den låst med magi, kan Åbningsformular låse den op. Forlad lader den stå.
 - Kister i anti-magi har ingen lås.
 - Smidighed og tyveri hjælper med at desarmere, og visdom med at genkende fælden.
 - Guld fra kisten deles ligeligt mellem alle i gruppen.
@@ -385,8 +385,8 @@ Du kan blive genoplivet af en anden karakter, vente på redning eller spille med
 Jo ældre karakteren er i forhold til racens levetid, jo større risiko er der for komplikationer. Så mister alle evner op til fem point, karakteren bliver 15 år ældre, de maksimale liv falder, og udstyr, du ikke længere har evner til, tages af.
 
 ## Sten og klippe
-- Forstenet: kun Restore Flesh hjælper, og det koster et point udholdenhed.
-- Fanget i klippen: kun Resurrect kan hente dig ud. Lighuset og redningsfolk kan ikke hjælpe.
+- Forstenet: kun Genskab kød hjælper, og det koster et point udholdenhed.
+- Fanget i klippen: kun Genopstandelse kan hente dig ud. Lighuset og redningsfolk kan ikke hjælpe.
 
 ## Den dødes ting
 En død karakters ting bliver hos den. Brug Byt ting i hovedmenuen for at flytte dem til en anden karakter.
@@ -434,7 +434,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Sæt en troldmand bag krigere, der står i Forsvar, så monstrene har svært ved at nå den.
 
 ## Spørgsmål
-- Hvorfor kan jeg ikke åbne kisten? Den er låst med magi. Brug Charm of Opening.
+- Hvorfor kan jeg ikke åbne kisten? Den er låst med magi. Brug Åbningsformular.
 - Hvorfor rammer jeg så sjældent? Monstret kan være usynligt, eller dit angreb er for lavt for dybden.
 - Hvorfor skiftede monstret navn? Du har lært det bedre at kende, og det første navn var et gæt.
 - Hvorfor får jeg ingen erfaring? Du er pinned. Stig et niveau i dit gilde.

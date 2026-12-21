@@ -229,7 +229,7 @@ func _show(g: String) -> void:
 		for r in rows:
 			var sp: Dictionary = DB.SPELLS[r[1]]
 			var mc := int(sp.get("mclass", -1))
-			var cls: String = Sheets.SPELL_CLASSES[mc] if mc >= 0 and mc < Sheets.SPELL_CLASSES.size() else "-"
+			var cls: String = Sheets.school_name(mc)
 			t += "[cell]%d[/cell][cell]%s[/cell][cell]   %s[/cell]" % [r[0], sp["name"], cls]
 		t += "[/table]\n"
 	text.text = t
@@ -262,7 +262,7 @@ func _show_race(r: String) -> void:
 	var rs := []
 	for i in mini(res.size(), Sheets.RESIST_NAMES.size()):
 		if int(res[i]) > 0:
-			rs.append("%s %d%%" % [Sheets.RESIST_NAMES[i], int(res[i])])
+			rs.append("%s %d%%" % [Sheets.resist_name(i), int(res[i])])
 	t += "[b]Resistances[/b]\n%s\n\n" % (", ".join(rs) if not rs.is_empty() else "None")
 	var gs := []
 	for g in DB.GUILD_ORDER:

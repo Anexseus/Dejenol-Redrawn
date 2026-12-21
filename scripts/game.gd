@@ -4046,7 +4046,7 @@ func chest_exp(disarm: float, guard_glvl: int) -> int:
 func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var out := {"text": "", "opened": false, "teleport": false}
 	if bool(ch["locked"]):
-		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Charm of Opening.")
+		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Åbningsformular.")
 		return out
 	Sound.play("OPEN")
 	var actual := int(ch["trap"])
@@ -4824,7 +4824,7 @@ func cast_outside(e: Dictionary) -> String:
 		"sanctuary":
 			var s = c.get("sanctuary", [])
 			if typeof(s) != TYPE_ARRAY or s.size() < 3:
-				return Lang.t("%s kaster %s, men intet sker (Set Sanctuary er ikke kastet).") % [
+				return Lang.t("%s kaster %s, men intet sker (Sæt helligdom er ikke kastet).") % [
 					c["name"], sp["name"]]
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			# Manualen: besværgelsen tager hårdt på kræfterne og ælder kasteren omkring et år.
@@ -6892,7 +6892,7 @@ func lib_monster_text(m: Dictionary) -> String:
 				told.append(LIB_ATTACKS[i])
 		for i in Sheets.SPELL_CLASSES.size():
 			if int(m.get("sflags", 0)) & (1 << i):
-				told.append("\"%s\" Spells" % Sheets.SPELL_CLASSES[i])
+				told.append("\"%s\" Spells" % Sheets.school_name(i))
 		t += "it is also known that these creatures"
 		if told.is_empty():
 			t += " have no special attacks or abilities."
@@ -6902,7 +6902,7 @@ func lib_monster_text(m: Dictionary) -> String:
 		var rs: Array = m.get("resist", [])
 		for i in mini(rs.size(), Sheets.RESIST_NAMES.size()):
 			if int(rs[i]) > 0:
-				res.append("%d%% %s" % [int(rs[i]), Sheets.RESIST_NAMES[i]])
+				res.append("%d%% %s" % [int(rs[i]), Sheets.resist_name(i)])
 		t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
 	t += "\n\n" + ["It is estimated that very little is known about this creature.",
 		"It is estimated that very little is known about this creature.",
@@ -6958,7 +6958,7 @@ func lib_item_text(item_id: String) -> String:
 				told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
 		for i in Sheets.RESIST_NAMES.size():
 			if int(it.get("resfl", 0)) & (1 << i):
-				told.append("%s Resistance" % Sheets.RESIST_NAMES[i])
+				told.append("%s Resistance" % Sheets.resist_name(i))
 		t += "This item " + ("also offers the following when equipped: " + ", ".join(told) + "." if not told.is_empty() else "offers no special abilities or resistances.") + "\n"
 	var names := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
 	var need := []
