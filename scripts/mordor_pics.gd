@@ -462,7 +462,7 @@ static func item_icon(id: String, generic: bool = false) -> Texture2D:
 	var m := _icons()
 	var n := -1
 	if not generic:
-		n = int(m["names"].get(String(it.get("en", it["name"])), m["names"].get(String(it["name"]), -1)))
+		n = int(m["names"].get(String(it.get("name_en", it.get("en", it["name"]))), m["names"].get(String(it["name"]), -1)))
 	if n < 0:
 		n = int(m["itype"].get(str(int(it.get("itype", -1))), -1))
 	if n < 0:

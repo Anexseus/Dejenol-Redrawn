@@ -142,6 +142,17 @@ func _localize() -> void:
 		if int(it.get("itype", -1)) in [29, 32, 33, 34]:
 			it["slot"] = "misc"
 	if Lang.lang() == "da":
+		# Mordor's own items and monsters come in English; give them Danish names.
+		for iid in ITEMS:
+			var it: Dictionary = ITEMS[iid]
+			if it.get("mordor", false) or it.get("variant", false):
+				var en := String(it.get("name_en", it.get("name", "")))
+				it["name_en"] = en
+				it["name"] = DaNames.item(en)
+		for m in MONSTER_LIST:
+			if typeof(m) == TYPE_DICTIONARY and not m.has("name_en"):
+				m["name_en"] = String(m.get("name", ""))
+				m["name"] = DaNames.monster(String(m["name_en"]))
 		return
 	var rx := RegEx.new()
 	rx.compile("^(\\d+) LP pr\\. niveau-terning, (\\d+) besværgelser(, desarmerer fælder)?$")
