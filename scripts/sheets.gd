@@ -1156,7 +1156,7 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 		rows.add_child(UI.row("Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))]))
 	if idl == 0:
 		rows.add_child(UI.row("Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]))
-	rows.add_child(UI.row("Size", Game.LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]))
+	rows.add_child(UI.row("Size", Game.lib_size(m)))
 	var b := int(m.get("binding", 0))
 	rows.add_child(UI.row("Binding", "Free Will" if b == Game.FREE_WILL else Game.bind_describe(m)))
 	if idl > 0:

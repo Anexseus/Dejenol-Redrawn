@@ -301,7 +301,7 @@ func _build_pad_town() -> void:
 		pb.modulate = Color(0.68, 0.68, 0.68)
 		btn.focus_entered.connect(func():
 			if pad_desc != null:
-				pad_desc.text = nm + "\n" + tr(String(PAD_DESC.get(nm, "")))
+				pad_desc.text = Lang.msg(nm) + "\n" + Lang.msg(String(PAD_DESC.get(nm, "")))
 			glow.visible = true
 			edge.visible = true
 			pb.modulate = Color.WHITE

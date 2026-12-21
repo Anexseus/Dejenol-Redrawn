@@ -361,12 +361,12 @@ func _texts(n: Node, acc: Array) -> void:
 	if n is Label and n.has_meta("pad_state"):
 		var t0 := (n as Label).text.strip_edges()
 		if t0 != "":
-			_states.append(t0)
+			_states.append(Lang.msg(t0))
 		return
 	if n is Label:
 		var t := (n as Label).text.strip_edges()
 		if t != "":
-			acc.append(t)
+			acc.append(Lang.msg(t))
 	elif n is LineEdit:
 		var t := (n as LineEdit).text.strip_edges()
 		if t != "":
