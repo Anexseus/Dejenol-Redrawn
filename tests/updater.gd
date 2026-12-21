@@ -19,11 +19,18 @@ func _run() -> void:
 	_ok(not U.is_newer("v0.1.0", "0.2.0"), "0.1.0 < 0.2.0")
 	_ok(U.is_newer("v1.0", "0.9.0"), "v1.0 > 0.9.0")
 	_ok(U.is_newer("v0.3.0-beta", "0.2.0"), "suffiks ignoreres")
+	U.platform_override = "Windows"
 	var a: Dictionary = U.pick_asset([{"name": "Mordor-android.apk"}, {"name": "Mordor.zip", "browser_download_url": "z"}])
 	_ok(String(a.get("name", "")) == "Mordor.zip", "zip vælges")
 	a = U.pick_asset([{"name": "Mordor.zip"}, {"name": "Mordor.exe"}])
 	_ok(String(a.get("name", "")) == "Mordor.exe", "exe foretrækkes")
 	_ok(U.pick_asset([{"name": "src.tar.gz"}]).is_empty(), "ingen windows-fil")
+	var rel := [{"name": "Mordor.zip"}, {"name": "Mordor-linux.zip"}, {"name": "Mordor-android.apk"}]
+	_ok(String(U.pick_asset(rel).get("name", "")) == "Mordor.zip", "windows vælger Mordor.zip")
+	U.platform_override = "Linux"
+	_ok(String(U.pick_asset(rel).get("name", "")) == "Mordor-linux.zip", "linux vælger Mordor-linux.zip")
+	_ok(U.pick_asset([{"name": "Mordor.exe"}, {"name": "Mordor.zip"}]).is_empty(), "linux tager ikke windows-filer")
+	U.platform_override = ""
 	# Udpakning: zip med en mappe og en exe, som i releasen.
 	var tmp := OS.get_temp_dir().path_join("updtest")
 	DirAccess.make_dir_recursive_absolute(tmp)
@@ -86,13 +93,30 @@ func _run() -> void:
 		_ok(got.size() == big.size() and got[0] == 77 and got[1] == 90, "indholdet er rigtigt")
 		DirAccess.remove_absolute(String(r["path"]))
 	_ok(not FileAccess.file_exists(zp), "den hentede zip er slettet")
+	# Linux: Mordor.x86_64 pakkes ud af Mordor-linux.zip og må køres bagefter.
+	var lzp := tmp.path_join("Mordor-linux.zip")
+	var lz := ZIPPacker.new()
+	lz.open(lzp)
+	lz.start_file("Mordor.x86_64")
+	lz.write_file(big)
+	lz.close_file()
+	lz.close()
+	var lfile := tmp.path_join("lx/Mordor.x86_64")
+	DirAccess.make_dir_recursive_absolute(lfile.get_base_dir())
+	var lr: Dictionary = u._unpack(lzp, lfile, U.new_exe_path(lfile))
+	_ok(bool(lr["ok"]) and String(lr["path"]).ends_with("Mordor.new.x86_64"), "linux-fil pakket ud: " + str(lr))
+	if lr["ok"]:
+		_ok(FileAccess.get_unix_permissions(String(lr["path"])) & 0x49 != 0, "linux-filen må køres")
+		DirAccess.remove_absolute(String(lr["path"]))
 	# Svar fra GitHub (som i den rigtige release v0.1.0).
 	var body := JSON.stringify({"tag_name": "v9.0.0", "name": "Dejenol Redrawn", "body": "Notes",
 		"html_url": "https://github.com/x", "assets": [{"name": "Mordor.zip", "size": 415458121,
 		"browser_download_url": "https://github.com/a/Mordor.zip"}]}).to_utf8_buffer()
 	var got_info: Array = []
 	u.checked.connect(func(i): got_info.append(i))
+	U.platform_override = "Windows"
 	u._on_checked(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), body)
+	U.platform_override = ""
 	_ok(got_info.size() == 1 and bool(got_info[0]["newer"]) and String(got_info[0]["url"]).ends_with("Mordor.zip"), "svar fra GitHub læses")
 	u._on_checked(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
 	_ok(not bool(got_info[1]["ok"]) and String(got_info[1]["msg"]) != "", "ingen forbindelse giver besked")
