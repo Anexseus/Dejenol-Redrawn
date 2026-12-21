@@ -64,16 +64,16 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 ## Karaktervinduet
 @key Fanebladene øverst viser forskellige sider af den valgte karakter:
 @pad LB og RB skifter mellem fanerne øverst, og LT og RT skifter karakter:
-- Udseende: karakterens billede og navn.
+@key - Udseende: karakterens billede og navn.
 @key - Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
 @pad - Buffere: karakterens ti genveje. Tryk X på en besværgelse under Besværgelser eller en eliksir/ting i Taske for at lægge den på en buffer. R3 tømmer en buffer.
 @key - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 @key - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
-@pad - På fanen Evner vælger du et andet portræt med ◀▶ på linjen Portræt.
-- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
-- Modst.: karakterens modstand mod de elleve slags angreb og magi.
-- Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
-- Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
+@pad - Karakter: alt om karakteren på én side: evner, Ang/For, laugets evner, modstand, erfaring, drab, opgave og tilstande. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt. A vælger et andet portræt.
+@key - Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
+@key - Modst.: karakterens modstand mod de elleve slags angreb og magi.
+@key - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
+@key - Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
 
 ## Ting, besværgelser og ledsagere
 @key - Ting: det, du har på, og det, du bærer. Tag på, Brug, Smid og Info virker på den valgte ting.
@@ -567,16 +567,16 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 ## The character window
 @key The tabs at the top show different sides of the selected character:
 @pad LB and RB switch between the tabs at the top, and LT and RT switch character:
-- Look: the character's picture and name.
+@key - Look: the character's picture and name.
 @key - Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
 @pad - Buffers: the character's ten shortcuts. Press X on a spell in Spells or a potion/item in Bag to put it in a buffer. R3 clears a buffer.
 @key - Misc: details on the item or spell you last asked for Info on.
 @key - Click the portrait on the Stats page to pick another one from all the portraits.
-@pad - On the Stats tab, pick another portrait with ◀▶ on the Portrait line.
-- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
-- Resist.: the character's resistance to the eleven kinds of attack and magic.
-- Char: race, alignment, days played, kills and deaths, and the current quest.
-- Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
+@pad - Character: everything about the character on one page: stats, Att/Def, guild abilities, resistances, experience, kills, quest and effects. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total. A picks another portrait.
+@key - Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
+@key - Resist.: the character's resistance to the eleven kinds of attack and magic.
+@key - Char: race, alignment, days played, kills and deaths, and the current quest.
+@key - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
 
 ## Items, spells and companions
 @key - Items: what you wear and what you carry. Equip, Use, Drop and Info act on the selected item.

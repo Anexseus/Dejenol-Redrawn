@@ -86,23 +86,11 @@ func _run() -> void:
 		_ok(sheet != null, "controller %s: the sheet is open" % lang)
 		if sheet == null:
 			continue
-		for tab in ["stats", "char"]:
-			var rows: Array = sheet._info_rows(tab, c)
-			var sub := {}
-			for r in rows:
-				if r.has("stat"):
-					sub[r["stat"]] = r["sub"]
-					if r["stat"] == "str":
-						var want := "Fra udstyr: +2\nI alt: 20" if lang == "da" else "From equipment: +2\nTotal: 20"
-						_ok(String(sheet.pad_detail(tab, r)).ends_with(want), "controller %s %s: detail" % [lang, tab])
-			_ok(sub.get("str") == "18 (+2)" and sub.get("dex") == "17 (-1)" and sub.get("int") == "16",
-				"controller %s %s: %s" % [lang, tab, sub])
-		sheet.pad._set_tab("stats")
-		await _wait(3)
-		for i in sheet.pad.rows.size():
-			if sheet.pad.rows[i].get("stat", "") == "str":
-				sheet.pad._select(i)
+		sheet.pad._set_tab("char")
 		await _wait(6)
+		var pgot := _shown(sheet, {})
+		_ok(pgot.get("str") == "18 (+2)" and pgot.get("dex") == "17 (-1)" and pgot.get("int") == "16",
+			"controller %s: %s" % [lang, pgot])
 		await _shot("pad_%s" % lang)
 	LangS.language = was_lang
 	LangS.apply_locale()

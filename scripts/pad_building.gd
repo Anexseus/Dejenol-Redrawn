@@ -14,6 +14,8 @@ extends Control
 ##   pad_start_key(tab) -> Variant  (valgfri: rækken, der er markeret, når skærmen åbner)
 ##   pad_no_alpha()  (valgfri: listen er ikke alfabetisk, så ◀▶ springer ikke til næste bogstav)
 ##   pad_no_chars()  (valgfri: findes den, vises "LT RT Other character" ikke)
+##   pad_page(tab) -> Control or null  (optional: one full-width page instead of list and details)
+##   pad_row_h() -> int  (optional: row height, ROW_H by default)
 ## Billeder: own_art/ui/pad/panel_dark, row_selected, tab_plate, title_plaque (ellers tegnet med kode).
 
 const ROW_H := 46
@@ -32,6 +34,9 @@ var tab_row: HBoxContainer
 var list_box: VBoxContainer
 var list_scroll: ScrollContainer
 var detail: RichTextLabel
+var body_box: HBoxContainer        # list and details
+var page_panel: PanelContainer     # the full-width page (pad_page), shown instead of body_box
+var page_scroll: ScrollContainer
 var detail_box: VBoxContainer
 var detail_pic: TextureRect   # pad_detail_pic(tab, row) -> Texture2D (valgfri), over teksten
 var msg_lbl: Label
@@ -106,6 +111,7 @@ func setup(h: Node, title: String, pic: String) -> void:
 	# Liste og detaljer.
 	var body := UI.hbox(14)
 	v.add_child(UI.expand(body))
+	body_box = body
 	var lp := _panel()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lp.size_flags_stretch_ratio = float(host.call("pad_list_ratio")) if host.has_method("pad_list_ratio") else 1.15
@@ -142,6 +148,12 @@ func setup(h: Node, title: String, pic: String) -> void:
 	msg_lbl = UI.wrap_label("", 16, Color(1.0, 0.86, 0.5))
 	msg_lbl.custom_minimum_size.x = 0
 	rv.add_child(msg_lbl)
+	page_panel = _panel()
+	page_panel.visible = false
+	v.add_child(UI.expand(page_panel))
+	page_scroll = ScrollContainer.new()
+	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_panel.add_child(page_scroll)
 	# Knapperne.
 	var pchip := PadHud.chip()
 	pchip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -194,7 +206,20 @@ func refresh() -> void:
 				if _row_key(i) == want:
 					sel = i
 	_fill_rows()
+	_fill_page()
 	_show_sel()
+
+
+func _fill_page() -> void:
+	var page: Control = host.call("pad_page", tab) if host.has_method("pad_page") else null
+	var at := page_scroll.scroll_vertical
+	UI.clear(page_scroll)
+	page_panel.visible = page != null
+	body_box.visible = page == null
+	if page != null:
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page_scroll.add_child(page)
+		page_scroll.set_deferred("scroll_vertical", at)
 
 
 func _row_key(i: int) -> Variant:
@@ -262,7 +287,7 @@ func _fill_rows() -> void:
 func _row_ctrl(i: int) -> Control:
 	var r: Dictionary = rows[i]
 	var p := PanelContainer.new()
-	p.custom_minimum_size.y = ROW_H
+	p.custom_minimum_size.y = int(host.call("pad_row_h")) if host.has_method("pad_row_h") else ROW_H
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.gui_input.connect(func(ev: InputEvent):
 		var mb := ev as InputEventMouseButton
@@ -577,6 +602,8 @@ func _can_scroll_detail() -> bool:
 ## The vertical scroll bar of whatever is shown on the right: the text, or the first
 ## ScrollContainer inside a custom detail control (e.g. the item card in shops).
 func _detail_vbar() -> VScrollBar:
+	if page_panel.visible:
+		return page_scroll.get_v_scroll_bar()
 	if detail.visible:
 		return detail.get_v_scroll_bar()
 	if detail_box.visible:

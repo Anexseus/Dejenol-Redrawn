@@ -187,7 +187,7 @@ func _show_stat(r: Control, v: Label, c: Dictionary, k: String) -> void:
 	r.tooltip_text = Game.stat_detail(c, k)
 	r.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
-	r.set_meta("stat", k)   # the controller sheet shows the parts in its detail pane (PadSheet)
+	r.set_meta("stat", k)
 
 
 func _gap() -> void:
@@ -276,7 +276,6 @@ func _tab_stats(c: Dictionary) -> void:
 		if i < DB.STATS.size():
 			_show_stat(r, v, c, DB.STATS[i])
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
-		st.set_meta("pad_state", true)   # controller-arket viser tilstandene for sig (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(st)
@@ -1129,6 +1128,24 @@ func _obj_companions(c: Dictionary) -> void:
 var comp_win: Control
 
 
+## What is known about a companion: [[label, value, is it bad news?], ...]. How much is shown
+## follows how well it is identified. Also used by the controller sheet (PadSheet).
+func companion_facts(m: Dictionary) -> Array:
+	var idl := int(m.get("idl", 0))
+	var dead := _comp_dead(m)
+	var out := [["Name", Game.comp_name(m), false], ["Level", str(int(m.get("glvl", 1))), false],
+		["Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])], dead]]
+	if idl <= 1:
+		out.append(["Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))], false])
+	if idl == 0:
+		out.append(["Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)], false])
+	out.append(["Size", Game.lib_size(m), false])
+	out.append(["Binding", "Free Will" if int(m.get("binding", 0)) == Game.FREE_WILL else Game.bind_describe(m), false])
+	if idl > 0:
+		out.append(["ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)], false])
+	return out
+
+
 ## Infovindue for en ledsager: billede, tal, binding og bibliotekets viden.
 func show_companion(c: Dictionary, m: Dictionary) -> void:
 	_close_companion()
@@ -1165,21 +1182,8 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var rows := UI.vbox(2)
 	rows.custom_minimum_size.x = 260
 	top.add_child(UI.expand(rows))
-	var idl := int(m.get("idl", 0))
-	rows.add_child(UI.row("Name", Game.comp_name(m)))
-	rows.add_child(UI.row("Level", str(int(m.get("glvl", 1)))))
-	var dead := _comp_dead(m)
-	rows.add_child(UI.row("Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])],
-		14, Color(1, 0.4, 0.4) if dead else UI.TEXT))
-	if idl <= 1:
-		rows.add_child(UI.row("Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))]))
-	if idl == 0:
-		rows.add_child(UI.row("Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]))
-	rows.add_child(UI.row("Size", Game.lib_size(m)))
-	var b := int(m.get("binding", 0))
-	rows.add_child(UI.row("Binding", "Free Will" if b == Game.FREE_WILL else Game.bind_describe(m)))
-	if idl > 0:
-		rows.add_child(UI.row("ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)]))
+	for f in companion_facts(m):
+		rows.add_child(UI.row(f[0], f[1], 14, Color(1, 0.4, 0.4) if f[2] else UI.TEXT))
 	# Bibliotekets side (evner og modstand vises, efterhånden som man kender væsnet).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
