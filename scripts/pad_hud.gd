@@ -79,7 +79,8 @@ static func glyph(key: String, size: int = 15) -> Control:
 		br.texture = bt
 		br.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		br.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		var bh := size + 12
+		# Billederne er beskåret tæt; 0,85 giver samme synlige størrelse som de gamle ædelsten.
+		var bh := roundf((size + 12) * 0.85)
 		br.custom_minimum_size = Vector2(roundf(bh * bt.get_width() / float(bt.get_height())), bh)
 		br.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		br.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -556,12 +557,12 @@ static func style_dialog(d: AcceptDialog) -> void:
 			b.add_theme_color_override(cn, TEXT)
 		b.add_theme_font_size_override("font_size", 16)
 		b.custom_minimum_size = Vector2(120, 40)
-		var g := glyph(String(e[1]), 13)
+		var g := glyph(String(e[1]), 11)
 		var gh := g.custom_minimum_size.y
 		g.anchor_top = 0.5
 		g.anchor_bottom = 0.5
-		g.offset_left = 12
-		g.offset_right = 12 + gh
+		g.offset_left = 16
+		g.offset_right = 16 + gh
 		g.offset_top = -gh / 2.0
 		g.offset_bottom = gh / 2.0
 		g.set_meta("pad_glyph", true)
