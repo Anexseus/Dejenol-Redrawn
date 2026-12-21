@@ -134,7 +134,7 @@ func _ready() -> void:
 		room_key = String(cc["room_key"])
 		in_combat = true
 		chest_panel.visible = false
-		hint_label.text = ""
+		_clear_hint()
 		combat.get_parent().get_node("Idle").visible = false
 		combat.call("resume", cc["snap"])
 		if compact:
@@ -1465,6 +1465,14 @@ func _pad_update_prompts() -> void:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
 	PadHud.fill_prompts(pad_prompts, list)
+
+
+## Tøm hinten (kamp begynder). I controller-layoutet skal chippen også væk, ellers står en tom
+## boks tilbage under monstrene, fx når kampen starter på et felt med en kiste ("A: åbn kisten").
+func _clear_hint() -> void:
+	hint_label.text = ""
+	if pad_hint != null:
+		pad_hint.visible = false
 
 
 ## Hvad A (eller Y) gør på dette felt, med controllerens ord.
@@ -4189,7 +4197,7 @@ func _after_chest_action() -> void:
 func _start_combat(mons: Array, boss: bool) -> void:
 	in_combat = true
 	chest_panel.visible = false
-	hint_label.text = ""
+	_clear_hint()
 	combat.get_parent().get_node("Idle").visible = false
 	# Som i originalen vogter monstrene deres kiste: den står i rummet fra starten.
 	var ch := Game.chest_at(Game.depth, Game.pos)

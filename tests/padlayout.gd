@@ -263,8 +263,18 @@ func _run() -> void:
 	for c in Gm.party:
 		c["max_hp"] = 99999
 		c["hp"] = 99999
+	# En kiste på feltet giver hinten "A: åbn kisten"; når kampen starter, skal chippen væk,
+	# ellers står en tom boks under monstrene.
+	Gm.place_chest(Gm.depth, Gm.pos, {"kind": 1, "cls": 1, "trap": 2, "traps": 4, "guess": -1, "inspected": [], "locked": true, "gold": 50, "level": 1, "glvl": 1, "mdex": 10, "drops": [], "droplvl": 1, "itemch": 0, "box3": 0, "depth": 1, "from": "Orc"})
+	d._update_labels()
+	if not d.pad_hint.visible:
+		print("FEJL: kistens hint blev ikke vist")
+		ok = false
 	d._start_combat(mons, false)
 	await _wait(10)
+	if d.pad_hint.visible:
+		print("FEJL: tom hint-boks under monstrene i kamp")
+		ok = false
 	d.combat.set_mode(0, "fight")
 	d.combat.set_mode(1, "defend")
 	await _wait(10)
