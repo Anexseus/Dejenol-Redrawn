@@ -546,6 +546,8 @@ func _play(st: Dictionary, anim: String, reverse := false, mirrored := false) ->
 	st["anim"] = anim
 	st["t"] = 0.0
 	st["frame"] = 0
+	if anim == "death":
+		_plan_fall(st)
 	st["rev"] = reverse
 	(st["sprite"] as Sprite3D).flip_h = mirrored
 	_show(st)
@@ -593,9 +595,61 @@ func _animate(st: Dictionary, delta: float) -> void:
 		f = (fr.size() - f) % fr.size()
 	if anim == "death":
 		_lie_down(st, f)
+		_fall(st, f, fr.size())
 	if f != int(st["frame"]):
 		st["frame"] = f
 		_show(st)
+
+
+## Death pictures may be wider than the others (384 x 256, same scale and middle), so a long body
+## keeps its size. The shadow grows with it, and a body next to a side wall slides away from the
+## wall while it falls, so it does not end up inside it.
+func _plan_fall(st: Dictionary) -> void:
+	st["fall"] = {}
+	var spr: Sprite3D = st["sprite"]
+	var rig := get_parent() as Node3D
+	var img := _image(frames(String(st["art"]), "death").back())
+	if img == null or rig == null or not spr.is_inside_tree():
+		return
+	var used := img.get_used_rect()
+	var px := spr.pixel_size * spr.scale.x
+	var mid := img.get_width() / 2.0
+	var x := rig.to_local(spr.global_position).x
+	var left := x + (used.position.x - mid) * px
+	var right := x + (used.end.x - mid) * px
+	var move := 0.0
+	if right - left >= ROOM_W:
+		move = -(left + right) / 2.0
+	elif left < -ROOM_W / 2.0:
+		move = -ROOM_W / 2.0 - left
+	elif right > ROOM_W / 2.0:
+		move = ROOM_W / 2.0 - right
+	st["fall"] = {"from": spr.global_position, "move": rig.global_transform.basis.x.normalized() * move,
+		"mid": (used.get_center().x - mid) * spr.pixel_size, "width": used.size.x * spr.pixel_size * 1.15}
+
+
+static func _image(t: Texture2D) -> Image:
+	var img := t.get_image() if t != null else null
+	if img != null and img.is_compressed():
+		img = img.duplicate()
+		img.decompress()
+	return img
+
+
+func _fall(st: Dictionary, f: int, n: int) -> void:
+	var fall: Dictionary = st.get("fall", {})
+	if fall.is_empty() or n < 2:
+		return
+	var k := smoothstep(0.3, 0.8, float(f) / float(n - 1))
+	(st["sprite"] as Sprite3D).global_position = (fall["from"] as Vector3) + (fall["move"] as Vector3) * k
+	var sh: MeshInstance3D = st.get("shadow")
+	if sh == null:
+		return
+	if not fall.has("sx"):
+		fall["sx"] = sh.position.x
+		fall["sw"] = (sh.mesh as QuadMesh).size.x
+	sh.position.x = lerpf(float(fall["sx"]), float(fall["mid"]), k)
+	(sh.mesh as QuadMesh).size.x = lerpf(float(fall["sw"]), maxf(float(fall["sw"]), float(fall["width"])), k)
 
 
 ## Presses a lying body down on the floor (see `lying`), over two frames, so it follows the fall.

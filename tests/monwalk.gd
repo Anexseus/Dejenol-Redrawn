@@ -20,12 +20,12 @@ func ok(c: bool, what: String) -> void:
 
 func _run() -> void:
 	M = load("res://scripts/monster_sprites_3d.gd")
-	for ref in [219, 4, 49, 196]:
+	for ref in [219, 4, 49, 196, 195, 217, 1, 158, 50, 348]:
 		var n := []
 		for a in M.FULL_ANIMS:
 			n.append(M.frames("m%d" % ref, a).size())
 		ok(n == [6, 8, 8, 8, 4, 12], "m%d has all frames %s" % [ref, n])
-	ok(not M.can_walk("m1") and M.frame_ms("m1", "idle") == 180, "monsters without walk pictures are unchanged")
+	ok(not M.can_walk("m245") and M.frame_ms("m245", "idle") == 180, "monsters without walk pictures are unchanged")
 	var world := Node3D.new()
 	root.add_child(world)
 	var rig := Node3D.new()
@@ -107,5 +107,29 @@ func _run() -> void:
 		if int(st["frame"]) < 6:
 			early = early and is_equal_approx(spr.scale.y, spr.scale.x)
 	ok(early and is_equal_approx(spr.scale.y, spr.scale.x * 0.45), "the dead centipede lies on the floor")
+	# Death pictures of 384 x 256: same scale, and a body by the wall slides inside the room.
+	m.clear()
+	var wide := []
+	for i in 12:
+		var im := Image.create(384, 256, false, Image.FORMAT_RGBA8)
+		im.fill_rect(Rect2i(8, 200, 368, 48), Color.WHITE)
+		wide.append(ImageTexture.create_from_image(im))
+	M._frames["m219:death"] = wide
+	cb.monsters = []
+	for g in 4:
+		cb.monsters.append({"name": "Skeleton", "ref": 219, "mtype": 9, "msize": 2, "hp": 20, "alive": true, "grp": g})
+	m._process(dt)
+	var px: float = m._groups[0]["sprite"].pixel_size * m._groups[0]["sprite"].scale.x
+	for c in cb.monsters:
+		c["alive"] = false
+		c["hp"] = 0
+	for i in 70:
+		m._process(dt)
+	var inside := true
+	for g in m._groups:
+		var sp: Sprite3D = m._groups[g]["sprite"]
+		inside = inside and sp.texture.get_width() == 384 and is_equal_approx(sp.pixel_size * sp.scale.x, px)
+		inside = inside and absf(rig.to_local(sp.global_position).x) + 184.0 * px <= 0.96
+	ok(m._groups.size() == 4 and inside, "wide bodies keep their size and stay between the walls")
 	print("FAILED %d" % fails if fails else "OK   all")
 	quit(1 if fails else 0)
