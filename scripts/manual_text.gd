@@ -82,7 +82,7 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede laugene fo
 @key - Træk en ting fra tasken over på en anden karakters navn i Gruppen for at give den væk, eller over på Butikken for at vælge den i boksen Identificér, skift livssyn og sælg. Derefter trykker du selv Sælg, ID eller Skift livssyn. En forbandet ting, du har på, kan trækkes over i boksen Fjern forbandelser. Under kamp kan man ikke give ting væk.
 @key - Træk en karakters navn i Gruppen op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
 @key - Besværgelser: dine besværgelser. Kast kaster den valgte, og Info viser detaljer. Højreklik (eller knappen Buffer) lægger den på en buffer; tallet i [ ] viser, hvilken.
-@pad - Taske: det, du har på, og det, du bærer. A tager en ting på eller af eller bruger den, X lægger den på en buffer, og R3 smider den væk.
+@pad - Taske: øverst det, du har på (Båret), og derunder det, der kun ligger i tasken. Venstre og højre på D-pad springer mellem de to. A tager en ting på eller af eller bruger den, X lægger den på en buffer, og R3 smider den væk.
 @pad - Y giver en ting fra tasken til en anden i gruppen. Under kamp kan man ikke give ting væk.
 @pad - Besværgelser: dine besværgelser. A kaster den valgte, og X lægger den på en buffer; tallet i [ ] viser, hvilken.
 - Ledsagere: dine ledsagere, deres liv og hvor stærkt de er bundet.
@@ -586,7 +586,7 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 @key - Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
 @key - Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
 @key - Spells: your spells. Cast casts the selected one, and Info shows details. Right-click (or the Buffer button) puts it in a buffer; the number in [ ] shows which.
-@pad - Bag: what you wear and what you carry. A puts an item on, takes it off or uses it, X puts it in a buffer, and R3 drops it.
+@pad - Bag: what you wear is at the top (Worn), and what is only in the bag is below. Left and right on the D-pad jump between the two. A puts an item on, takes it off or uses it, X puts it in a buffer, and R3 drops it.
 @pad - Y gives an item from the bag to someone else in the party. Items cannot be handed over during combat.
 @pad - Spells: your spells. A casts the selected one, and X puts it in a buffer; the number in [ ] shows which.
 - Companions: your companions, their hits and how strongly they are bound.

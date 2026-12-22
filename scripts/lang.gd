@@ -93,6 +93,7 @@ const EN := {
 	"Eliksirer og ting": "Potions and items",
 	"Forbandet": "Cursed",
 	"Båret": "Worn",
+	"I tasken": "In the bag",
 	"Portræt": "Portrait",
 	"Giv %s til hvem?": "Give %s to whom?",
 	"Smid %s væk? Den er væk for altid.": "Drop %s? It will be gone for good.",

@@ -156,6 +156,13 @@ func pad_tabs() -> Array:
 	return out
 
 
+## The bag: what is worn, and what is only carried.
+func pad_sections(tab: String) -> Array:
+	if tab != "items" or not _pick.is_empty() or not Game.active_char().has("name"):
+		return []
+	return [["worn", Lang.t("Båret")], ["bag", Lang.t("I tasken")]]
+
+
 func pad_rows(tab: String) -> Array:
 	cur = tab
 	var c := Game.active_char()
@@ -200,7 +207,7 @@ func _item_rows(c: Dictionary) -> Array:
 			chs = " [%d]" % int(c.get("eqch", {}).get(slot, Game.full_charges(id)))
 		var cursed := bool(c.get("cursed", {}).get(slot, false))
 		out.append({"text": nm + chs, "key": "slot:" + slot, "kind": "slot", "slot": slot, "id": id, "wl": wl,
-			"sub": Lang.t("Forbandet") if cursed else Lang.t("Båret"),
+			"section": "worn", "sub": Lang.t("Forbandet") if cursed else "",
 			"col": Color(1.0, 0.6, 0.5) if cursed else Color(1.0, 0.86, 0.55),
 			"icon_fn": MordorPics.item_icon.bind(id, wl < 2)})
 	var pack: Array = c["bag"]
@@ -209,7 +216,7 @@ func _item_rows(c: Dictionary) -> Array:
 		var lv := Game.id_level_at(c, k)
 		var nm := String(DB.ITEMS[id]["name"]) if lv >= 3 else Game.label_for_level(id, lv)
 		out.append({"text": nm + Game.charge_suffix(c, k), "key": "bag:%d:%s" % [k, id], "kind": "bag", "id": id,
-			"k": k, "lv": lv, "icon_fn": MordorPics.item_icon.bind(id, lv < 2)})
+			"section": "bag", "k": k, "lv": lv, "icon_fn": MordorPics.item_icon.bind(id, lv < 2)})
 	return out
 
 

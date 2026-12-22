@@ -361,6 +361,7 @@ const EXACT := {
 	"Buy": "Køb",
 	"Your companions": "Jeres ledsagere",
 	"Letter": "Bogstav",
+	"Section": "Afsnit",
 	"Scroll text": "Rul i teksten",
 	"Take off": "Tag af",
 	"Wear": "Tag på",

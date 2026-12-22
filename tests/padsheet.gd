@@ -126,6 +126,34 @@ func _run() -> void:
 		pad._set_tab("items")
 		await _wait(5)
 		await _shot("%s_items" % lang)
+		# The bag has two sections: what is worn and what is only carried.
+		_ok(pad.rows.size() == 1 and _text(pad.list_box).contains(LangS.t("I tasken") + " (0)|" + LangS.t("(intet her)")),
+			lang + ": an empty bag says so")
+		var worn := {}
+		for slot in DBn.SLOTS:
+			worn[slot] = b.get(slot, "")
+			b[slot] = "t_ring"
+		b["bag"] = []
+		for i in 8:
+			b["bag"].append("t_ring")
+		var n_worn: int = DBn.SLOTS.size()
+		sheet.refresh()
+		await _wait(5)
+		_ok(_text(pad.list_box).contains("%s (%d)" % [LangS.t("Båret"), n_worn]) and _text(pad.list_box).contains(LangS.t("I tasken") + " (8)"),
+			lang + ": both headings with their numbers")
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		await _wait(5)
+		var head: Control = pad._heads["bag"]
+		var view: Rect2 = pad.list_scroll.get_global_rect()
+		_ok(pad.sel == n_worn and view.encloses(head.get_global_rect()) and view.encloses(pad.row_ctrls[pad.sel].get_global_rect()),
+			lang + ": right jumps to the bag and shows its heading")
+		await _shot("%s_sections" % lang)
+		await _press(JOY_BUTTON_DPAD_LEFT)
+		await _wait(5)
+		_ok(pad.sel == 0 and view.encloses((pad._heads["worn"] as Control).get_global_rect()), lang + ": left jumps back to the top")
+		await _shot("%s_sections_top" % lang)
+		for slot in worn:
+			b[slot] = worn[slot]
 		# Drop on the third thing: the question starts on "No", so A twice keeps it.
 		b["bag"] = ["t_ring", "t_ring", "t_ring", "t_ring"]
 		sheet.refresh()
