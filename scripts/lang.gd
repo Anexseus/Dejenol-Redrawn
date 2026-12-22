@@ -504,6 +504,8 @@ const EN := {
 	"%s har nu gruppens guld: %s.": "%s now holds the party's gold: %s.",
 	"Tilbage til hovedmenuen?": "Exit to Main Menu?",
 	"Ja": "Yes",
+	"Intet våben": "No weapon",
+	"Ingen i gruppen har et våben på sig.\nEr I sikre på, at I vil gå ned i dybet?": "Nobody in the party has a weapon equipped.\nAre you sure you want to enter the dungeon?",
 	"Gruppens guld er sat ind på %ss konto.": "The party's gold has been deposited into %s's account.",
 	"Alle har sat deres guld i banken.": "Everyone has deposited their gold.",
 	"Hele gruppens guld står nu på %ss konto.": "All of the party's gold is now in %s's account.",

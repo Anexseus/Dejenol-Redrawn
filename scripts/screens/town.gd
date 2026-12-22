@@ -1058,6 +1058,32 @@ func _enter_dungeon() -> void:
 	if Game.party_dead():
 		say(Lang.t("[color=#a00000]Ingen i gruppen er i live. Besøg lighuset.[/color]"))
 		return
+	if Game.party_unarmed():
+		_ask_unarmed()
+		return
+	_go_to_dungeon()
+
+
+var _unarmed_dlg: ConfirmationDialog
+
+
+## Nobody has a weapon equipped: ask first, for without one the characters cannot fight.
+func _ask_unarmed() -> void:
+	if is_instance_valid(_unarmed_dlg):
+		return
+	var d := ConfirmationDialog.new()
+	_unarmed_dlg = d
+	d.title = Lang.t("Intet våben")
+	d.dialog_text = Lang.t("Ingen i gruppen har et våben på sig.\nEr I sikre på, at I vil gå ned i dybet?")
+	d.ok_button_text = Lang.t("Ja")
+	d.cancel_button_text = Lang.t("Nej")
+	d.confirmed.connect(_go_to_dungeon)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	UI.popup_dialog(d)
+
+
+func _go_to_dungeon() -> void:
 	Game.depth = 1
 	Game.pos = Vector2i(1, 1)
 	Game.facing = 1

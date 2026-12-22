@@ -471,7 +471,7 @@ func _update_idle_warn(delta: float) -> void:
 			if Game.party[i]["alive"] and String(combat.call("mode_of", i)) == "fight":
 				show = false
 				break
-	var unarmed := _party_unarmed()
+	var unarmed := Game.party_unarmed(combat.get("orders"))
 	if combat.visible and bool(combat.get("hostile")) and not bool(combat.get("paused")) and unarmed:
 		show = true   # Fight does nothing without a weapon
 	if show:
@@ -499,22 +499,6 @@ func _update_idle_warn(delta: float) -> void:
 
 
 const NO_WEAPON := "You have no weapon!\nEquip one, or buy one in the General Store."
-
-
-## Can nobody in the party hit anything? As in the original, a character without a weapon only defends
-## (Combat._do_attack). A character with a spell or an item as order is not counted as unarmed.
-func _party_unarmed() -> bool:
-	if not DB.mordor_loaded:
-		return false
-	var any := false
-	for i in Game.party.size():
-		var c: Dictionary = Game.party[i]
-		if not c["alive"]:
-			continue
-		if DB.ITEMS.has(String(c.get("weapon", ""))) or (combat.get("orders") as Dictionary).has(i):
-			return false
-		any = true
-	return any
 
 
 ## Viser 3D-billedet, når SubViewport har tegnet nogle billeder i sin endelige størrelse.

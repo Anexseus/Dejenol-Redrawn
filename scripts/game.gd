@@ -2247,6 +2247,22 @@ func party_dead() -> bool:
 	return alive_members().is_empty()
 
 
+## Can nobody in the party hit anything? As in the original, a character without a weapon only defends
+## (Combat._do_attack). Members in `busy` (party number -> order) cast or use something instead.
+func party_unarmed(busy: Dictionary = {}) -> bool:
+	if not DB.mordor_loaded:
+		return false
+	var any := false
+	for i in party.size():
+		var c: Dictionary = party[i]
+		if not c["alive"]:
+			continue
+		if DB.ITEMS.has(String(c.get("weapon", ""))) or busy.has(i):
+			return false
+		any = true
+	return any
+
+
 func has_guild_alive(guild: String) -> bool:
 	if has_role_alive(guild):
 		return true
