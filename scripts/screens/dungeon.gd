@@ -99,6 +99,7 @@ func _ready() -> void:
 	# The monsters as figures in the corridor itself (own_art/monsters), when pictures exist.
 	m3d = MonsterSprites3D.new()
 	m3d.combat = combat
+	m3d.open_fn = func(sq: Vector2i, dir: int) -> bool: return Levels.edge(level, sq, dir) == Levels.Edge.OPEN
 	rig.add_child(m3d)
 	yaw = -Game.facing * PI / 2.0
 	rig.position = _cell_center(Game.pos)
