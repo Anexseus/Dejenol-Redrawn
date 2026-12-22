@@ -22,6 +22,10 @@ var mordor_status: Label
 var opt_tabs: OptionTabs
 const BUILD := "dev"
 var path_edit: LineEdit
+## The publisher's page for Mordor 1.1 (buy the full game) and its direct link to the free demo.
+const MORDOR_PAGE_URL := "https://www.decklinsdemise.com/mordor.htm"
+const MORDOR_DEMO_URL := "https://www.decklinsdomain.info/DsD/mordor1/MordorDemoSetup.exe"
+
 ## Buttons that need Mordor 1.1 data (Create, Load, Run, Exchange). Without the data the
 ## game cannot be played: there is no other game behind it.
 var play_btns: Array = []
@@ -643,6 +647,16 @@ func _show_options(classic: bool = false) -> void:
 	var brow := UI.hbox(6)
 	b2.add_child(brow)
 	brow.add_child(UI.button(Lang.t("Indlæs Mordor-data"), _import))
+	# Where to get the original: the demo has the same data files, but only 3 of the 15 levels.
+	b2.add_child(UI.wrap_label("Don't have Mordor 1.1? Download the free demo or buy the full game, then pick the downloaded file with \"From Installer\". The demo works, but has only the first 3 of the 15 dungeon levels.", 13, UI.DIM))
+	var getrow := UI.hbox(6)
+	b2.add_child(getrow)
+	var demo_btn := UI.button("Download Free Demo", func(): OS.shell_open(MORDOR_DEMO_URL))
+	demo_btn.tooltip_text = MORDOR_DEMO_URL
+	getrow.add_child(demo_btn)
+	var buy_btn := UI.button("Buy the Full Game…", func(): OS.shell_open(MORDOR_PAGE_URL))
+	buy_btn.tooltip_text = MORDOR_PAGE_URL
+	getrow.add_child(buy_btn)
 	_update_status()
 	# Mordor II is optional: the icons for the items and the portraits (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")

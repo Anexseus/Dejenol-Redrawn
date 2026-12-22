@@ -50,6 +50,12 @@ The Linux build is made automatically and is less tested than the Windows build.
 
 ## Getting the original data
 
+If you do not have Mordor 1.1, get it from the
+[publisher's page](https://www.decklinsdemise.com/mordor.htm): buy the full game, or
+[download the free demo](https://www.decklinsdomain.info/DsD/mordor1/MordorDemoSetup.exe).
+The demo works with this game, but has only the first 3 of the 15 dungeon levels. The
+same links are in the game.
+
 Open **Options** on the title screen and use the **Mordor Data** section:
 
 - **Browse…**: point to an installed Mordor 1.1 folder (for example `C:\MORDOR`), or
