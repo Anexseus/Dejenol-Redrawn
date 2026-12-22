@@ -10,6 +10,13 @@ const DIR := "res://own_art/monsters"
 const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms pr. billede
 ## Monsters with walk pictures have more frames per animation, so each one is shown for a shorter time.
 const FULL_ANIMS := {"idle": 120, "walk_forward": 60, "walk_side": 60, "attack": 70, "hit": 80, "death": 110}
+## The wall ahead is only 1 m from the middle of the square. With the camera in its usual place there
+## is just a thin strip of floor between the feet and that wall, and the monsters seem to hang on it.
+## While monsters are shown, the camera moves back (the wall behind is at 1.0), and the monsters stand
+## just as much closer. They keep their size, and there is more floor behind them.
+const CAM_FIGHT := 0.92
+const STAND := 0.58           # m in front of the middle of the square; closer, and the feet are cut off
+const CAM_SPEED := 1.2        # m/s
 const LAG_SPEED := 2.5        # m/s: how fast a walking monster catches up with its place
 const LAG_SIDE := 0.6         # m: how far it may trail to the side (the walls are 1 m away)
 const LAG_BACK := 0.8         # m: how far it may trail when the party steps back
@@ -17,6 +24,11 @@ const MAX_GROUPS := 4
 const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
 const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
 const FLOOR_Y := -1.0         # rig ligger i øjenhøjde (dungeon.EYE)
+## Some dead bodies are painted as if seen from high above. That is too tall for a body lying on the
+## floor seen from eye height, and next to a wall it seems to lie up against the wall. From this death
+## frame on, the picture is pressed down to this part of its height: art -> [frame, height].
+static var lying := {"m196": [6, 0.45]}
+const SHADOW := 0.85          # how dark the shadow on the floor is
 const BASE_PX := 8            # figurens fødder står så mange pixels over billedets underkant
 
 static var _frames := {}      # "type:anim" -> Array[Texture2D]
@@ -26,6 +38,7 @@ var _was_on := false
 var _rig_seen := false       # is _rig_last valid?
 var _rig_last := Transform3D()
 var _rig_moving := false     # did the party move or turn in this frame?
+var _cam_rest := -1.0        # the camera's usual distance behind the middle of the square
 var _lag := Vector3.ZERO     # how far the walking monsters are behind their place (rig space)
 var _groups := {}            # grp -> {sprite, art, anim, t, frame, hp, alive, gone}
 
@@ -155,6 +168,20 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update(delta)
+	_place_camera(delta)
+
+
+func _place_camera(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.get_parent() != get_parent():
+		return
+	if _cam_rest < 0.0:
+		_cam_rest = cam.position.z
+	cam.position.z = move_toward(cam.position.z, _cam_rest if _groups.is_empty() else CAM_FIGHT, CAM_SPEED * delta)
+
+
+func _update(delta: float) -> void:
 	var on: bool = Display.monsters3d and combat != null and combat.visible and not combat.monsters.is_empty()
 	if not on:
 		_was_on = false
@@ -257,7 +284,7 @@ func _watch_rig(delta: float) -> void:
 		return
 	_rig_moving = true
 	if absf(turn) >= 0.001:
-		_lag = Vector3(clampf(_lag.x + 0.8 * turn, -LAG_SIDE, LAG_SIDE), 0, 0)
+		_lag = Vector3(clampf(_lag.x + STAND * turn, -LAG_SIDE, LAG_SIDE), 0, 0)
 		_walk_all("walk_side", false, turn > 0.0)
 	elif absf(d.x) > absf(d.z):
 		_lag = Vector3(clampf(_lag.x - d.x, -LAG_SIDE, LAG_SIDE), 0, 0)
@@ -374,11 +401,10 @@ func _sync() -> void:
 			# figur evt. fastgøres i gangen, så den står på gulvet og ikke svæver i øjenhøjde.
 			var lay: Array = layout[i]
 			spr.scale = Vector3.ONE * float(lay[1])
-			# Næsten samme dybde for alle, så størrelserne kan sammenlignes (0,8 m frem, hver
-			# anden 0,15 m længere tilbage). Alle skal stå inde i feltet: væggen foran står 1 m
-			# fremme (en figur bag den blev skjult), og nærmere end 0,8 m skæres fødderne af
-			# billedets underkant.
-			spr.position = Vector3(float(lay[0]), FLOOR_Y, -0.8 - (0.15 if i % 2 == 1 else 0.0))
+			# Næsten samme dybde for alle, så størrelserne kan sammenlignes (hver anden 0,15 m
+			# længere tilbage). Alle skal stå inde i feltet: væggen foran står 1 m fremme, og en
+			# figur bag den blev skjult.
+			spr.position = Vector3(float(lay[0]), FLOOR_Y, -STAND - (0.15 if i % 2 == 1 else 0.0))
 			if follow and can_walk(String(d["art"])):
 				spr.position += _lag
 		_pin(spr, not follow)
@@ -443,7 +469,7 @@ func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
 	spr.centered = true
 	spr.offset = Vector2(0, 128 - BASE_PX)
 	add_child(spr)
-	var shadow := _make_shadow(spr)
+	var shadow := _make_shadow(spr, art)
 	var st := {"sprite": spr, "shadow": shadow, "art": art, "anim": "idle", "t": randf() * 0.5, "frame": 0,
 		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "follow": false}
 	for a in FULL_ANIMS:
@@ -452,16 +478,40 @@ func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
 	return st
 
 
+static var _feet := {}   # art -> [middle, width] in pixels of what touches the floor
+
+
+## Where the figure touches the floor: the middle (from the middle of the picture) and the width of
+## the lowest part of the first idle picture. The shadow is placed after it.
+static func feet_px(art: String) -> Array:
+	if _feet.has(art):
+		return _feet[art]
+	var out := [0.0, 120.0]
+	var fr := frames(art, "idle")
+	var img: Image = null if fr.is_empty() else (fr[0] as Texture2D).get_image()
+	if img != null:
+		if img.is_compressed():
+			img = img.duplicate()
+			img.decompress()
+		var used := img.get_used_rect()
+		var h := mini(48, used.size.y)
+		if h > 0:
+			var low := img.get_region(Rect2i(0, used.end.y - h, img.get_width(), h)).get_used_rect()
+			out = [low.get_center().x - img.get_width() / 2.0, float(low.size.x)]
+	_feet[art] = out
+	return out
+
+
 static var _shadow_tex: Texture2D
 
 ## Blød, mørk skygge fladt på gulvet under figuren, så den står på gulvet og ikke ser ud til
 ## at svæve. Hænger på figuren og følger med, også når den fastgøres i gangen.
-func _make_shadow(spr: Sprite3D) -> MeshInstance3D:
+func _make_shadow(spr: Sprite3D, art: String) -> MeshInstance3D:
 	if _shadow_tex == null:
 		var gr := Gradient.new()
 		gr.set_color(0, Color(0, 0, 0, 1))
 		gr.set_color(1, Color(0, 0, 0, 0))
-		gr.add_point(0.55, Color(0, 0, 0, 0.75))
+		gr.add_point(0.55, Color(0, 0, 0, 0.9))
 		var gt := GradientTexture2D.new()
 		gt.gradient = gr
 		gt.fill = GradientTexture2D.FILL_RADIAL
@@ -470,21 +520,22 @@ func _make_shadow(spr: Sprite3D) -> MeshInstance3D:
 		gt.width = 128
 		gt.height = 128
 		_shadow_tex = gt
-	var w := spr.pixel_size * 256.0 * 0.6 * 0.75   # ca. 60 % af figurens bredde
+	var feet := feet_px(art)
+	var w := spr.pixel_size * float(feet[1]) * 1.35
 	var q := QuadMesh.new()
-	q.size = Vector2(w, w * 0.32)
+	q.size = Vector2(w, clampf(w * 0.5, 0.25, 0.5))
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_texture = _shadow_tex
-	mat.albedo_color = Color(0, 0, 0, 0.55)
+	mat.albedo_color = Color(0, 0, 0, SHADOW)
 	mat.render_priority = -1          # tegnes før figuren, så den ikke dækker fødderne
 	q.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.rotation_degrees = Vector3(-90, 0, 0)
-	mi.position = Vector3(0, 0.05, 0)   # lidt over gulvet, ellers skjuler gulvet den
+	mi.position = Vector3(float(feet[0]) * spr.pixel_size, 0.02, 0)   # lidt over gulvet, ellers skjuler gulvet den
 	spr.add_child(mi)
 	return mi
 
@@ -527,7 +578,7 @@ func _animate(st: Dictionary, delta: float) -> void:
 				var sh: MeshInstance3D = st.get("shadow")
 				if sh != null:
 					var mat: StandardMaterial3D = (sh.mesh as QuadMesh).material
-					mat.albedo_color.a = 0.55 * spr.modulate.a
+					mat.albedo_color.a = SHADOW * spr.modulate.a
 			"walk_forward", "walk_side":
 				# Whole cycles only: frame 0 is close to the idle pose.
 				if not _rig_moving and _lag.length() < 0.02:
@@ -540,9 +591,21 @@ func _animate(st: Dictionary, delta: float) -> void:
 				return
 	if bool(st["rev"]):
 		f = (fr.size() - f) % fr.size()
+	if anim == "death":
+		_lie_down(st, f)
 	if f != int(st["frame"]):
 		st["frame"] = f
 		_show(st)
+
+
+## Presses a lying body down on the floor (see `lying`), over two frames, so it follows the fall.
+func _lie_down(st: Dictionary, f: int) -> void:
+	var how: Array = lying.get(String(st["art"]), [])
+	if how.is_empty():
+		return
+	var k := clampf((f - int(how[0]) + 1) / 2.0, 0.0, 1.0)
+	var spr: Sprite3D = st["sprite"]
+	spr.scale.y = spr.scale.x * lerpf(1.0, float(how[1]), k)
 
 
 func _show(st: Dictionary) -> void:

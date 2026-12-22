@@ -70,8 +70,8 @@ func _run() -> void:
 				good = good and st["anim"] == c[3] and st["rev"] == c[4] and spr.flip_h == c[5]
 		ok(good and seen.size() == 8, "%s: right walk, %d of 8 frames" % [c[0], seen.size()])
 		ok(st["anim"] == "idle" and not spr.flip_h and is_zero_approx(spr.position.x)
-			and is_equal_approx(spr.position.z, -0.8), "%s: back in place" % c[0])
-		ok(near <= -0.79, "%s: never closer than its place" % c[0])
+			and is_equal_approx(spr.position.z, -M.STAND), "%s: back in place" % c[0])
+		ok(near <= -M.STAND + 0.01, "%s: never closer than its place" % c[0])
 	# A teleport is not a walk.
 	rig.position += Vector3(10, 0, 0)
 	m._process(dt)
@@ -92,5 +92,20 @@ func _run() -> void:
 	for i in 70:
 		m._process(dt)
 	ok(st["anim"] == "death" and int(st["frame"]) == 11, "death ends on the last frame")
+	ok(is_equal_approx(spr.scale.y, spr.scale.x), "the dead skeleton keeps its height")
+	# The dead centipede is pressed down on the floor, but not before it has fallen.
+	m.clear()
+	cb.monsters = [{"name": "Giant Centipede", "ref": 196, "mtype": 8, "msize": 2, "hp": 20, "alive": true, "grp": 0}]
+	m._process(dt)
+	cb.monsters[0]["alive"] = false
+	cb.monsters[0]["hp"] = 0
+	st = m._groups[0]
+	spr = st["sprite"]
+	var early := true
+	for i in 70:
+		m._process(dt)
+		if int(st["frame"]) < 6:
+			early = early and is_equal_approx(spr.scale.y, spr.scale.x)
+	ok(early and is_equal_approx(spr.scale.y, spr.scale.x * 0.45), "the dead centipede lies on the floor")
 	print("FAILED %d" % fails if fails else "OK   all")
 	quit(1 if fails else 0)
