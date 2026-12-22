@@ -19,7 +19,7 @@ extends Node
 ##
 ## VERSION must match the tag of the release the exe is uploaded to (v0.2.0 -> "0.2.0").
 
-const VERSION := "0.3.13"
+const VERSION := "0.3.14"
 const REPO := "Anexseus/Dejenol-Redrawn"
 const API_LATEST := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
