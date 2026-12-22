@@ -127,7 +127,7 @@ func pad_rows(tab: String) -> Array:
 				Sound.set_sfx_volume(v)
 				Sound.play("HIT")))
 			out.append(_toggle(Lang.t("Lydeffekter"), Sound.sfx_on, func(on: bool): Sound.set_sfx(on)))
-			out.append(_toggle(Lang.t("HELP-lyd"), Sound.help_on, func(on: bool): Sound.set_help(on)))
+			out.append(_toggle(Lang.t("Hjælpelyd"), Sound.help_on, func(on: bool): Sound.set_help(on)))
 			out.append(_toggle(Lang.t("Beskedlyd"), Sound.message_on, func(on: bool): Sound.set_message(on)))
 		"display":
 			var labels := []
@@ -245,7 +245,7 @@ func pad_rows(tab: String) -> Array:
 				var cl: Callable = ctx.get("classic", Callable())
 				out.append({"text": Lang.t("Mordor-data og billeder…"), "key": "data", "act": cl,
 					"info": (String(ds.call()) + "\n\n" if ds.is_valid() else "")
-						+ Lang.t("Mapper og installationsfiler vælges med musen i det almindelige Options-vindue. Tryk A for at åbne det.")})
+						+ Lang.t("Mapper og installationsfiler vælges med musen i det almindelige vindue med indstillinger. Tryk A for at åbne det.")})
 	return out
 
 

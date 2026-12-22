@@ -154,6 +154,10 @@ func _localize() -> void:
 			if sp.get("mordor", false) and not sp.has("name_en"):
 				sp["name_en"] = String(sp.get("name", ""))
 				sp["name"] = DaNames.spell(String(sp["name_en"]))
+		# Data read before this name was changed still call the Mage guild "Mager".
+		for gid in GUILDS:
+			if typeof(GUILDS[gid]) == TYPE_DICTIONARY and String(GUILDS[gid].get("name", "")) == "Mager":
+				GUILDS[gid]["name"] = "Magiker"
 		for m in MONSTER_LIST:
 			if typeof(m) == TYPE_DICTIONARY and not m.has("name_en"):
 				m["name_en"] = String(m.get("name", ""))
@@ -276,7 +280,7 @@ func apply_mordor(data: Dictionary) -> void:
 	mordor_loaded = true
 	mordor_source = String(data.get("source", ""))
 	_localize()
-	mordor_counts = Lang.t("%d genstande, %d monstre, %d besværgelser, %d gilder, %d niveauer") % [
+	mordor_counts = Lang.t("%d ting, %d monstre, %d besværgelser, %d laug, %d niveauer") % [
 		items.size(), total, spells.size(), guilds.size(), MAPS.size()]
 
 

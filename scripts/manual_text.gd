@@ -32,12 +32,12 @@ Mordor er et rollespil, hvor du bygger karakterer op i byen og sender dem ned i 
 - Vælg race, køn og livssyn (God, Neutral eller Ond).
 @key - Vælg et portræt: klik på billedet eller Alle for at se dem alle på én gang, eller bladr med pilene.
 @pad - Vælg et portræt med ◀▶ på D-pad.
-@key - Fordel dine evnepoint. Auto-knappen ved et gilde fordeler dem, så du opfylder gildets krav.
-@pad - Fordel dine evnepoint med ◀▶. Vælger du et gilde på fanen med gilder og trykker A (Auto), fordeles de, så du opfylder gildets krav.
-- Giv karakteren et navn og eventuelt en kode.
+@key - Fordel dine evnepoint. Auto-knappen ved et laug fordeler dem, så du opfylder laugets krav.
+@pad - Fordel dine evnepoint med ◀▶. Vælger du et laug på fanen med laug og trykker A (Auto), fordeles de, så du opfylder laugets krav.
+- Giv karakteren et navn og eventuelt en adgangskode.
 
 ## Den første tur
-- Gå til Laug i byen og meld dig ind i et gilde. Uden gilde er du Nomade.
+- Gå til Laug i byen og meld dig ind i et laug. Uden laug er du Nomade.
 @key - Køb udstyr i Butikken, og tag det på under fanebladet Ting.
 @pad - Køb udstyr i Butikken, og tag det på under fanen Taske (X i byen).
 - Gå til Dybet. Du starter på trappen på niveau 1 og kigger mod nord.
@@ -55,7 +55,7 @@ Under byen Rohin lå engang dværgenes miner i Dejenol. Dværgene gravede dybere
 
 Senere stjal en troldmand den store dør, der lukkede minerne. Det kostede et par års krig, og bagefter gik stedet i glemmebogen i mere end tusind år.
 
-Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne for at oplære eventyrere, der kunne udforske dybet, og nu går de derned efter guld, ære og sjældne ting. Det fortælles, at en djævlefyrste venter i det allerdybeste.
+Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede laugene for at oplære eventyrere, der kunne udforske dybet, og nu går de derned efter guld, ære og sjældne ting. Det fortælles, at en djævlefyrste venter i det allerdybeste.
 
 # Skærmen
 @key I byen og i dybet er skærmen delt i vinduer: karaktervinduet, vinduet med ting og besværgelser, beskederne, gruppen og knapperne. Træk i et vindues titellinje for at flytte det, og i kanten for at ændre størrelsen.
@@ -64,16 +64,16 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 ## Karaktervinduet
 @key Fanebladene øverst viser forskellige sider af den valgte karakter:
 @pad LB og RB skifter mellem fanerne øverst, og LT og RT skifter karakter:
-- Udseende: karakterens billede og navn.
+@key - Udseende: karakterens billede og navn.
 @key - Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
 @pad - Buffere: karakterens ti genveje. Tryk X på en besværgelse under Besværgelser eller en eliksir/ting i Taske for at lægge den på en buffer. R3 tømmer en buffer.
 @key - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 @key - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
-@pad - På fanen Evner vælger du et andet portræt med ◀▶ på linjen Portræt.
-- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status.
-- Modst.: karakterens modstand mod de elleve slags angreb og magi.
-- Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle quest.
-- Laug: dine gilder og niveauer samt gildeevnerne (Tyveri, Kamp, Opfattelse og så videre).
+@pad - Karakter: alt om karakteren på én side: evner, Ang/For, laugets evner, modstand, erfaring, drab, opgave og tilstande. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt. A vælger et andet portræt.
+@key - Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
+@key - Modst.: karakterens modstand mod de elleve slags angreb og magi.
+@key - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle opgave.
+@key - Laug: dine laug og niveauer samt laugsevnerne (Tyveri, Kamp, Opfattelse og så videre).
 
 ## Ting, besværgelser og ledsagere
 @key - Ting: det, du har på, og det, du bærer. Tag på, Brug, Smid og Info virker på den valgte ting.
@@ -82,7 +82,7 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 @key - Træk en ting fra tasken over på en anden karakters navn i Gruppen for at give den væk, eller over på Butikken for at vælge den i boksen Identificér, skift livssyn og sælg. Derefter trykker du selv Sælg, ID eller Skift livssyn. En forbandet ting, du har på, kan trækkes over i boksen Fjern forbandelser. Under kamp kan man ikke give ting væk.
 @key - Træk en karakters navn i Gruppen op eller ned på en andens plads for at ændre gruppens rækkefølge. Den forreste er gruppens fører. Det kan ikke gøres under kamp.
 @key - Besværgelser: dine besværgelser. Kast kaster den valgte, og Info viser detaljer. Højreklik (eller knappen Buffer) lægger den på en buffer; tallet i [ ] viser, hvilken.
-@pad - Taske: det, du har på, og det, du bærer. A tager en ting på eller af eller bruger den, X lægger den på en buffer, og R3 smider den væk.
+@pad - Taske: øverst det, du har på (Båret), og derunder det, der kun ligger i tasken. Venstre og højre på D-pad springer mellem de to. A tager en ting på eller af eller bruger den, X lægger den på en buffer, og R3 smider den væk.
 @pad - Y giver en ting fra tasken til en anden i gruppen. Under kamp kan man ikke give ting væk.
 @pad - Besværgelser: dine besværgelser. A kaster den valgte, og X lægger den på en buffer; tallet i [ ] viser, hvilken.
 - Ledsagere: dine ledsagere, deres liv og hvor stærkt de er bundet.
@@ -104,10 +104,10 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 # Hovedmenuen
 - Opret en karakter: lav en ny karakter.
 - Hent karakter: indlæs en karakter. Når en karakter er indlæst, skifter menuen.
-- Run: start spillet med den indlæste karakter.
+- Kør: start spillet med den indlæste karakter.
 - Tag karakter ud: læg karakteren væk igen.
 - Byt ting: flyt ting mellem karakteren og en anden af dine karakterer, også en død en.
-- Skift adgangskode: skift karakterens kode.
+- Skift adgangskode: skift karakterens adgangskode.
 - Slet karakter: slet karakteren for altid.
 - Karakterliste: alle dine karakterer.
 - Rekordhallen: rekorderne, fx den mest erfarne, den rigeste og den stærkeste, og hvem der er bedst til kamp, magi og tyveri.
@@ -126,15 +126,15 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
 
 ## Skærm
 - Opløsning og Fuld skærm.
-- Egne billeder (ikke Mordor II): brug moddens egne portrætter og genstandsikoner i stedet for Mordor II's. Har du ikke Mordor II, bruges de egne billeder altid.
-- Moderne udseende: pergamentvinduer og træknapper, egne billeder af byens bygninger, egne dungeon-teksturer (et nyt tema for hver tredje dybde) og egne monsterbilleder, og monstrene står som animerede figurer i 3D-billedet under kamp. Slå fra for originalens udseende. Slået til som standard.
+- Egne billeder (ikke Mordor II): brug moddens egne portrætter og ikoner til ting i stedet for Mordor II's. Har du ikke Mordor II, bruges de egne billeder altid.
+- Moderne udseende: pergamentvinduer og træknapper, egne billeder af byens bygninger, egne teksturer til dybet (et nyt tema for hver tredje dybde) og egne monsterbilleder, og monstrene står som animerede figurer i 3D-billedet under kamp. Slå fra for originalens udseende. Slået til som standard.
 - Kister i 3D-billedet: kister vises også som kasser på gulvet i dybet. Slået fra som standard; kisten ses altid i kistevinduet.
 - Huller i gulvet: gruber og skakter ses som huller i 3D-billedet, når du har gået på feltet eller opdaget dem med opfattelse (det samme som på automappet).
 - Touch-knapper: store pile- og Kæmp-knapper i dybet til telefon og tablet. Virker fra næste gang, du går ned.
 
 ## Spillet
 - Kroen (Mordor II): tænd eller sluk for kroen med dusører.
-- Slutboss (Lord of the Deep): tænd eller sluk for slutbossen på nederste niveau. Slået fra spiller du som i originalen, uden slutboss.
+- Slutboss (Dybets Herre): tænd eller sluk for slutbossen på nederste niveau. Slået fra spiller du som i originalen, uden slutboss.
 - Udstyr tæller med i tingenes evnekrav: bonusser fra båret udstyr tæller med, når en ting kræver bestemte evner (fx en bogs Intelligens og Visdom 10). I originalen tæller kun dine naturlige evner. Fra som standard.
 @key - Originalens fejl: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Hold musen over en indstilling for at se, hvad den ændrer.
 @pad - Originalens fejl: rettelser af fejl i selve originalen. Hver rettelse er en indstilling, og alle er slået fra som standard, så spillet opfører sig som originalen. Teksten til højre viser, hvad den valgte rettelse ændrer.
@@ -145,7 +145,7 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede gilderne f
   - Ret: ledsageres besværgelser: i originalen prøves en ledsagers besværgelse mod ledsagerens egen immunitet over for magi i stedet for monstrets.
   - Ret: ledsageres forstening: når en ledsager prøver at forstene et monster, bruger originalen ledsagerens egen udholdenhed i stedet for monstrets.
   - Ret: monsterklassernes chancer: når originalen vælger, hvilken slags monster et rum får, tæller den første slags dobbelt, og resten får chancen fra slagsen før.
-  - Ret: hits ved opgivet quest: en opgivet quest tager i originalen to liv for lidt tilbage af den tilfældige del for hvert tabt niveau.
+  - Ret: liv ved opgivet opgave: en opgivet opgave tager i originalen to liv for lidt tilbage af den tilfældige del for hvert tabt niveau.
 - Sprog / Language: dansk eller engelsk.
 - Nulstil vinduer: sætter vinduerne i byen og dybet tilbage, hvis du har flyttet dem. Klassisk og moderne udseende husker hver sine vinduespositioner, og Nulstil vinduer nulstiller kun det udseende, du bruger nu.
 
@@ -154,7 +154,7 @@ I hovedmenuens Indstillinger vælger du, hvor dine Mordor 1.1-data ligger (spill
 
 # Karakterer
 ## Evner
-Hver karakter har seks evner. Racen bestemmer, hvor lav og hvor høj hver evne kan være, og gilderne kræver visse evner for at lade dig blive medlem.
+Hver karakter har seks evner. Racen bestemmer, hvor lav og hvor høj hver evne kan være, og laugene kræver visse evner for at lade dig blive medlem.
 - Styrke: hvor tit du rammer, og hvor hårdt.
 - Intelligens: at ramme, din mana, og at genkende ting og monstre.
 - Visdom: at ramme, din mana, at finde fælder, at genkende ting og monstre, og at slippe uskadt væk fra en kamp.
@@ -163,19 +163,19 @@ Hver karakter har seks evner. Racen bestemmer, hvor lav og hvor høj hver evne k
 - Smidighed: at ramme, at desarmere fælder, hvor hurtigt du åbner en kiste i kamp, at undgå tyveri, at slippe uskadt væk, og at overraske monstre.
 
 ## Naturlige evner
-Ting og besværgelser kan hæve dine evner midlertidigt. Det er dine naturlige evner, altså uden den slags hjælp, som gilderne og udstyret kræver, og som bestemmer din største mana.
+Ting og besværgelser kan hæve dine evner midlertidigt. Det er dine naturlige evner, altså uden den slags hjælp, som laugene og udstyret kræver, og som bestemmer din største mana.
 
 ## Evnepoint ved oprettelse
 Alle evner starter fem over racens minimum. Du får racens bonuspoint at fordele oven i, og du kan også flytte point fra en evne til en anden, så længe ingen evne går under minimum eller over maksimum.
 
 ## Liv
-Hvert gilde giver et antal liv (hits) pr. niveau op til et bestemt niveau, og derefter et mindre, fast antal. En udholdenhed over 16 giver ekstra. Du får kun liv, når du stiger i det gilde, hvor dit niveau er højest. Se gildetabellen under Gilder.
+Hvert laug giver et antal liv pr. niveau op til et bestemt niveau, og derefter et mindre, fast antal. En udholdenhed over 16 giver ekstra. Du får kun liv, når du stiger i det laug, hvor dit niveau er højest. Se laugstabellen under Laug.
 
 ## Ang/For
-Angreb og forsvar står i procent. Angreb øger din chance for at ramme, og forsvar mindsker monstrenes. Gildeniveau og udstyr hæver dem.
+Angreb og forsvar står i procent. Angreb øger din chance for at ramme, og forsvar mindsker monstrenes. Laugsniveau og udstyr hæver dem.
 
 ## Livssyn
-God, Neutral og Ond. Nogle racer og gilder tillader kun bestemte livssyn. Gode og onde karakterer kan ikke være i samme gruppe. Udstyr har også et livssyn (se Udstyr).
+God, Neutral og Ond. Nogle racer og laug tillader kun bestemte livssyn. Gode og onde karakterer kan ikke være i samme gruppe. Udstyr har også et livssyn (se Udstyr).
 
 ## Alder
 Karakterer ældes, når de hviler, bliver genoplivet, rammes af visse fælder og bruger visse ting. Et år er 365 dage. Når en karakter nærmer sig racens maksimale alder, kan den dø af alderdom nede i dybet.
@@ -184,48 +184,48 @@ Karakterer ældes, når de hviler, bliver genoplivet, rammes af visse fælder og
 {RACES}
 
 ## Racernes modstand og erfaring
-Exp er racens erfaringsfaktor: jo højere, jo mere erfaring skal racen bruge pr. niveau. Resten er modstand i procent mod ild, kulde, elektricitet, sind, sygdom, gift, magi, sten, lammelse, dræn og syre.
+Erf er racens erfaringsfaktor: jo højere, jo mere erfaring skal racen bruge pr. niveau. Resten er modstand i procent mod ild, kulde, elektricitet, sind, sygdom, gift, magi, sten, lammelse, dræn og syre.
 {RACE_RES}
 
-# Gilder
-Et gilde giver dig liv, gildeevner og besværgelser. Du kan være medlem af flere gilder og skifte mellem dem i Laug. Dit niveau i hvert gilde bliver gemt.
+# Laug
+Et laug giver dig liv, laugsevner og besværgelser. Du kan være medlem af flere laug og skifte mellem dem i Laug. Dit niveau i hvert laug bliver gemt.
 
 ## At stige i niveau
-@key - Når du har nok erfaring, trykker du Stig et niveau i dit gilde.
-@pad - Når du har nok erfaring, trykker du A (Stig et niveau) i dit gilde.
-- Gildet tager et gebyr i guld. Mangler du guld på dig, tages resten fra banken.
-- Du får kun nye liv, hvis gildet er dit højeste.
+@key - Når du har nok erfaring, trykker du Stig et niveau i dit laug.
+@pad - Når du har nok erfaring, trykker du A (Stig et niveau) i dit laug.
+- Lauget tager et gebyr i guld. Mangler du guld på dig, tages resten fra banken.
+- Du får kun nye liv, hvis lauget er dit højeste.
 @key - Erf. info viser, hvad du mangler.
 @pad - X (Erf. info) viser, hvad du mangler.
 
-## Pinned
-Har du erfaring nok til to niveauer, er du pinned: du får ingen erfaring, før du har steget et niveau.
+## Låst fast
+Har du erfaring nok til to niveauer, er du låst fast: du får ingen erfaring, før du har steget et niveau.
 
-## Quests
-Fra niveau 5 kan gildet give dig en quest: dræb et bestemt monster eller hent en bestemt ting. Du kan ikke stige igen, før questen er klaret. Du kan kun opgive en quest med Opgiv opgave, når du er pinned, og det koster niveauer i gildet.
+## Opgaver
+Fra niveau 5 kan lauget give dig en opgave: dræb et bestemt monster eller hent en bestemt ting. Du kan ikke stige igen, før opgaven er klaret. Du kan kun opgive en opgave med Opgiv opgave, når du er låst fast, og det koster niveauer i lauget.
 
 ## Laugsmester
-Den karakter, der har det højeste niveau i et gilde, er gildets laugsmester og får gildets mærke. Når en anden kommer højere op, overtager den titlen.
+Den karakter, der har det højeste niveau i et laug, er laugsmester og får laugets mærke. Når en anden kommer højere op, overtager den titlen.
 
-## Gildernes krav
+## Laugenes krav
 {GUILDS}
 
-## Liv, erfaring og gildeevner
-AH er liv pr. niveau op til niveau ML, og MH er liv pr. niveau derefter. Exp er gildets erfaringsfaktor, og Quest er, hvor ofte gildet giver quests. De sidste seks kolonner viser, hvor godt gildet lærer hver gildeevne: Tyveri, Rygstik, Kritisk slag, Flere slag, Kamp og Opfattelse. Tallene er gildets egne vægte; et højere tal betyder, at evnen vokser hurtigere.
+## Liv, erfaring og laugsevner
+AH er liv pr. niveau op til niveau ML, og MH er liv pr. niveau derefter. Erf er laugets erfaringsfaktor, og Opgave er, hvor ofte lauget giver opgaver. De sidste seks kolonner viser, hvor godt lauget lærer hver laugsevne: Tyveri, Rygstik, Kritisk hug, Flere slag, Kamp og Opfattelse. Tallene er laugets egne vægte; et højere tal betyder, at evnen vokser hurtigere.
 {GUILD_STATS}
 
-## Gildeevnerne
+## Laugsevnerne
 - Tyveri: at desarmere fælder og at undgå at blive bestjålet.
 - Rygstik: at stikke et monster i ryggen for ekstra skade.
-- Kritisk slag: et slag, der dræber med det samme.
+- Kritisk hug: et hug, der dræber med det samme.
 - Flere slag: flere slag pr. runde.
 - Kamp: at ramme i nærkamp.
 - Opfattelse: at opdage særlige felter, hemmelige døre og fælder.
 
 # Gruppe
 Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og alle går ned i dybet sammen.
-@key - Tilslut inviterer en anden af dine karakterer. Du skal kende dens kode.
-@pad - Tilslut (Y i byen, R3 i dybet) inviterer en anden af dine karakterer. Du skal kende dens kode.
+@key - Tilslut inviterer en anden af dine karakterer. Du skal kende dens adgangskode.
+@pad - Tilslut (Y i byen, R3 i dybet) inviterer en anden af dine karakterer. Du skal kende dens adgangskode.
 - En død karakter, der venter på at blive genoplivet, kan også komme med.
 - Gode og onde karakterer kan ikke være i samme gruppe.
 @key - Alt+1-4 vælger en karakter, og N går til den næste. Skift til gør det samme.
@@ -235,7 +235,7 @@ Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og all
 @pad - Forlad (Y i byen, fanen Forlad) tager en karakter ud af gruppen.
 @pad - Kampvalg (X i dybet) sætter, hvad hver karakter gør, når en kamp begynder.
 - Erfaring går til den, der gør skaden og dræber. Guld deles ligeligt mellem de levende.
-- Når én i gruppen klarer en quest-opgave, tæller det for alle, der har den samme quest.
+- Når én i gruppen klarer en opgave, tæller det for alle, der har den samme opgave.
 - Dør den aktive karakter, overtager den næste.
 
 # Byen
@@ -244,6 +244,7 @@ Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og all
 
 ## Butikken
 - KØB: køb udstyr. Varer, andre har solgt, kommer på hylden. Tallene som 0 1 1 0 viser, hvor mange butikken har af hvert livssyn.
+@pad - Under Køb skifter LT og RT mellem alle varer, våben, rustning, smykker, eliksirer, skriftruller, bøger og andre ting. Venstre og højre springer til næste type eller bogstav, og Y skifter karakter.
 - Sælg: sælg ting fra din taske. Prisen falder, jo flere butikken har i forvejen. Drikke og skriftruller med flere ladninger end en fuld ting sælges en hel tings ladninger ad gangen.
 - ID: betal for at identificere en ting et trin mere.
 - Fjern forbandelse: fjern en forbandet ting, du har på.
@@ -256,11 +257,11 @@ Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og all
 - Tag liget: tag et lig med fra lighuset, fx for at genoplive det med en besværgelse.
 
 ## Laug
-Meld dig ind, stig i niveau, skift aktivt gilde og læs gildets log. Her ligger også Biblioteket.
+Meld dig ind, stig i niveau, skift aktivt laug og læs laugets log. Her ligger også Biblioteket.
 
 ## Biblioteket
-@key Gildernes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Den findes under knappen Bibliotek i Laug.
-@pad Gildernes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Tryk Y i Laug for at åbne den.
+@key Laugenes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Den findes under knappen Bibliotek i Laug.
+@pad Laugenes fælles opslagsbog over monstre og ting, delt af alle dine karakterer. Tryk Y i Laug for at åbne den.
 - Et monster kommer ind, når I ser en gruppe for hvad den er (usynlige kun for den, der kan se usynlige). Jo bedre jeres identifikationsevne, jo mere står der: først kun størrelsen, så typen, så evner, og til sidst evner, angreb, besværgelser og modstand.
 - Får du et monster som ledsager, kommer det ind med det, du ved om ledsageren. Identificér den helt i Fangehullet, så bliver monstret helt kendt.
 - En ting kommer ind, når den er næsten eller helt identificeret. Helt kendt viser også forbandelse, besværgelse og evner.
@@ -270,10 +271,10 @@ Meld dig ind, stig i niveau, skift aktivt gilde og læs gildets log. Her ligger 
 Køb, sælg, identificér og bind ledsagere. Hver slags væsen og livssyn har sin egen hylde. Du kan også ændre en ledsagers livssyn, men det er risikabelt. Mangler du guld på dig, tages resten fra banken.
 
 ## Seeren
-Seeren finder monstre, genstande og personer i dybet mod betaling. Han når kun ned til niveau 12, og jo dybere, jo oftere tager han fejl.
+Seeren finder monstre, ting og personer i dybet mod betaling. Han når kun ned til niveau 12, og jo dybere, jo oftere tager han fejl.
 
 ## Bank
-Sæt guld og genstande i sikkerhed. Det, der står i banken, kan ikke gå tabt i dybet.
+Sæt guld og ting i sikkerhed. Det, der står i banken, kan ikke gå tabt i dybet.
 
 ## Kroen
 Kroen kommer fra Mordor II. Her kan du tage dusører: dræb et monster eller fang det som ledsager og aflever det. Den kan slås fra under Spilindstillinger.
@@ -291,27 +292,27 @@ Kroen kommer fra Mordor II. Her kan du tage dusører: dræb et monster eller fan
 @pad - A: brug trappen, tag en faldskakt eller åbn kisten på feltet.
 
 ## Automap
-@key Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. Dobbeltklik på det lille kort for at åbne det store.
+@key Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun grube, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. Dobbeltklik på det lille kort for at åbne det store.
 @key
 @key Hold musen over et felt for at se, hvad du ved om det (fx hul, antimagi eller trappe). Klik på et felt på det store kort for at gå derhen ad en kendt, sikker vej (Gå hertil) eller skrive en note på feltet. Et tryk på en tast stopper turen, og den stopper også, hvis der kommer monstre. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen, eller når du højreklikker på den.
-@pad Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun pit, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. View åbner og lukker det store kort.
+@pad Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun grube, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. View åbner og lukker det store kort.
 @pad
 @pad På det store kort skifter LB og RB niveau, LT og RT zoomer, højre pind flytter kortet, og Y går tilbage til det niveau, du er på. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen.
 
 ## Særlige felter
-- Pit: du falder og tager skade. Tungt udstyr gør faldet værre.
+- Grube: du falder og tager skade. Tungt udstyr gør faldet værre.
 - Faldskakt (chute): du falder et eller flere niveauer ned. Svævende karakterer kan blive oppe.
 - Vand og kviksand: bliver du stående, kan du drukne eller blive suget ned. Tungt udstyr gør det værre. Svæv over dem med magi.
 - Tåge: du kan ikke se noget, og kun de vægge, du går ind i, kommer på kortet.
 - Teleporter: flytter dig et andet sted hen.
-- Drejefelt (rotator): drejer dig, så du ikke ved, hvilken vej du vender.
-- Anti-magi: ingen besværgelser virker.
-- Extinguish: alle aktive besværgelseseffekter forsvinder.
+- Drejeskive: drejer dig, så du ikke ved, hvilken vej du vender.
+- Antimagi: ingen besværgelser virker.
+- Slukkefelt: alle aktive besværgelseseffekter forsvinder.
 - Stud: et sted, hvor stærkere monstre kan dukke op.
 - Klippe (rock): bliver du teleporteret ind i klippe, dør du og sidder fast i den.
 
 ## Opfattelse
-Den bedste i gruppen holder øje. Står du foran et særligt felt, kan du opdage det, og står du på et, kan du regne ud, hvad det er. Hemmelige døre kan findes, når du står ved siden af dem. Opfattelse afhænger af gilde, niveau og visdom.
+Den bedste i gruppen holder øje. Står du foran et særligt felt, kan du opdage det, og står du på et, kan du regne ud, hvad det er. Hemmelige døre kan findes, når du står ved siden af dem. Opfattelse afhænger af laug, niveau og visdom.
 
 ## At fare vild
 Visse felter og fælder kan få dig til at miste fornemmelsen af, hvor du er, hvilket niveau du er på, eller hvilken vej du vender. Så længe du er faret vild, tegner automappet ikke.
@@ -344,7 +345,7 @@ Kampen kører i realtid. En runde varer omkring to sekunder, og når timeren lø
 @pad Tryk X i dybet, og vælg fanen Kampvalg. Der vælger du med ◀▶, hvad hver karakter gør fra start: Intet, Kæmp, Forsvar eller en besværgelse, der kastes hver runde. Det kan også ændres midt i en kamp.
 
 ## Slag og ekstra slag
-Nogle våben og gilder giver flere slag pr. runde. Et ekstra slag rammer kun videre, hvis det forrige dræbte sit mål.
+Nogle våben og laug giver flere slag pr. runde. Et ekstra slag rammer kun videre, hvis det forrige dræbte sit mål.
 
 ## Fredelige monstre
 @key Nogle monstre er venlige. Du kan gå videre eller angribe dem med F. Store kampbesværgelser over niveau 7 tager for lang tid at kaste mod fredelige monstre. Med J kan du lade et monster, der tilbyder det, slutte sig til dig.
@@ -363,42 +364,42 @@ Dybets monstre bliver stærkere, jo dybere du går. Hvert monster hører til en 
 - Karisma påvirker, hvor fjendtlige monstrene er.
 
 ## Monstrenes angreb
-- Gift og sygdom: tærer på dig, til de bliver kureret.
-- Forstening: du bliver til sten. Når du bliver kureret, mister du et point udholdenhed.
+- Gift og sygdom: tærer på dig, til de bliver helbredt.
+- Forstening: du bliver til sten. Når du bliver helbredt, mister du et point udholdenhed.
 - Ældning: gør dig op til fem år ældre.
 - Lammelse: du kan ikke handle.
 - Elektrisk stød, ild, kulde og syre: ekstra skade af den slags.
 - Dræn: tager niveauer eller erfaring.
 - Ånde: rammer hele gruppen.
 - Besværgelser: monstre kan kaste magi ligesom du.
-- Kritisk slag og rygstik: dræber eller giver ekstra skade.
+- Kritisk hug og rygstik: dræber eller giver ekstra skade.
 - Ødelæg ting: ødelægger noget, du har.
 - Stjæl ting: tager kun noget fra det, du bærer, ikke det, du har på.
 - Stjæl guld: tager guld fra dig.
 Chancen for at blive bestjålet afhænger af din smidighed og din tyveri-evne.
 
 # Magi
-Besværgelser kommer fra dine gilder. Hver besværgelse koster mana, og nye besværgelser låses op, efterhånden som du stiger i niveau. Kampbesværgelser rammer en eller flere monstergrupper. Andre helbreder, genopliver, beskytter eller hjælper uden for kamp.
-- Din styrke med en besværgelse afhænger af dit niveau i det gilde, du lærte den i.
+Besværgelser kommer fra dine laug. Hver besværgelse koster mana, og nye besværgelser låses op, efterhånden som du stiger i niveau. Kampbesværgelser rammer en eller flere monstergrupper. Andre helbreder, genopliver, beskytter eller hjælper uden for kamp.
+- Din styrke med en besværgelse afhænger af dit niveau i det laug, du lærte den i.
 - Monstrenes modstand mod en type magi gør skaden mindre.
 - Nogle besværgelser virker kun på én slags væsen.
 - Charme-besværgelser gør et monster til din ledsager, hvis besværgelsen ville have dræbt det.
 - Intelligens og visdom bestemmer, hvor meget mana du har.
 
 ## Skolerne
-Besværgelserne er delt i 18 skoler: Ild, Kulde, Elektricitet, Sind, Skade, Element, Drab, Charme, Binding, Helbredelse, Bevægelse, Forvisning, Fordrivelse, Modstand, Syn, Magi, Sted og Beskyttelse. Hvert gilde lærer hver skole i sit eget tempo, og nogle skoler slet ikke.
+Besværgelserne er delt i 18 skoler: Ild, Kulde, Elektricitet, Sind, Skade, Element, Drab, Charme, Binding, Helbredelse, Bevægelse, Forvisning, Fordrivelse, Modstand, Syn, Magi, Sted og Beskyttelse. Hvert laug lærer hver skole i sit eget tempo, og nogle skoler slet ikke.
 
 ## Alle besværgelser
-Level er besværgelsens niveau, Mana dens grundpris, og Gilder viser, hvilke gilder der lærer den, og fra hvilket gildeniveau.
+Niveau er besværgelsens niveau, Mana dens grundpris, og Laug viser, hvilke laug der lærer den, og fra hvilket laugsniveau.
 {SPELLS}
 
-# Gildernes besværgelser
-Her er hvert gildes besværgelser ordnet efter det gildeniveau, hvor de bliver tilgængelige.
+# Laugenes besværgelser
+Her er hvert laugs besværgelser ordnet efter det laugsniveau, hvor de bliver tilgængelige.
 {GUILD_SPELLS}
 
 # Udstyr
 ## At tage ting på
-Du kan kun bruge en ting, hvis den passer til alle dine gilder, dit niveau, dine naturlige evner og din race. To-håndsvåben kræver begge hænder. Mange ting er bundet til et bestemt gilde.
+Du kan kun bruge en ting, hvis den passer til alle dine laug, dit niveau, dine naturlige evner og din race. To-håndsvåben kræver begge hænder. Mange ting er bundet til et bestemt laug.
 
 ## Én af hver slags
 Ting er delt i klasser som våben, skjold, hjelm, rustning, handsker, ring og så videre. Du kan kun have én ting af hver klasse på ad gangen.
@@ -410,7 +411,7 @@ En ting med samme livssyn som dig virker fuldt ud. Er den ét trin væk, virker 
 Våben og rustning findes i flere metaller. Fra dårligst til bedst: bronze, jern, stål, adamantit og mithril.
 
 ## Tasken og vægt
-Du kan bære 39 ting i alt, og det, du har på, tæller med. Guld vejer ingenting, men tungt udstyr får dig til at drukne lettere og gør fald i pits værre.
+Du kan bære 39 ting i alt, og det, du har på, tæller med. Guld vejer ingenting, men tungt udstyr får dig til at drukne lettere og gør fald i gruber værre.
 
 ## Identifikation
 En ting kan være identificeret i fire trin, fra næsten ukendt til helt kendt. Butikken tager betaling for hvert trin. Intelligens og visdom hjælper dig med selv at genkende ting. Når du kender en ting helt, ved du, om den er forbandet.
@@ -428,7 +429,7 @@ Nogle monstre efterlader en kasse eller kiste. Den bedste i gruppen til at finde
 @pad - Feltet viser den fælde, du tror det er, hvor sikker du er, og din chance for at desarmere den. LT og RT skifter til en anden karakter.
 @key - Åbn åbner kisten. Er den låst med magi, kan Åbningsformular låse den op. Forlad lader den stå.
 @pad - A åbner kisten. Er den låst med magi, kaster A Åbningsformular, hvis en i gruppen kan den. Gå videre for at lade den stå.
-- Kister i anti-magi har ingen lås.
+- Kister i antimagi har ingen lås.
 - Smidighed og tyveri hjælper med at desarmere, og visdom med at genkende fælden.
 - Guld fra kisten deles ligeligt mellem alle i gruppen.
 - En kiste, ingen åbner, forsvinder efter et stykke tid.
@@ -462,6 +463,10 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Karisma påvirker, om monstre vil slutte sig til dig, og hvor længe de bliver.
 - Frygt kan få ledsagere, der ikke er bundet for livet, til at flygte.
 - Kun ejeren kan helbrede sin ledsager.
+- Slip fri: en bundet ledsager, du slipper fri i dybet, kan vende sig mod dig i stedet for at gå. Onde gør det oftest, og en ledsager med det modsatte livssyn af dit gør det altid. I byen er der ingen risiko.
+- Angrib: i dybet kan du angribe din egen ledsager. Den bliver til et fjendtligt monster. En god karakter kan ikke angribe en god ledsager, og midt i en kamp nægter ledsageren, hvis monstrene har det modsatte livssyn af den.
+@key - Begge dele gøres i ledsagerens vindue: klik på ledsageren under Ledsagere.
+@pad - Begge dele gøres på fanen Ledsagere i karakterarket: X angriber, og R3 slipper fri.
 - Sælg eller identificér ledsagere i Fangehullet.
 - Hold gerne gruppen og ledsagerne på højst seks i alt, så kampene ikke bliver for uoverskuelige.
 
@@ -472,8 +477,8 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 @key - F: Kæmp. D: Forsvar (i kamp). Mellemrum: stop eller trapper.
 @key - O: åbn kiste. P/L: saml lig op og læg det fra dig.
 @key - N: næste karakter. J: lad et monster slutte sig til dig.
-@key - 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffers (uden for kamp også uden Shift).
-@key - V (Modern UI): Immersive dyb til og fra. 3D-billedet fylder skærmen, og gruppen står som kort nederst. C: karakterark. B eller I: taske. X: kast / brug. M: stort kort. Shift+N: forrige karakter. Esc: luk vinduerne eller Spilindstillinger. Klik på den valgte karakters kort åbner arket. Kan også slås til i Options under Skærm.
+@key - 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffere (uden for kamp også uden Shift).
+@key - V (Moderne udseende): Immersive dyb til og fra. 3D-billedet fylder skærmen, og gruppen står som kort nederst. C: karakterark. B eller I: taske. X: kast / brug. M: stort kort. Shift+N: forrige karakter. Esc: luk vinduerne eller Spilindstillinger. Klik på den valgte karakters kort åbner arket. Kan også slås til i Indstillinger under Skærm.
 @key
 @key ## I byen
 @key - Alt + det understregede bogstav: bygning eller knap.
@@ -491,9 +496,9 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 
 # Hints og spørgsmål
 ## Hints
-- Mange spillere bliver i Nomade-gildet til omkring niveau 30, før de skifter.
+- Mange spillere bliver i Nomade-lauget til omkring niveau 30, før de skifter.
 - Hold intelligens og visdom på mindst 10, så du kan lære besværgelser fra bøger.
-- Hav svæv (levitation) på, når du udforsker. Det redder dig fra pits, vand og faldskakter.
+- Hav svæv (levitation) på, når du udforsker. Det redder dig fra gruber, vand og faldskakter.
 - Sælg de første ting, du finder, og brug pengene på at identificere resten.
 - Hav en ekstra karakter, der kan hente de andre, hvis gruppen dør.
 - Sæt en troldmand bag krigere, der står i Forsvar, så monstrene har svært ved at nå den.
@@ -502,8 +507,8 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Hvorfor kan jeg ikke åbne kisten? Den er låst med magi. Brug Åbningsformular.
 - Hvorfor rammer jeg så sjældent? Monstret kan være usynligt, eller dit angreb er for lavt for dybden.
 - Hvorfor skiftede monstret navn? Du har lært det bedre at kende, og det første navn var et gæt.
-- Hvorfor får jeg ingen erfaring? Du er pinned. Stig et niveau i dit gilde.
-- Hvorfor vil gildet ikke lade mig stige? Du mangler erfaring, guld eller at klare din quest.
+- Hvorfor får jeg ingen erfaring? Du er låst fast. Stig et niveau i dit laug.
+- Hvorfor vil lauget ikke lade mig stige? Du mangler erfaring, guld eller at klare din opgave.
 
 # Forskelle fra originalen
 Denne udgave følger originalens regler så tæt som muligt, men har nogle bevidste ændringer:
@@ -563,16 +568,16 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 ## The character window
 @key The tabs at the top show different sides of the selected character:
 @pad LB and RB switch between the tabs at the top, and LT and RT switch character:
-- Look: the character's picture and name.
+@key - Look: the character's picture and name.
 @key - Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
 @pad - Buffers: the character's ten shortcuts. Press X on a spell in Spells or a potion/item in Bag to put it in a buffer. R3 clears a buffer.
 @key - Misc: details on the item or spell you last asked for Info on.
 @key - Click the portrait on the Stats page to pick another one from all the portraits.
-@pad - On the Stats tab, pick another portrait with ◀▶ on the Portrait line.
-- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
-- Resist.: the character's resistance to the eleven kinds of attack and magic.
-- Char: race, alignment, days played, kills and deaths, and the current quest.
-- Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
+@pad - Character: everything about the character on one page: stats, Att/Def, guild abilities, resistances, experience, kills, quest and effects. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total. A picks another portrait.
+@key - Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
+@key - Resist.: the character's resistance to the eleven kinds of attack and magic.
+@key - Char: race, alignment, days played, kills and deaths, and the current quest.
+@key - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
 
 ## Items, spells and companions
 @key - Items: what you wear and what you carry. Equip, Use, Drop and Info act on the selected item.
@@ -581,7 +586,7 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 @key - Drag an item from the pack onto another character's name in Party Information to give it away, or onto the General Store to select it in the Identify, Realign & Sell box. Then press Sell, ID or Realign yourself. A cursed item you wear can be dragged onto the Uncurse Items box. Items cannot be handed over during combat.
 @key - Drag a character's name in Party Information onto another's place to change the party order. The first one is the party leader. This cannot be done during combat.
 @key - Spells: your spells. Cast casts the selected one, and Info shows details. Right-click (or the Buffer button) puts it in a buffer; the number in [ ] shows which.
-@pad - Bag: what you wear and what you carry. A puts an item on, takes it off or uses it, X puts it in a buffer, and R3 drops it.
+@pad - Bag: what you wear is at the top (Worn), and what is only in the bag is below. Left and right on the D-pad jump between the two. A puts an item on, takes it off or uses it, X puts it in a buffer, and R3 drops it.
 @pad - Y gives an item from the bag to someone else in the party. Items cannot be handed over during combat.
 @pad - Spells: your spells. A casts the selected one, and X puts it in a buffer; the number in [ ] shows which.
 - Companions: your companions, their hits and how strongly they are bound.
@@ -743,6 +748,7 @@ Up to four characters can team up in a party. The party shares the automap, and 
 
 ## General Store
 - BUY: buy equipment. Items others have sold go on the shelf. Numbers like 0 1 1 0 show how many the store has of each alignment.
+@pad - Under Buy, LT and RT switch between all items, weapons, armor, jewelry, potions, scrolls, books and other items. Left and right jump to the next type or letter, and Y switches character.
 - Sell: sell items from your pack. The price drops the more the store already has. Potions and scrolls with more charges than a full item are bought a full item's charges at a time.
 - ID: pay to identify an item one step further.
 - Uncurse: remove a cursed item you are wearing.
@@ -961,6 +967,10 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Charisma affects whether monsters will join you and how long they stay.
 - Fear can make companions who are not bound for life run away.
 - Only the owner can heal their companion.
+- Release: a bound companion you release in the dungeon may turn on you instead of leaving. Evil ones do it most often, and one with the opposite alignment of yours always does. In town there is no risk.
+- Attack: in the dungeon you can attack your own companion. It becomes a hostile monster. A good character cannot attack a good companion, and in a fight the companion refuses if the monsters have the opposite alignment of its own.
+@key - Both are in the companion's window: click the companion under Companions.
+@pad - Both are on the Companions tab of the character sheet: X attacks and R3 releases.
 - Sell or identify companions in Confinement.
 - Try to keep the party and companions at six or fewer in all, so fights stay manageable.
 

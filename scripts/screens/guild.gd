@@ -223,9 +223,9 @@ func _make_level() -> void:
 		# Ny quest fra gildet: sin egen popup, så den ikke kun står i beskedlinjen.
 		if Game.quest_text(c) != "":
 			var q: Dictionary = c["quest"]
-			var how := Lang.t("Dræb monsteret et sted i dybet.") if String(q.get("type", "")) == "monster" \
-				else Lang.t("Find tingen og bring den til gildet.")
-			boxes.append(["QUEST", Lang.t("Gildet har givet dig en quest!\n\n%s\n\n%s\nDu kan ikke stige et niveau igen, før questen er klaret.") % [Game.quest_text(c), how]])
+			var how := Lang.t("Dræb monstret et sted i dybet.") if String(q.get("type", "")) == "monster" \
+				else Lang.t("Find tingen og bring den til lauget.")
+			boxes.append(["QUEST", Lang.t("Lauget har givet dig en opgave!\n\n%s\n\n%s\nDu kan ikke stige et niveau igen, før opgaven er løst.") % [Game.quest_text(c), how]])
 		_popup_chain(boxes)
 	say(t, int(c["level"]) > before)
 	Game.save_game()

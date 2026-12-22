@@ -61,7 +61,7 @@ func _initialize() -> void:
 		check(String(db.ITEMS["m1"]["name"]) == "Jerndolk", "item in Danish: %s" % db.ITEMS["m1"]["name"])
 		check(String(db.ITEMS["m1"]["name_en"]) == "Iron Dagger", "name_en kept")
 		check(String(db.ITEMS["m1@g"]["name"]) == "Jerndolk (g)", "variant in Danish: %s" % db.ITEMS["m1@g"]["name"])
-		check(String(db.ITEMS["m2"]["name"]) == "Krigerens gildemærke", "crest in Danish")
+		check(String(db.ITEMS["m2"]["name"]) == "Krigerens laugsmærke", "crest in Danish")
 	var opening := ""
 	for sid in db.SPELLS:
 		if String(db.SPELLS[sid].get("name_en", "")) == "Charm of Opening":

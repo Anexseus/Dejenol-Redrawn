@@ -550,7 +550,7 @@ func _process(delta: float) -> void:
 ## Står kameraet inde i en trappe op (når man vender ryggen til den), skjules trinene,
 ## så man ikke ser dem indefra.
 func _hide_stairs_if_inside() -> void:
-	if _stairs_mi == null or camera == null:
+	if _stairs_mi == null or camera == null or not camera.is_inside_tree():
 		return
 	# Feltet kameraet står i lige nu (også midt i et skridt), ikke det feltet man er på vej til.
 	var cp := camera.global_position
@@ -926,6 +926,7 @@ func _build_hud() -> void:
 		return "You cannot trade items during combat!" if in_combat else ""
 	sheets.changed_fn = _sheet_changed
 	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
 	add_child(sheets)
 	sheets.build()
 	UI.place(sheets.char_win, 0.0, 0.0, 0.25, 0.62)
@@ -1460,6 +1461,7 @@ func _build_pad_hud() -> void:
 		return "You cannot trade items during combat!" if in_combat else ""
 	sheets.changed_fn = _sheet_changed
 	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
 	add_child(sheets)
 	sheets.build()
 	# Arket i controllerens eget design: faner, portrætkort, liste og detaljer (PadSheet).
@@ -1479,6 +1481,7 @@ func _build_immersive_sheets() -> void:
 		return "You cannot trade items during combat!" if in_combat else ""
 	sheets.changed_fn = _sheet_changed
 	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
 	add_child(sheets)
 	sheets.build()
 	UI.place(sheets.char_win, 0.01, 0.02, 0.27, 1.0 - PAD_STRIP - 0.02)
@@ -1988,7 +1991,7 @@ func _refresh_party() -> void:
 	UI.clear(party_box)
 	var head := UI.hbox(4)
 	party_box.add_child(head)
-	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Spells", 46], ["Status", 62], ["Option", 52]]:
+	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Mana" if Lang.lang() == "da" else "Spells", 46], ["Status", 62], ["Option", 52]]:
 		var l := UI.label(h[0], 13)
 		if int(h[1]) == 0:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2210,7 +2213,7 @@ func _pad_join() -> void:
 
 func _pad_join_one(nm: String, pw: String) -> String:
 	if not Game.check_pw(Game.roster[nm], pw):
-		return Lang.t("Forkert kode!")
+		return Lang.t("Forkert adgangskode!")
 	for ch in get_children():
 		if ch is PadJoin:
 			ch.queue_free()
@@ -2339,7 +2342,7 @@ func _update_labels() -> void:
 	elif level["down"].has(p):
 		hint = Lang.t("Trapper ned. Tryk Mellemrum for at gå dybere.")
 	elif Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
-		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den (TAKE).")
+		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den.")
 	elif _chest_here():
 		hint = Lang.t("En kiste! Tryk O for at åbne den.")
 	var bodies := Game.bodies_at(Game.depth, p)
@@ -3361,7 +3364,7 @@ func _terrain(v: int) -> void:
 		Sound.play("EXTING")
 		for c in Game.alive_members():
 			Game.clear_spell_effects(c)
-		msg(Lang.t("[color=#6000a0]Et Extinguish-felt fjerner al magi fra jer.[/color]"))
+		msg(Lang.t("[color=#6000a0]Et slukkefelt fjerner al magi fra jer.[/color]"))
 	var faces := [Levels.FACE_N, Levels.FACE_E, Levels.FACE_S, Levels.FACE_W]
 	for d in 4:
 		if v & int(faces[d]):
@@ -4090,6 +4093,41 @@ func _update_hotkeys() -> void:
 		b.tooltip_text = ("%s: %s" % [c.get("name", ""), e["label"]]) if not e.is_empty() else Lang.t("(tom)")
 
 
+## Companions that have turned on the party join the fight, or start one on this square.
+func _companions_turned(foes: Array) -> void:
+	if in_combat:
+		combat.call("add_foes", foes)
+	else:
+		for i in foes.size():
+			foes[i]["grp"] = i   # not the group it had when it was bound
+		_start_combat(foes, false, false)
+
+
+## Release (forced = false) or Attack (forced = true) from the companion's window. Kicking one out
+## can make it turn on the party (cmdCompanion_Click and picCompanion_MouseDown, FRMCHAR3.BAS:252
+## and 783). Returns true when the companion is no longer with its owner.
+func _companion_let_go(c: Dictionary, m: Dictionary, forced: bool) -> bool:
+	if moving or not c.get("companions", []).has(m):
+		return false
+	if forced and String(c.get("align", "")) == "good" and int(m.get("align", 1)) == 0:
+		msg("It is against your ways to attack a Good companion.")
+		return false
+	var res := Game.companion_check(c, m, combat.get("monsters") if in_combat else [], forced)
+	if String(res["msg"]) != "":
+		msg(res["msg"])
+	if res["refused"]:
+		return false
+	c["companions"].erase(m)
+	if res["foe"].is_empty():
+		msg("%s leaves the party." % Game.comp_name(m))
+	else:
+		_companions_turned([res["foe"]])
+		if pad_sheet:
+			_pad_toggle_sheet()   # the fight is under the sheet
+	Game.save_game()
+	return true
+
+
 ## Døde forlader gruppen; liget bliver liggende her.
 ## timAilment (FRMDUNM.BAS:445-591): lyde, identifikation af monstre, vand og kviksand, gift og
 ## sygdom, lammelse, ledsagernes binding og alderdom – for hver i gruppen.
@@ -4114,14 +4152,7 @@ func _ailment_tick() -> void:
 		for t in res["msgs"]:
 			msg(t)
 		if not res["turned"].is_empty():
-			if in_combat:
-				combat.call("add_foes", res["turned"])
-			else:
-				_start_combat(res["turned"], false)
-				combat.set("hostile", true)
-				combat.call("_apply_defaults")
-				combat.call("_show_actions")
-				in_combat = true
+			_companions_turned(res["turned"])
 	for t in Game.tick_ailments(present):
 		msg(t)
 	for t in Game.old_age_tick():
@@ -4424,7 +4455,8 @@ func _after_chest_action() -> void:
 
 # --- Kamp ---------------------------------------------------------------
 
-func _start_combat(mons: Array, boss: bool) -> void:
+## may_chest = false: companions that turn on the party do not guard a chest.
+func _start_combat(mons: Array, boss: bool, may_chest := true) -> void:
 	in_combat = true
 	chest_panel.visible = false
 	_clear_hint()
@@ -4433,7 +4465,7 @@ func _start_combat(mons: Array, boss: bool) -> void:
 	var ch := Game.chest_at(Game.depth, Game.pos)
 	var room: Dictionary = Game.rooms.get(room_key, {}) if room_key != "" else {}
 	var may_roll := room.is_empty() or not bool(room.get("chest_rolled", false))
-	if ch.is_empty() and not boss and may_roll:
+	if ch.is_empty() and not boss and may_roll and may_chest:
 		ch = Game.roll_container(mons, int(room.get("lair_mid", 0)))
 		if not room.is_empty():
 			room["chest_rolled"] = true

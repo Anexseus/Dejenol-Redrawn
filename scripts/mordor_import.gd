@@ -414,7 +414,7 @@ const GUILD_INFO := {
 	"Seeker": {"atk": 1, "role": "cleric", "caster": "wis", "da": "Søger"},
 	"Thief": {"atk": 1, "role": "thief", "caster": "", "da": "Tyv"},
 	"Scavenger": {"atk": 1, "role": "thief", "caster": "", "da": "Ådselgraver"},
-	"Mage": {"atk": -1, "role": "mage", "caster": "int", "da": "Mager"},
+	"Mage": {"atk": -1, "role": "mage", "caster": "int", "da": "Magiker"},
 	"Sorcerer": {"atk": -1, "role": "mage", "caster": "int", "da": "Troldmand"},
 	"Wizard": {"atk": -1, "role": "mage", "caster": "int", "da": "Heksemester"},
 	"Healer": {"atk": 0, "role": "cleric", "caster": "wis", "da": "Helbreder"},
@@ -793,7 +793,7 @@ static func import_folder(folder: String) -> Dictionary:
 
 	var data := {"version": CACHE_VERSION, "source": folder, "items": items, "monster_list": monsters,
 		"spells": spells, "races": races, "guilds": guilds, "maps": maps}
-	var msg := Lang.t("Indlæst %d genstande, %d monstre, %d besværgelser, %d racer, %d gilder og %d dungeon-niveauer.") % [
+	var msg := Lang.t("Indlæst %d ting, %d monstre, %d besværgelser, %d racer, %d laug og %d niveauer i dybet.") % [
 		items.size(), monsters.size(), spells.size(), races.size(), guilds.size(), maps.size()]
 	return {"ok": true, "data": data, "msg": msg}
 

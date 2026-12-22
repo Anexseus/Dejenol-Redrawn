@@ -123,8 +123,7 @@ func _refresh() -> void:
 				b.disabled = Game.purse_of(payer) < cost or why != "" or (not own and not Game.pending_raise(c).is_empty())
 				line.add_child(b)
 		"rescue":
-			box.add_child(UI.wrap_label("We require proper coordinates (X,Y,Level) before we can "
-				+ Lang.t("dispatch rescuers! De står øverst i dungeon-vinduet."), 13))
+			box.add_child(UI.wrap_label(Lang.t("Vi skal have rigtige koordinater (X,Y,niveau), før vi kan sende redningsfolk af sted! De står øverst i vinduet i dybet."), 13))
 			# FIND CHARACTER: alle undtagen den, der spørger (FRMMORG.BAS:110-113).
 			var row0 := UI.hbox(6)
 			box.add_child(row0)
@@ -156,7 +155,7 @@ func _refresh() -> void:
 			if not lost.is_empty():
 				box.add_child(UI.wrap_label(Lang.t("Savnet: ") + ", ".join(lost), 13, UI.DIM))
 		"grab":
-			box.add_child(UI.wrap_label(Lang.t("Tag et lig med fra morguen – fx for at genoplive det med ")
+			box.add_child(UI.wrap_label(Lang.t("Tag et lig med fra lighuset – fx for at genoplive det med ")
 				+ Lang.t("en besværgelse."), 13))
 			var any := false
 			for nm in Game.roster:
@@ -169,7 +168,7 @@ func _refresh() -> void:
 					line.add_child(UI.expand(UI.label(String(nm), 14)))
 					line.add_child(UI.button("Grab", _grab.bind(String(nm))))
 			if not any:
-				box.add_child(UI.label(Lang.t("Der ligger ingen i morguen."), 14))
+				box.add_child(UI.label(Lang.t("Der ligger ingen i lighuset."), 14))
 
 
 func _spin(row: HBoxContainer, title: String, lo: int, hi: int) -> SpinBox:
@@ -294,13 +293,12 @@ func pad_detail(tab: String, r: Dictionary) -> String:
 				var c: Dictionary = Game.roster[nm]
 				if not c["alive"] and int(c["loc"][0]) > 0:
 					lost.append(Lang.t("%s (niveau %d)") % [nm, int(c["loc"][0])])
-			return "We require proper coordinates (X,Y,Level) before we can " \
-				+ Lang.t("dispatch rescuers! De står øverst i dungeon-vinduet.") \
+			return Lang.t("Vi skal have rigtige koordinater (X,Y,niveau), før vi kan sende redningsfolk af sted! De står øverst i vinduet i dybet.") \
 				+ ("\n\n" + Lang.t("Savnet: ") + ", ".join(lost) if not lost.is_empty() else "")
 		"grab":
 			if r.is_empty():
-				return Lang.t("Der ligger ingen i morguen.")
-			return Lang.t("Tag et lig med fra morguen – fx for at genoplive det med ") + Lang.t("en besværgelse.")
+				return Lang.t("Der ligger ingen i lighuset.")
+			return Lang.t("Tag et lig med fra lighuset – fx for at genoplive det med ") + Lang.t("en besværgelse.")
 	return ""
 
 

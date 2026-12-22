@@ -55,7 +55,7 @@ func _run() -> void:
 			(b as Button).pressed.emit(); found = true; break
 	await _wait(5)
 	print("by: knap ", found, " åben ", _find(root) != null)
-	_find(root).show_topic_named("Gilder")
+	_find(root).show_topic_named("Laug")
 	await _wait(5)
 	root.get_texture().get_image().save_png("/tmp/man_town.png")
 	_find(root).close()

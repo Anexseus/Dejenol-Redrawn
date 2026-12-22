@@ -99,8 +99,8 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 		if r.is_empty():
 			return ""
 		if Game.party.size() <= 1:
-			return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")]
-		return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("A: forlader gruppen og bliver i byen. Kan komme med igen under Join.")]
+			return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("Brug Afslut for at forlade spillet med den sidste karakter.")]
+		return "[b]%s[/b]\n\n%s" % [r["nm"], Lang.t("A: forlader gruppen og bliver i byen. Kan komme med igen under Tilslut.")]
 	if r.is_empty():
 		return Lang.t(empty_text)
 	var c: Dictionary = Game.roster.get(String(r["nm"]), {})
@@ -115,9 +115,9 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 	if action_text == "":
 		return b
 	if String(c.get("pw", "")) != "":
-		b += Lang.t("Har kode: tastaturet spørger, når du trykker A.")
+		b += Lang.t("Har adgangskode: tastaturet spørger, når du trykker A.")
 	else:
-		b += Lang.t("Uden kode.")
+		b += Lang.t("Uden adgangskode.")
 	return b
 
 
@@ -158,7 +158,7 @@ func _ask(nm: String) -> void:
 	if String(c.get("pw", "")) == "":
 		_do(nm, "")
 		return
-	PadKeyboard.open(self, Lang.t("Kode for %s") % nm, "", true, 16, func(pw: String): _do(nm, pw))
+	PadKeyboard.open(self, Lang.t("Adgangskode for %s") % nm, "", true, 16, func(pw: String): _do(nm, pw))
 
 
 func _do(nm: String, pw: String) -> void:

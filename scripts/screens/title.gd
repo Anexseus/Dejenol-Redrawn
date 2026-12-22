@@ -274,7 +274,7 @@ func _char_picker(with_pw: bool) -> void:
 		char_list.select(0)
 	dbox.add_child(char_list)
 	if with_pw:
-		pw_edit = _pw(Lang.t("Password (tom hvis ingen)"))
+		pw_edit = _pw(Lang.t("Adgangskode (tom, hvis ingen)"))
 		dbox.add_child(pw_edit)
 
 
@@ -437,8 +437,8 @@ func _run() -> void:
 			if int(c["loc"][0]) == 0:
 				return
 			var days := Game.wait_for_rescue(nm)
-			info.text = Lang.t("You have been found after %d day(s)! %s Tryk Run igen for at besøge morguen.") % [
-				days, c.get("last_age_msg", "")]], ["Cancel", _close]])
+			info.text = Lang.t("Du blev fundet efter %d dag(e)! %s Tryk Kør igen for at besøge lighuset.") % [
+				days, Lang.msg(String(c.get("last_age_msg", "")))]], ["Cancel", _close]])
 	else:
 		_buttons([["Visit the Morgue", func():
 			Game.start_session(nm)
@@ -447,12 +447,12 @@ func _run() -> void:
 
 func _show_delete() -> void:
 	_open_dialog("Delete Character")
-	dbox.add_child(UI.wrap_label(Lang.t("Slet \"%s\" for altid? Tryk Delete to gange.") % Game.loaded, 14))
+	dbox.add_child(UI.wrap_label(Lang.t("Slet \"%s\" for altid? Tryk Slet to gange.") % Game.loaded, 14))
 	dbox.add_child(dlg_msg)
 	_buttons([["Delete", func():
 		if not confirm_delete:
 			confirm_delete = true
-			dlg_msg.text = Lang.t("Er du sikker? Tryk Delete igen.")
+			dlg_msg.text = Lang.t("Er du sikker? Tryk Slet igen.")
 			return
 		Game.delete_character(Game.loaded)
 		Game.loaded = ""
@@ -463,7 +463,7 @@ func _show_delete() -> void:
 
 func _show_pw() -> void:
 	_open_dialog("Change Password")
-	dbox.add_child(UI.label(Lang.t("Ny kode for \"%s\" (tom = ingen kode):") % Game.loaded, 14))
+	dbox.add_child(UI.label(Lang.t("Ny adgangskode for \"%s\" (tom = ingen adgangskode):") % Game.loaded, 14))
 	var n1 := _pw("Please enter Password")
 	var n2 := _pw("Please re-enter Password")
 	dbox.add_child(n1)
@@ -481,12 +481,12 @@ func _show_pw() -> void:
 func _show_help() -> void:
 	_open_dialog("HelpLesson", 620)
 	dbox.add_child(UI.label("Dejenol Redrawn – HelpLesson", 20, Color(0.0, 0.2, 1.0)))
-	var txt := (Lang.t("Opret en karakter med Create a Character, indlæs den med Load Character og tryk Run.\n\n")
-		+ Lang.t("Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ")
-		+ Lang.t("Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n")
+	var txt := (Lang.t("Lav en karakter med Opret en karakter, hent den med Hent karakter, og tryk Kør.\n\n")
+		+ Lang.t("Byen: Butikken (køb, sælg, identificér, fjern forbandelser), Lighuset (genopliv, redningsfolk), ")
+		+ Lang.t("Laug (niveauer, opgaver, nye laug), Fangehullet, Seeren og Banken.\n\n")
 		+ (_help_pad() if UI.pad_ui else _help_keys())
 		+ Lang.t("Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ")
-		+ Lang.t("morguen, eller hent liget med en anden karakter."))
+		+ Lang.t("lighuset, eller hent liget med en anden karakter."))
 	dbox.add_child(UI.wrap_label(txt, 14))
 	_buttons([["Exit", _close]])
 
@@ -498,15 +498,15 @@ func _help_pad() -> String:
 
 
 func _help_keys() -> String:
-	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
-		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ")
+	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = kæmp, D = forsvar (i kamp), ")
+		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffere, ")
 		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n"))
 
 
 func _show_about() -> void:
 	_open_dialog("About")
 	dbox.add_child(UI.wrap_label(Lang.t("Dejenol Redrawn er en hjemmelavet genskabelse i Godot af ")
-		+ Lang.t("Mordor: The Depths of Dejenol (David Allen, 1995). Monstre, genstande, kort, grafik og ")
+		+ Lang.t("Mordor: The Depths of Dejenol (David Allen, 1995). Monstre, ting, kort, grafik og ")
 		+ Lang.t("lyd læses fra din egen kopi af originalen."), 14))
 	_buttons([["OK", _close]])
 
@@ -774,7 +774,7 @@ func _show_exchange() -> void:
 	for nm in names:
 		opt.add_item(nm)
 	dbox.add_child(opt)
-	var pw := _pw(Lang.t("Den anden karakters password"))
+	var pw := _pw(Lang.t("Den anden karakters adgangskode"))
 	dbox.add_child(pw)
 	dbox.add_child(dlg_msg)
 	_buttons([["OK", func():
@@ -912,7 +912,7 @@ func _show_create() -> void:
 	right.add_child(UI.button("Manual", func(): ManualDialog.open(self, "Karakterer" if Lang.lang() == "da" else "Characters")))
 	var prow := UI.hbox(6)
 	dbox.add_child(prow)
-	pw1 = _pw(Lang.t("Password (valgfri)"))
+	pw1 = _pw(Lang.t("Adgangskode (valgfri)"))
 	pw1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prow.add_child(pw1)
 	pw2 = _pw("Re-enter Password")
@@ -1004,16 +1004,16 @@ func _update_create() -> void:
 		row.add_child(gb)
 		# Kan gildet nås med de point, racen har? Så kan stats fordeles automatisk.
 		if need_align != "":
-			gb.tooltip_text = Lang.t("Kræver alignment: %s") % need_align
+			gb.tooltip_text = Lang.t("Kræver livssyn: %s") % need_align
 		elif not ok and not _auto_plan(String(g)).is_empty():
 			var ab := UI.button("Auto", _auto_stats.bind(String(g)))
 			ab.add_theme_font_size_override("font_size", 11)
-			ab.tooltip_text = Lang.t("Fordel stat points automatisk, så kravene til %s er opfyldt") % DB.GUILDS[g]["name"]
+			ab.tooltip_text = Lang.t("Fordel evnepoint automatisk, så kravene til %s er opfyldt") % DB.GUILDS[g]["name"]
 			row.add_child(ab)
 	dlg_msg.text = ""
 	dlg_msg.add_theme_color_override("font_color", UI.BAD)
 	if not Game.race_allows_align(_c_race(), _c_align()):
-		dlg_msg.text = Lang.t("%s kan ikke have den alignment.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
+		dlg_msg.text = Lang.t("%s kan ikke have det livssyn.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
 
 
 ## Guild Information: krav og besværgelser for alle gilder, med de valgte stats.
@@ -1023,7 +1023,7 @@ func _guild_info(g: String) -> void:
 
 func _save_character() -> void:
 	if not Game.race_allows_align(_c_race(), _c_align()):
-		dlg_msg.text = Lang.t("Racen kan ikke have den alignment.")
+		dlg_msg.text = Lang.t("Racen kan ikke have det livssyn.")
 		return
 	if pw1.text != pw2.text:
 		dlg_msg.text = "Passwords don't match!"
@@ -1113,7 +1113,7 @@ func _auto_stats(g: String) -> void:
 	points_left = int(plan["points"])
 	_update_create()
 	dlg_msg.add_theme_color_override("font_color", UI.GOOD)
-	dlg_msg.text = Lang.t("Stats er fordelt til %s. %d point er tilbage at fordele.") % [DB.GUILDS[g]["name"], points_left]
+	dlg_msg.text = Lang.t("Evnerne er fordelt til %s. %d point er tilbage at fordele.") % [DB.GUILDS[g]["name"], points_left]
 
 
 func _adjust(k: String, d: int) -> void:
@@ -1140,7 +1140,7 @@ func _update_status() -> void:
 	if not is_instance_valid(mordor_status):
 		return
 	if DB.mordor_loaded:
-		mordor_status.text = Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+		mordor_status.text = Lang.t("Bruger Mordors monstre og ting (%s).") % DB.mordor_counts
 		mordor_status.add_theme_color_override("font_color", UI.GOOD)
 	else:
 		mordor_status.text = (Lang.t("Spillet kræver filerne fra din Mordor 1.1. Peg på mappen (fx C:/MORDOR) ")
@@ -1684,9 +1684,9 @@ func _show_pad_options() -> void:
 			return Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION if info.is_empty() else String(info["msg"]),
 		"data_status": func() -> String:
 			if DB.mordor_loaded:
-				return Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+				return Lang.t("Bruger Mordors monstre og ting (%s).") % DB.mordor_counts
 			return Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ") \
-				+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."),
+				+ Lang.t("originalens monstre og ting. Dataene læses kun lokalt."),
 		"classic": func():
 			_close_pad_options()
 			_show_options(true),

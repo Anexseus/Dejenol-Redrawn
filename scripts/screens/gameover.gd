@@ -29,10 +29,10 @@ func _ready() -> void:
 		if Game.roster.has(nm):
 			box.add_child(UI.label("%s: %s" % [nm, Game.death_text(Game.roster[nm])], 16))
 	box.add_child(UI.wrap_label(
-		Lang.t("You are Dead. Du kan genoplives af morguen eller af en anden karakter, vente på ")
+		Lang.t("Du er død. Du kan genoplives i lighuset eller af en anden karakter, vente på ")
 		+ Lang.t("redning, eller spille en anden karakter. En anden karakter kan finde liget i dybet ")
-		+ Lang.t("(tryk Y for at samle op) og bære det til morguen." if UI.pad_ui
-			else "(tryk P for at samle op) og bære det til morguen."), 16))
+		+ Lang.t("(tryk Y for at samle op) og bære det til lighuset." if UI.pad_ui
+			else "(tryk P for at samle op) og bære det til lighuset."), 16))
 	info = UI.wrap_label("", 16, UI.GOOD)
 	box.add_child(info)
 	var row := UI.hbox(8)
@@ -48,7 +48,7 @@ func _wait() -> void:
 	for nm in names:
 		if Game.roster.has(nm) and not Game.roster[nm]["alive"]:
 			var days := Game.wait_for_rescue(String(nm))
-			lines.append(Lang.t("%s blev fundet efter %d dag(e) og bragt til morguen. %s") % [nm, days,
-				Game.roster[nm].get("last_age_msg", "")])
-	info.text = "\n".join(lines) + Lang.t("\nIndlæs karakteren fra hovedmenuen og besøg morguen.")
+			lines.append(Lang.t("%s blev fundet efter %d dag(e) og bragt til lighuset. %s") % [nm, days,
+				Lang.msg(String(Game.roster[nm].get("last_age_msg", "")))])
+	info.text = "\n".join(lines) + Lang.t("\nHent karakteren i hovedmenuen, og besøg lighuset.")
 	wait_btn.disabled = true
