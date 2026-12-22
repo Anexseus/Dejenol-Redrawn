@@ -1327,7 +1327,7 @@ func lookup(s: String, depth: int = 0) -> String:
 			out = lead + inner + s.substr(lead.length() + core.length())
 	elif EXACT.has(s):
 		out = EXACT[s]
-	elif depth < 3:
+	elif depth < 5:
 		for e in _rx:
 			var m: RegExMatch = (e[0] as RegEx).search(s)
 			if m == null:
@@ -1339,9 +1339,13 @@ func lookup(s: String, depth: int = 0) -> String:
 				args.append(ta if ta != "" else a)
 			out = String(e[1]).format(args)
 			break
-	if _cache.size() > 4000:
-		_cache.clear()
-	_cache[s] = out
+	# Only a whole text is remembered. A part looked up deep inside another text may have been cut
+	# short by the depth limit ("79.000 gold" inside a bounty inside a news line), and remembering
+	# that as "no Danish version" left it in English everywhere else too.
+	if depth == 0:
+		if _cache.size() > 4000:
+			_cache.clear()
+		_cache[s] = out
 	return out
 
 

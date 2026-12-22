@@ -2954,10 +2954,19 @@ func refresh_names(c: Dictionary) -> void:
 
 
 ## A monster name in the plural: Danish names have their own plural, English ones get an "s".
+## The Danish plural of the monster classes (an unidentified group is shown as its class).
+const MONSTER_GROUP_PLURALS_DA := {"Humanoid": "Humanoider", "Slim": "Slim", "Dæmon": "Dæmoner",
+	"Djævel": "Djævle", "Elementar": "Elementarer", "Krybdyr": "Krybdyr", "Drage": "Drager", "Dyr": "Dyr",
+	"Insekt": "Insekter", "Udød": "Udøde", "Vandvæsen": "Vandvæsner", "Kæmpe": "Kæmper",
+	"Fabeldyr": "Fabeldyr", "Lykantrop": "Lykantroper", "Indigini": "Indigini"}
+
+
 func monster_plural(nm: String) -> String:
 	if Lang.lang() == "da":
 		if nm in ["Unseen Monster", "Uset monster"]:
 			return "Usete monstre"
+		if MONSTER_GROUP_PLURALS_DA.has(nm) and not DaNames.PLURALS.has(nm):
+			return MONSTER_GROUP_PLURALS_DA[nm]
 		if DaNames.PLURALS.has(nm) or DaNames.MONSTERS.values().has(nm):
 			return DaNames.plural(nm)
 	return nm if nm.ends_with("s") else nm + "s"
@@ -6916,7 +6925,11 @@ func lib_file_monster(m: Dictionary, reader: Dictionary, count: int, killed: boo
 	if int(r["k"]) == 0:
 		r["who"] = String(reader.get("name", ""))
 	r["k"] = maxi(int(r["k"]), lib_grade(reader, m, true))
-	r["loc"] = "?" if is_lost(lost_leader()) else "%d,%d,%d" % [pos.x + 1, pos.y + 1, depth]
+	# The same coordinates as the dungeon's own line, the Seer and the rescuers: y counts north from 1.
+	var ly := pos.y + 1
+	if depth >= 1 and depth <= DB.MAPS.size():
+		ly = int(DB.MAPS[depth - 1]["h"]) - pos.y
+	r["loc"] = "?" if is_lost(lost_leader()) else "%d,%d,%d" % [pos.x + 1, ly, depth]
 	r["last"] = lib_today()
 	if killed:
 		r["deaths"] = int(r["deaths"]) + 1
@@ -7171,10 +7184,10 @@ func lib_item_text(item_id: String) -> String:
 			t += _lt(" and modifying %s when equipped,", " ændrer %s, når den bæres,") % ", ".join(md)
 		if guild_names(item_id) == Lang.t("alle"):
 			t += _lt(" this is a non-Class Restricted Item that is usable by the following Guilds: ",
-				" og den er ikke begrænset til bestemte laug. Den kan bruges af disse laug: ")
+				" og den er ikke bundet til dit aktive laug. Den kan bruges, hvis du er medlem af et af disse laug: ")
 		else:
 			t += _lt(" this is a Class Restricted Item that is usable by the following Guilds: ",
-				" og den er begrænset til bestemte laug. Den kan bruges af disse laug: ")
+				" og den er bundet til dit aktive laug. Den kan kun bruges, når dit aktive laug er et af disse: ")
 	else:
 		t += _lt(" this item is usable by the following Guilds: ", " og den kan bruges af disse laug: ")
 	t += ", ".join(gnames) + ".\n\n"
