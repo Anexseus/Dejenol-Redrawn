@@ -1,10 +1,10 @@
 extends SceneTree
-## Begge Options-vinduer (hovedmenuen og inde i spillet) skal passe på skærmen i spillets
-## grundstørrelse (1422×800), så OK-knappen altid kan nås, på engelsk og på dansk. Gruppen
-## "Original Bugs" skal have alle otte rettelser i begge vinduer, slået fra som standard, og
-## et flueben skal slå indstillingen til og gemme den. Vinduerne har faner som controllerens
-## Options (Lyd, Skærm, Spil, Original Bugs, Andet; hovedmenuen også Mordor-data), og hver fane
-## skal passe på skærmen.
+## Both Options windows (the main menu and inside the game) must fit on the screen at the game's
+## base size (1422×800), so the OK button can always be reached, in English and in Danish. The group
+## "Original Bugs" must have all eight fixes in both windows, off by default, and
+## a checkmark must turn the setting on and save it. The windows have tabs like the controller's
+## Options (Sound, Display, Game, Original Bugs, Other; the main menu also Mordor data), and each tab
+## must fit on the screen.
 var fails := 0
 const FIXES := ["Fix: Monster Defense", "Fix: Chest Trap Resistance", "Fix: Monster Spell Damage",
 	"Fix: Thief's Reach", "Fix: Companion Spells", "Fix: Companion Stoning", "Fix: Monster Class Odds",
@@ -28,7 +28,7 @@ func _named(n: Node, text: String) -> CheckBox:
 		if (b as CheckBox).text == text:
 			return b
 	return null
-## Alle otte rettelser findes, står inden for skærmen og har en forklaring.
+## All eight fixes exist, are within the screen and have an explanation.
 func _all_fixes(n: Node, vis: Rect2, where: String) -> void:
 	var missing := []
 	var outside := []
@@ -45,7 +45,7 @@ func _all_fixes(n: Node, vis: Rect2, where: String) -> void:
 	_ok(missing.is_empty(), "%s: alle otte rettelser findes (%s)" % [where, ", ".join(missing)])
 	_ok(outside.is_empty(), "%s: alle rettelser er på skærmen (%s)" % [where, ", ".join(outside)])
 	_ok(no_tip.is_empty(), "%s: alle rettelser har en forklaring (%s)" % [where, ", ".join(no_tip)])
-## Hver fane vises for sig, og OK er på skærmen på alle faner. Slutter på Original Bugs.
+## Each tab is shown by itself, and OK is on the screen on all tabs. Ends on Original Bugs.
 func _tabs(tabs, n: Node, vis: Rect2, where: String, want: Array) -> void:
 	_ok(tabs != null, "%s: vinduet har faner" % where)
 	if tabs == null:
@@ -71,7 +71,7 @@ func _run() -> void:
 	var was_lang: String = L.lang()
 	root.size = Vector2i(1422, 800)
 	var vis := root.get_visible_rect()
-	# Standard: alt er slået fra, så spillet opfører sig som originalen.
+	# Default: everything is off, so the game behaves like the original.
 	var fresh := true
 	for f in D.BUG_FIXES:
 		if D.bug_fix(String(f[0])) and not FileAccess.file_exists(D.PATH):
@@ -102,7 +102,7 @@ func _run() -> void:
 		await _tabs(d.tabs, d, vis, "i spillet (%s)" % lang, ["sound", "display", "play", "bugs", "other"])
 		_all_fixes(d, vis, "i spillet (%s)" % lang)
 		if lang == "en":
-			# Et flueben slår indstillingen til (og fra igen), og den gemmes.
+			# A checkmark turns the setting on (and off again), and it is saved.
 			var was: bool = D.fix_theft
 			var cb := _named(d, "Fix: Thief's Reach")
 			if cb != null:

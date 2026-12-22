@@ -1,7 +1,7 @@
 extends SceneTree
-## Musik med SoundFont: originalens MIDI-numre laves til lyd med GeneralUser GS, gemmes i
-## user:// og spilles på bussen "Music" med rumklang. Spillerens egne optagelser
-## (user://music/midi_*.ogg) går forud. Kræver originalens MUSIC-mappe.
+## Music with SoundFont: the original's MIDI tracks are made into audio with GeneralUser GS, saved in
+## user:// and played on the "Music" bus with reverb. The player's own recordings
+## (user://music/midi_*.ogg) come first. Needs the original's MUSIC folder.
 const SRC := "/mnt/user-data/uploads/Mordor/mordor"
 var fails := 0
 
@@ -20,7 +20,7 @@ func _run() -> void:
 	var Snd = root.get_node("Sound")
 	var DBn = root.get_node("DB")
 	DBn.mordor_source = SRC
-	# Ryd tidligere filer, så nummeret laves forfra.
+	# Clear earlier files, so the track is made from scratch.
 	var d := DirAccess.open("user://")
 	for f in d.get_files():
 		if f.begins_with("music_"):
@@ -50,7 +50,7 @@ func _run() -> void:
 	var secs: float = st.data.size() / 4.0 / st.mix_rate
 	check(secs > 70.0 and secs < 80.0, "længden passer (%.1f s)" % secs)
 
-	# De andre numre laves klar i baggrunden.
+	# The other tracks are prepared in the background.
 	t0 = Time.get_ticks_msec()
 	while Snd._thread != null and Time.get_ticks_msec() - t0 < 300000:
 		await process_frame
@@ -62,13 +62,13 @@ func _run() -> void:
 	check(all, "alle 8 numre er lavet klar (%d ms)" % (Time.get_ticks_msec() - t0))
 	check(Snd._soundfont == null, "SoundFont'en er sluppet igen")
 
-	# Et nummer fra user:// kommer frem med det samme.
+	# A track from user:// comes up right away.
 	Snd._stop_music()
 	Snd._rendered = {}
 	Snd.music("THEME")
 	check(Snd._music_player.playing and Snd._music_player.stream is AudioStreamWAV, "THEME spiller straks fra user://")
 
-	# Egne optagelser går forud og spilles uden ekstra rumklang.
+	# Own recordings come first and are played without extra reverb.
 	var ogg := "/mnt/user-data/uploads/dybet/music/midi_town.ogg"
 	if FileAccess.file_exists(ogg):
 		DirAccess.make_dir_recursive_absolute("user://music")

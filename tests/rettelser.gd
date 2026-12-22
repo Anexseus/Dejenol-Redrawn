@@ -1,9 +1,9 @@
 extends SceneTree
-## Rettelserne fra kodegennemgangen, afprøvet uden originalens data (kører i CI): identifikation
-## og ladninger følger det enkelte eksemplar, ødelæggelse rammer også båret udstyr, tavernaens
-## dusør, Total Exp., anti-magi læst fra kortet, og rettelserne af originalens fejl, der hver
-## kun virker, når indstillingen under "Original Bugs" er slået til.
-## Tingene er skrevet i hånden (mærket som Mordor-ting, så de kan være uidentificerede).
+## The fixes from the code review, tested without the original data (runs in CI): identification
+## and charges follow the individual copy, destruction also hits worn equipment, the tavern's
+## bounty, Total Exp., anti-magic read from the map, and the fixes of the original's bugs, which each
+## only work when the setting under "Original Bugs" is turned on.
+## The items are written by hand (marked as Mordor items, so they can be unidentified).
 var fails := 0
 const FILES := ["user://characters.json", "user://characters.json.bak", "user://dybet_world.json",
 	"user://dybet_world.json.bak", "user://dybet_world_egne.json", "user://dybet_world_egne.json.bak"]
@@ -14,7 +14,7 @@ func _ok(c: bool, what: String) -> void:
 	print(("OK   " if c else "FAIL ") + what)
 	if not c:
 		fails += 1
-## Gem de rigtige gemte spil af vejen, mens testen kører, og læg dem tilbage bagefter.
+## Move the real saved games out of the way while the test runs, and put them back afterwards.
 func _stash() -> void:
 	for f in FILES:
 		var g := ProjectSettings.globalize_path(f)
@@ -69,7 +69,7 @@ func _run() -> void:
 	G.active = 0
 	G.depth = 0
 
-	# --- At tage en ting på og af identificerer den ikke (og det er det valgte eksemplar) ---
+	# --- Putting an item on and off does not identify it (and it is the selected copy) ---
 	_empty(c)
 	var k := _put(G, c, "m9001", 0, 0)
 	_ok(G.id_level_at(c, k) == 0, "klingen er uidentificeret i tasken")
@@ -80,12 +80,12 @@ func _run() -> void:
 	G.unequip_slot(c, "weapon")
 	_ok(c["bag"] == ["m9001"] and G.id_level_at(c, 0) == 0, "tilbage i tasken er den stadig uidentificeret")
 	_ok(G.id_level("m9001") == 0, "og hvad man ved om slagsen, er ikke ændret")
-	# En gammel karakter uden eqidl: det, den har på, regnes som kendt.
+	# An old character without eqidl: what it wears counts as known.
 	_empty(c)
 	c["weapon"] = "m9001"
 	_ok(G.worn_id_level(c, "weapon") == 3, "båret udstyr fra før rettelsen regnes som identificeret")
 
-	# --- Ladninger følger det enkelte eksemplar ---
+	# --- Charges follow the individual copy ---
 	_empty(c)
 	var r1 := _put(G, c, "m9002", 5, 3)
 	var r2 := _put(G, c, "m9002", 2, 3)
@@ -106,7 +106,7 @@ func _run() -> void:
 	_ok(String(c["ring"]) == "" and not c["eqch"].has("ring") and not c["eqidl"].has("ring"),
 		"en ødelagt ring på kroppen efterlader hverken ladninger eller identifikation")
 
-	# --- Monstres ødelæggelse og kviksand rammer også det, man har på ---
+	# --- Monsters' destruction and quicksand also hit what you wear ---
 	_empty(c)
 	c["weapon"] = "m9001"
 	c["ring"] = "m9003"
@@ -127,7 +127,7 @@ func _run() -> void:
 		if String(c["weapon"]) == "":
 			break
 	_ok(String(c["weapon"]) == "", "kviksand kan tage båret udstyr")
-	# Gildernes quest-ting kan hverken ødelægges eller stjæles.
+	# The guilds' quest items can be neither destroyed nor stolen.
 	_empty(c)
 	for i in 39:
 		_put(G, c, "m9005", 0, 3)
@@ -138,7 +138,7 @@ func _run() -> void:
 	G.depth = 0
 	c["hp"] = int(c["max_hp"])
 
-	# --- Tyven og pakkens første plads ("Fix: Thief's Reach") ---
+	# --- The thief and the pack's first slot ("Fix: Thief's Reach") ---
 	for fix in [false, true]:
 		D.fix_theft = fix
 		var first := 0
@@ -162,7 +162,7 @@ func _run() -> void:
 			_ok(first == 0 and other > 0, "fra (originalen): den første ting bliver aldrig stjålet (%d første, %d andre)" % [first, other])
 	D.fix_theft = false
 
-	# --- En ledsagers besværgelse og magi-immunitet ("Fix: Companion Spells") ---
+	# --- A companion's spell and magic immunity ("Fix: Companion Spells") ---
 	DBn.SPELLS["t_bolt"] = {"name": "Test Bolt", "type": "dmg_one", "dmg2": 20, "special": 2, "resist": -1, "effect": 0}
 	var immune := {"glvl": 60, "pflags": 4}
 	var plain := {"glvl": 60, "pflags": 0}
@@ -180,7 +180,7 @@ func _run() -> void:
 	D.fix_comp_spell = false
 	DBn.SPELLS.erase("t_bolt")
 
-	# --- Monsterklassernes chancer ("Fix: Monster Class Odds") ---
+	# --- The monster classes' chances ("Fix: Monster Class Odds") ---
 	var v := [10.0, 30.0, 60.0]
 	_ok(G.class_pick(v, 100.0, 5.0, false) == 0 and G.class_pick(v, 100.0, 5.0, true) == 0, "første klasse rammes ens")
 	_ok(G.class_pick(v, 100.0, 15.0, false) == 1 and G.class_pick(v, 100.0, 35.0, false) == 2,
@@ -189,7 +189,7 @@ func _run() -> void:
 	_ok(G.class_pick(v, 100.0, 35.0, true) == 1 and G.class_pick(v, 100.0, 45.0, true) == 2 and G.class_pick(v, 100.0, 99.0, true) == 2,
 		"til: hver klasse har sin egen vægt (grænser 10, 40, 100)")
 
-	# --- Opgivet quest ("Fix: Forfeit Quest Hit Points") ---
+	# --- Forfeited quest ("Fix: Forfeit Quest Hit Points") ---
 	var diffs := []
 	var ok_run := true
 	for seed_no in 40:
@@ -222,7 +222,7 @@ func _run() -> void:
 	_ok(ok_run, "questen kan opgives i testen")
 	_ok(even and some, "til: hver tilfældig del tager to hits mere tilbage end i originalen (%s)" % str(diffs.slice(0, 12)))
 
-	# --- Total Exp. tæller ikke den første gevinst to gange ---
+	# --- Total Exp. does not count the first gain twice ---
 	c.erase("total_xp")
 	c["level"] = 8
 	c["xp"] = 100
@@ -230,7 +230,7 @@ func _run() -> void:
 	G.give_xp(c, 50)
 	_ok(int(c["xp"]) == 150 and int(c["total_xp"]) == 150, "Total Exp. følger erfaringen (%d og %d)" % [int(c["xp"]), int(c["total_xp"])])
 
-	# --- Forbandede ting bliver ikke til en quest ---
+	# --- Cursed items do not become a quest ---
 	var bad := 0
 	var got := 0
 	for i in 400:
@@ -241,7 +241,7 @@ func _run() -> void:
 			bad += 1
 	_ok(got > 0 and bad == 0, "en forbandet ting kan ikke blive en quest (%d valg, %d forbandede)" % [got, bad])
 
-	# --- Tavernaens dusør ---
+	# --- The tavern's bounty ---
 	_empty(c)
 	G.known_items = {}
 	G.tavern = {}
@@ -267,7 +267,7 @@ func _run() -> void:
 	_ok(c["companions"].is_empty() and c["bag"].has("m9003") and not T.data()["bounties"].has(b2), "en levende ledsager udløser dusøren")
 	c.erase("companions")
 
-	# --- Anti-magi og tåge læses fra kortet, hvor gruppen står ---
+	# --- Anti-magic and fog are read from the map where the party stands ---
 	G.depth = 1
 	G.pos = Vector2i(0, 0)
 	G._sq_level = {"w": 3, "h": 1, "cells": [Levels.ANTI_MAGIC, Levels.FOG, 0]}

@@ -1,7 +1,7 @@
 class_name Sheets
 extends Node
-## Karaktervinduet (Look, Buffers, Misc, Stats, Resist., Char, Guild) og
-## Objects & Spells (Items, Spells, Companions). Bruges både i byen og i dybet.
+## The character window (Look, Buffers, Misc, Stats, Resist., Char, Guild) and
+## Objects & Spells (Items, Spells, Companions). Used both in town and in the dungeon.
 
 const RESIST_NAMES := ["Fire", "Cold", "Electrical", "Mind", "Disease", "Poison", "Magic", "Stone",
 	"Paralysis", "Drain", "Acid"]
@@ -33,21 +33,21 @@ const STAT_EN := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "co
 	"cha": "Charisma", "dex": "Dexterity"}
 
 var say_fn: Callable
-## Kaldes efter en ændring, så skærmen kan opdatere resten (fx Party Information).
+## Called after a change, so the screen can update the rest (for example Party Information).
 var changed_fn: Callable
 ## The dungeon: let_go_fn(character, companion, attack) -> bool. Not set in town, where a companion
 ## can be released without risk and cannot be attacked.
 var let_go_fn: Callable
-## I dybet: bruges til eliksirer og besværgelser (i kamp går de i kø til næste runde).
+## In the dungeon: used for potions and spells (in combat they are queued for the next round).
 var use_fn: Callable
-## Kaldes med taskens plads, når man vælger en ting i Items-listen (fx butikkens salgsfelt).
+## Called with the bag slot when you pick an item in the Items list (for example the store's sell box).
 var select_fn: Callable
-## Må man give ting væk lige nu? Returnerer "" eller en besked (fx under kamp).
+## May items be given away right now? Returns "" or a message (for example during combat).
 var give_check: Callable
 var tab := "stats"
 var otab := "items"
 var info_text := ""
-## Genstand, der vises under Misc (Info i Items eller i General Store).
+## Item shown under Misc (Info in Items or in the General Store).
 var info_item := ""
 var char_win: PanelContainer
 var obj_win: PanelContainer
@@ -62,7 +62,7 @@ var spell_rows: Array = []
 var spell_class := -1
 
 
-## Opret de to vinduer. Den der kalder, placerer dem og lægger dem på skærmen.
+## Create the two windows. The caller places them and puts them on the screen.
 func build() -> void:
 	char_win = UI.window("")
 	var cbody := UI.vbox(4)
@@ -93,7 +93,7 @@ func refresh() -> void:
 	_refresh_objects(c)
 
 
-## Kun karaktervinduet (bruges under kamp, så valget i Items-listen ikke nulstilles).
+## Only the character window (used during combat, so the choice in the Items list is not reset).
 func refresh_char() -> void:
 	var c := _cur()
 	if not c.has("name") or char_win == null:
@@ -138,9 +138,9 @@ func _refresh_tabs(c: Dictionary) -> void:
 			_tab_stats(c)
 
 
-## Originalens taster til faneblade (fn1521): F2 Look, F3 Stats, F4 Resist, F6 Char, F7 Guild,
-## F9 Buffers og Ctrl+L/B/M/S/R/C/G; Ctrl+I/P/O er Items, sPells og cOmpanions.
-## Sand hvis tasten blev brugt.
+## The original's keys for tabs (fn1521): F2 Look, F3 Stats, F4 Resist, F6 Char, F7 Guild,
+## F9 Buffers and Ctrl+L/B/M/S/R/C/G; Ctrl+I/P/O are Items, sPells and cOmpanions.
+## True if the key was used.
 func handle_key(k: InputEventKey) -> bool:
 	if k.alt_pressed:
 		return false
@@ -198,7 +198,7 @@ func _gap() -> void:
 
 func _tab_stats(c: Dictionary) -> void:
 	var sex := "Male" if String(c.get("gender", "m")) == "m" else "Female"
-	# Portrættet (Mordor II's Character Sketch). Klik for næste, højreklik for forrige.
+	# The portrait (Mordor II's Character Sketch). Click for next, right-click for previous.
 	var top := UI.hbox(8)
 	char_box.add_child(top)
 	var pic := TextureRect.new()
@@ -208,8 +208,8 @@ func _tab_stats(c: Dictionary) -> void:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.tooltip_text = "Click: choose from all portraits   Right-click: previous   Middle-click: next"
 	pic.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Ingen ramme: raceportrætterne har ingen baggrund og fader ud forneden.
-	# Med None står der en svag tekst, så man stadig kan klikke og vælge et.
+	# No frame: the race portraits have no background and fade out at the bottom.
+	# With None a faint text is shown, so you can still click and pick one.
 	var none_lbl := UI.label("No portrait", 13, UI.DIM)
 	none_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	none_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -262,14 +262,14 @@ func _tab_stats(c: Dictionary) -> void:
 	_row("Experience", str(c["xp"]))
 	_row("Gold", Game.fmt(int(c["gold"])))
 	char_box.add_child(HSeparator.new())
-	# Som i originalen: tilstandene står med rødt ud for evnerne, hver på sin faste linje.
+	# As in the original: the states are shown in red next to the stats, each on its fixed line.
 	var states := Game.states_of(c)
 	for i in 7:
 		var r := HBoxContainer.new()
 		var nm := UI.label(String(STAT_EN.get(DB.STATS[i], DB.STATS[i])) if i < DB.STATS.size() else "", 15)
 		nm.custom_minimum_size.x = 110
 		r.add_child(nm)
-		# Originalen (FRMCHAR1) viser kun summen; her står den naturlige evne og udstyrets del hver for sig.
+		# The original (FRMCHAR1) only shows the sum; here the natural stat and the equipment's part are shown separately.
 		var v := UI.label("", 15)
 		v.custom_minimum_size.x = 64
 		r.add_child(v)
@@ -363,8 +363,8 @@ func _tab_look() -> void:
 		char_box.add_child(UI.wrap_label(Lang.t("Også i byen: ") + ", ".join(others), 13, UI.DIM))
 
 
-## Den valgte karakters ti buffers (originalens lblBuffer). Højreklik på en besværgelse eller
-## ting for at lægge den på en buffer; ✕ tømmer bufferen.
+## The selected character's ten buffers (the original's lblBuffer). Right-click a spell or
+## item to put it on a buffer; ✕ clears the buffer.
 func _tab_buffers() -> void:
 	var c := _cur()
 	if not c.has("bag"):
@@ -377,7 +377,7 @@ func _tab_buffers() -> void:
 			UI.TEXT if txt != "" else UI.DIM)
 		l.clip_text = true
 		r.add_child(UI.expand(l))
-		# ✕ står på alle linjer (usynlig ved tomme), så linjerne er lige høje.
+		# ✕ is on all lines (invisible on empty ones), so the lines are the same height.
 		var x := Button.new()
 		x.text = "✕"
 		x.focus_mode = Control.FOCUS_NONE
@@ -394,8 +394,8 @@ func _tab_buffers() -> void:
 		, 13, UI.DIM))
 
 
-## Undermenu "Set Buffer": buffer 1-10 med det, der ligger der nu. Vælges en, lægges
-## besværgelsen/tingen der for den valgte karakter.
+## Submenu "Set Buffer": buffer 1-10 with what is there now. If one is picked, the
+## spell/item is put there for the selected character.
 func _buffer_submenu(kind: String, id: String) -> PopupMenu:
 	var c := _cur()
 	var sub := PopupMenu.new()
@@ -419,13 +419,13 @@ func _buffer_name(kind: String, id: String) -> String:
 	return id
 
 
-## Kan en ting ligge på en buffer? Eliksirer og ting med en besværgelse.
+## Can an item go on a buffer? Potions and items with a spell.
 func _bufferable(id: String) -> bool:
 	return DB.ITEMS.has(id) and (Game.is_drinkable(id) or Game.item_spell(id) != "")
 
 
-## Højreklik-menu (eller knappen Buffer) for en besværgelse: Cast, Info, Set Buffer ▸ og
-## evt. Clear Buffer.
+## Right-click menu (or the Buffer button) for a spell: Cast, Info, Set Buffer ▸ and
+## possibly Clear Buffer.
 func _spell_menu(at: Vector2) -> void:
 	var sid := _sel_spell()
 	if sid == "":
@@ -459,7 +459,7 @@ func _set_otab(t: String) -> void:
 	_changed()
 
 
-## Når Items-listen bygges om (fx efter Equip), beholdes rulning, markering og fokus.
+## When the Items list is rebuilt (for example after Equip), scrolling, highlight and focus are kept.
 var _keep: Array = [-1.0, -1, ""]
 
 
@@ -478,13 +478,13 @@ func _capture_items() -> void:
 		_keep[2] = String((fo as Button).get_meta("cmd", ""))
 
 
-## Hvad Items-listen viser lige nu. Er det det samme, bygges listen ikke om: ellers sprang den
-## op til toppen (og en åben menu lukkede), hver gang skærmen blev opdateret, fx hvert 4. sekund.
+## What the Items list shows right now. If it is the same, the list is not rebuilt: otherwise it jumped
+## up to the top (and an open menu closed) every time the screen was updated, for example every 4th second.
 var _items_sig := ""
 
 
 func _items_signature(c: Dictionary) -> String:
-	# Ikonvalgene (Options) skal også tegne listen om.
+	# The icon choices (Options) must redraw the list too.
 	var parts: Array = [String(c.get("name", "")), otab, str(Display.item_icons()), str(Display.own_pics)]
 	for pc in Game.party:
 		parts.append(String(pc.get("name", "")))
@@ -540,8 +540,8 @@ func _obj_items(c: Dictionary) -> void:
 		if id != "":
 			item_rows.append({"kind": "slot", "slot": slot, "id": id})
 			var cursed := " (cursed)" if c.get("cursed", {}).get(slot, false) else ""
-			# Også det, man har på, vises efter hvor godt netop det eksemplar er identificeret
-			# (at tage en ting på identificerer den ikke; ladningerne ses først, når den er kendt).
+			# What you wear is also shown by how well that exact copy is identified
+			# (putting an item on does not identify it; the charges are only seen when it is known).
 			var wl := Game.worn_id_level(c, slot)
 			var wnm := String(DB.ITEMS[id]["name"]) if wl >= 3 else Game.label_for_level(id, wl)
 			var chs := ""
@@ -556,18 +556,18 @@ func _obj_items(c: Dictionary) -> void:
 		var nm := String(DB.ITEMS[pack[k]]["name"]) if lv >= 3 else Game.label_for_level(String(pack[k]), lv)
 		item_list.add_item(" %2d  %s%s" % [item_rows.size(), nm, Game.charge_suffix(c, k)],
 			MordorPics.item_icon(String(pack[k]), lv < 2) if Display.item_icons() else null)
-	# Dobbeltklik: noget, man har på, tages af; noget i tasken bruges (som Use).
+	# Double-click: something worn is taken off; something in the bag is used (like Use).
 	item_list.item_activated.connect(func(i: int):
 		if i < item_rows.size() and String(item_rows[i]["kind"]) == "slot":
 			_item_equip()
 		else:
 			_item_use())
-	# Træk en ting fra tasken: slip den på en anden karakters navn (giv) eller på butikken (sælg).
+	# Drag an item from the bag: drop it on another character's name (give) or on the store (sell).
 	item_list.set_drag_forwarding(_drag_item, Callable(), Callable())
 	item_list.item_selected.connect(func(i: int):
 		if select_fn.is_valid() and i < item_rows.size() and item_rows[i].has("k"):
 			select_fn.call(int(item_rows[i]["k"])))
-	# Højreklik: en menu med Equip, Use, Drop og Info (knapperne er der stadig).
+	# Right-click: a menu with Equip, Use, Drop and Info (the buttons are still there).
 	item_list.allow_rmb_select = true
 	item_list.item_clicked.connect(func(idx: int, at: Vector2, button: int):
 		if button != MOUSE_BUTTON_RIGHT:
@@ -577,7 +577,7 @@ func _obj_items(c: Dictionary) -> void:
 		for k in ["Equip", "Use", "Drop", "Info"]:
 			pm.add_item(k)
 		pm.id_pressed.connect(func(id: int): [_item_equip, _item_use, _item_drop, _item_info][id].call())
-		# Give to ▸ de andre i gruppen (kun ting i tasken).
+		# Give to ▸ the others in the party (only items in the bag).
 		var others: Array = Game.party.filter(func(pc): return pc != _cur())
 		if idx < item_rows.size() and String(item_rows[idx]["kind"]) == "bag" and not others.is_empty():
 			var sub := PopupMenu.new()
@@ -591,7 +591,7 @@ func _obj_items(c: Dictionary) -> void:
 				_changed())
 			pm.add_child(sub)
 			pm.add_submenu_node_item("Give to", sub)
-		# Set Buffer ▸ 1-10 for eliksirer og ting med en besværgelse.
+		# Set Buffer ▸ 1-10 for potions and items with a spell.
 		if idx < item_rows.size() and String(item_rows[idx]["kind"]) in ["bag", "slot"] \
 				and _bufferable(String(item_rows[idx]["id"])):
 			var bsub := _buffer_submenu("item", String(item_rows[idx]["id"]))
@@ -611,7 +611,7 @@ func _obj_items(c: Dictionary) -> void:
 		col.add_child(bt)
 		if keep_focus == b[0]:
 			focus_btn = bt
-	# Give to: samme valg af gruppemedlem som i højreklik-menuen.
+	# Give to: the same choice of party member as in the right-click menu.
 	var gbt := Button.new()
 	gbt.text = "Give to"
 	gbt.focus_mode = Control.FOCUS_NONE
@@ -651,13 +651,13 @@ func _drag_item(at: Vector2) -> Variant:
 	prev.add_child(UI.label(item_list.get_item_text(i).strip_edges(), 15, UI.GOLD))
 	prev.modulate.a = 0.85
 	item_list.set_drag_preview(prev)
-	# Noget, man har på, kan trækkes til Uncurse i butikken.
+	# Something worn can be dragged to Uncurse in the store.
 	if kind == "slot":
 		return ItemDrag.slot_payload(c, String(item_rows[i]["slot"]))
 	return ItemDrag.payload(c, k)
 
 
-## Rulning, der venter på at blive sat (listen kan bygges om igen, før det sker).
+## Scrolling waiting to be set (the list may be rebuilt again before it happens).
 var _pending_scroll := -1.0
 
 
@@ -665,7 +665,7 @@ func _restore_scroll(l: ItemList, v: float) -> void:
 	if not is_instance_valid(l):
 		return
 	_pending_scroll = v
-	# Vent en frame mere, så listen har fået sin højde, før der rulles.
+	# Wait one more frame, so the list has got its height before scrolling.
 	await l.get_tree().process_frame
 	if is_instance_valid(l) and l == item_list:
 		l.get_v_scroll_bar().value = v
@@ -681,9 +681,9 @@ func _sel_item() -> Dictionary:
 	return item_rows[sel[0]]
 
 
-## En lammet karakter kan ikke røre sine ting: Equip, Use og Drop gør ingenting (cmdCommand_Click,
+## A paralyzed character cannot touch their items: Equip, Use and Drop do nothing (cmdCommand_Click,
 ## FRMCHAR3.BAS:203: "If Ailments(2) = False"; OpenDejenol OnSheetEquip/OnSheetUse/OnSheetDrop).
-## En ting på en genvejstast (buffer) har ikke den kontrol og kan stadig bruges.
+## An item on a hotkey (buffer) does not have that check and can still be used.
 func _held_fast(c: Dictionary) -> bool:
 	if not Game.is_paralyzed(c):
 		return false
@@ -701,7 +701,7 @@ func _item_equip() -> void:
 	if String(r["kind"]) == "slot":
 		say_fn.call(Game.unequip_slot(c, String(r["slot"])))
 	else:
-		# Netop det valgte eksemplar (før blev det første af samme slags taget på).
+		# The exact copy selected (before, the first of the same kind was put on).
 		say_fn.call(Game.equip_item(c, String(r["id"]), int(r.get("k", -1))))
 	Game.save_game()
 	_changed()
@@ -717,7 +717,7 @@ func _item_use() -> void:
 	var id := String(r["id"])
 	var it: Dictionary = DB.ITEMS[id]
 	var slot := String(r.get("slot", "")) if String(r["kind"]) == "slot" else ""
-	# Pladsen i tasken: det er det valgte eksemplars ladninger, der tælles og bruges.
+	# The slot in the bag: it is the selected copy's charges that are counted and used.
 	var k := int(r.get("k", -1)) if slot == "" else -1
 	if Game.item_spell(id) != "" or (int(it.get("special", 0)) > 0 and it["type"] != "stat") or slot != "":
 		var prob := Game.item_use_problem(c, id, slot, k)
@@ -757,7 +757,7 @@ func _item_drop() -> void:
 	var i := int(r.get("k", pack.find(String(r["id"]))))
 	if i < 0 or i >= pack.size():
 		return
-	# Bekræft først: en ting, man smider, er væk for altid (den kan ikke samles op igen).
+	# Confirm first: an item you drop is gone for ever (it cannot be picked up again).
 	var label := Game.label_for_level(String(pack[i]), Game.id_level_at(_cur(), i))
 	var dlg := ConfirmationDialog.new()
 	dlg.title = "DROP ITEM"
@@ -786,7 +786,7 @@ func _do_drop(c: Dictionary, i: int, id: String) -> void:
 	_changed()
 
 
-## Give to-knappen: vælg et andet gruppemedlem i en lille menu ved knappen.
+## The Give to button: pick another party member in a small menu by the button.
 func _item_give(bt: Control) -> void:
 	var sel := item_list.get_selected_items()
 	if sel.is_empty() or sel[0] >= item_rows.size():
@@ -823,12 +823,12 @@ func _item_info() -> void:
 		var lv := Game.id_level_at(_cur(), int(r["k"]))
 		show_item(String(r["id"]), lv >= 3, lv)
 	else:
-		# Båret udstyr: efter hvor godt netop det eksemplar er identificeret.
+		# Worn equipment: by how well that exact copy is identified.
 		var wl := Game.worn_id_level(_cur(), String(r.get("slot", "")))
 		show_item(String(r["id"]), wl >= 3, wl)
 
 
-## Vis en genstand under Misc som i originalens Info-vindue.
+## Show an item under Misc as in the original's Info window.
 var info_known := true
 
 
@@ -870,7 +870,7 @@ func _tab_item(id: String) -> void:
 		" (Class Restricted)" if restricted else " (Not Class Restricted)"])
 	_item_extra(id, it)
 	_gap()
-	# Krav og ændringer til evnerne.
+	# Requirements and changes to the stats.
 	var grid := GridContainer.new()
 	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 14)
@@ -892,8 +892,8 @@ func _tab_item(id: String) -> void:
 	char_box.add_child(cols)
 	var lft := UI.vbox(2)
 	cols.add_child(lft)
-	# Som originalens Misc-side (ItemInfoPage): hvad genstanden gør, hænder og slag,
-	# hvilken besværgelse den kaster, og hvilke evner og modstandskræfter den giver.
+	# Like the original's Misc page (ItemInfoPage): what the item does, hands and swings,
+	# which spell it casts, and which stats and resistances it gives.
 	var special := int(it.get("special", 0))
 	var sp_text := ""
 	if special >= 1 and special <= 10:
@@ -955,8 +955,8 @@ func _tab_item(id: String) -> void:
 	char_box.add_child(UI.label("Completely Identified", 15))
 
 
-## Ekstra linjer i Info: skade, pris, hvor dybt den findes, og en sammenligning med
-## det, karakteren har på samme plads (grøn = bedre, rød = dårligere).
+## Extra lines in Info: damage, price, how deep it is found, and a comparison with
+## what the character wears in the same slot (green = better, red = worse).
 func _item_extra(id: String, it: Dictionary) -> void:
 	var weapon := String(it.get("type", "")) == "weapon"
 	if weapon:
@@ -1039,7 +1039,7 @@ func _obj_spells(c: Dictionary) -> void:
 	if spell_rows.is_empty():
 		spell_list.add_item(Lang.t("(ingen besværgelser)"))
 		spell_list.set_item_disabled(0, true)
-	# Højreklik: Cast, Info og Set Buffer ▸ 1-10 (originalen trækker til en buffer).
+	# Right-click: Cast, Info and Set Buffer ▸ 1-10 (the original drags to a buffer).
 	spell_list.allow_rmb_select = true
 	spell_list.item_clicked.connect(func(idx: int, at: Vector2, button: int):
 		if button != MOUSE_BUTTON_RIGHT or idx >= spell_rows.size():
@@ -1051,7 +1051,7 @@ func _obj_spells(c: Dictionary) -> void:
 	obj_box.add_child(bot)
 	bot.add_child(UI.button("Cast", _spell_cast, 70))
 	bot.add_child(UI.button("Info", _spell_info, 70))
-	# Samme menu uden højreklik (telefon og controller).
+	# The same menu without right-click (phone and controller).
 	var bbt := Button.new()
 	bbt.text = "Buffer"
 	bbt.focus_mode = Control.FOCUS_NONE
@@ -1084,7 +1084,7 @@ func _spell_cast() -> void:
 	_changed()
 
 
-## quiet: kun karaktervinduet tegnes om (controller-arket viser info, mens listen beholder markeringen).
+## quiet: only the character window is redrawn (the controller sheet shows info while the list keeps the highlight).
 func _spell_info(quiet := false) -> void:
 	var sid := _sel_spell()
 	if sid == "":
@@ -1114,7 +1114,7 @@ func _obj_companions(c: Dictionary) -> void:
 	for i in comps.size():
 		var m: Dictionary = comps[i]
 		var r := UI.row("%d. %s" % [i + 1, Game.comp_name(m)], "%d/%d" % [m["hp"], m["max_hp"]])
-		# Klik på en ledsager: vis et infovindue.
+		# Click on a companion: show an info window.
 		r.mouse_filter = Control.MOUSE_FILTER_STOP
 		r.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		r.tooltip_text = "Click for info"
@@ -1148,7 +1148,7 @@ func companion_facts(m: Dictionary) -> Array:
 	return out
 
 
-## Infovindue for en ledsager: billede, tal, binding og bibliotekets viden.
+## Info window for a companion: picture, numbers, binding and the library's knowledge.
 func show_companion(c: Dictionary, m: Dictionary) -> void:
 	_close_companion()
 	var host: Node = obj_win.get_tree().current_scene if obj_win.get_tree().current_scene is Control else obj_win.get_tree().root
@@ -1186,7 +1186,7 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	top.add_child(UI.expand(rows))
 	for f in companion_facts(m):
 		rows.add_child(UI.row(f[0], f[1], 14, Color(1, 0.4, 0.4) if f[2] else UI.TEXT))
-	# Bibliotekets side (evner og modstand vises, efterhånden som man kender væsnet).
+	# The library's page (stats and resistance are shown as you get to know the creature).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(540, 190)
@@ -1227,7 +1227,7 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	btns.add_child(UI.button("Close", _close_companion, 90))
 	host.add_child(over)
 	comp_win = over
-	# Esc lukker vinduet.
+	# Esc closes the window.
 	over.focus_mode = Control.FOCUS_ALL
 	over.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE:
@@ -1260,7 +1260,7 @@ func let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
 		c["companions"].erase(m)
 		if say_fn.is_valid():
 			say_fn.call("%s leaves the party." % Game.comp_name(m))
-		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
+		# Save right away, so the companion is not back if the game is closed right after.
 		Game.save_game()
 	_changed()
 

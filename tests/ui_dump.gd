@@ -1,5 +1,5 @@
 extends SceneTree
-## Samler alle synlige tekster i brugerfladen (til oversættelse).
+## Collects all visible texts in the UI (for translation).
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

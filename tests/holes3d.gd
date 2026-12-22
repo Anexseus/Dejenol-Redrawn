@@ -1,5 +1,5 @@
 extends SceneTree
-## Huller i gulvet (grube og skakt) vises i 3D, når de er kendt.
+## Holes in the floor (pit and chute) are shown in 3D when they are known.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

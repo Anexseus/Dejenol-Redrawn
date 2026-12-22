@@ -1,5 +1,5 @@
 extends SceneTree
-## Portrætoversigt: i Create Character og på karakterarket.
+## Portrait overview: in Create Character and on the character sheet.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -35,7 +35,7 @@ func _run() -> void:
 	await _wait(5)
 	print("efter klik på 17: ", scr.portrait_idx, " lukket: ", _find(root) == null)
 	root.get_texture().get_image().save_png("/tmp/pp_after.png")
-	# Esc lukker uden ændring
+	# Esc closes without changes
 	scr._portrait_grid()
 	await _wait(3)
 	var ev := InputEventKey.new(); ev.keycode = KEY_ESCAPE; ev.pressed = true

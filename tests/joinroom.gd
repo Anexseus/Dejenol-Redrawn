@@ -1,5 +1,5 @@
 extends SceneTree
-## En gruppe, der slutter sig til jer, kommer ikke igen, når man går ind i rummet igen.
+## A group that joins you does not come back when you enter the room again.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

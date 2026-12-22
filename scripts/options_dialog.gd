@@ -1,19 +1,19 @@
 class_name OptionsDialog
 extends CenterContainer
-## Options-vinduet inde i spillet (by og dybet): musik, lydeffekter, skærm og sprog.
-## Spillet står stille, mens vinduet er åbent. Mordor-data kan kun skiftes fra hovedmenuen.
+## The Options window inside the game (town and dungeon): music, sound effects, display and language.
+## The game stands still while the window is open. Mordor data can only be changed from the main menu.
 
 var on_lang: Callable
 var allow_lang := true
-## Kaldes med det ønskede Modern UI (on: bool) i stedet for at skifte selv. Ellers bruges on_lang.
+## Called with the wanted Modern UI (on: bool) instead of switching itself. Otherwise on_lang is used.
 var on_ui: Callable
-## Kaldes med det ønskede Immersive Dungeon (on: bool), så dybet kan bygges om med det samme.
+## Called with the wanted Immersive Dungeon (on: bool), so the dungeon can be rebuilt right away.
 var on_immersive: Callable
-## Fanerne i vinduet med mus og tastatur.
+## The tabs in the window with mouse and keyboard.
 var tabs: OptionTabs
 
 
-## Åbn vinduet oven på `parent`. `on_lang` kaldes efter et sprogskift (fx for at tegne byen igen).
+## Open the window on top of `parent`. `on_lang` is called after a language change (for example to redraw the town).
 static func open(parent: Control, allow_language: bool = true, lang_cb: Callable = Callable()) -> OptionsDialog:
 	var d := OptionsDialog.new()
 	d.allow_lang = allow_language
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var body := UI.vbox(10)
 	body.custom_minimum_size.x = 620
 	UI.window_body(win).add_child(body)
-	# Samme faner som controllerens Options (PadOptions): Lyd, Skærm, Spil, Original Bugs, Andet.
+	# The same tabs as the controller's Options (PadOptions): Sound, Display, Game, Original Bugs, Other.
 	tabs = OptionTabs.make("game")
 	body.add_child(tabs)
 
@@ -76,10 +76,10 @@ func _ready() -> void:
 	res_pick.item_selected.connect(func(i: int): Display.set_size_index(i))
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
-	# I byen bygges skærmen om med det samme; i dybet sker det, når man går op i byen.
+	# In town the screen is rebuilt right away; in the dungeon it happens when you go up to town.
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		if on_ui.is_valid():
-			# Skærmen bestemmer selv, hvornår skiftet sker (i kamp: bagefter).
+			# The screen decides itself when the switch happens (in combat: afterwards).
 			close()
 			on_ui.call(on)
 			return
@@ -121,7 +121,7 @@ func _ready() -> void:
 	tabs.add_page("play", Lang.t("Spil")).add_child(gp)
 	Display.gameplay_options(UI.group_body(gp))
 
-	# Rettelser af fejl i originalen (alle fra som standard).
+	# Fixes for bugs in the original (all off by default).
 	var gf := UI.group("Original Bugs")
 	tabs.add_page("bugs", tr("Original Bugs")).add_child(gf)
 	UI.group_body(gf).add_child(Display.bug_fix_checks(2))
@@ -159,7 +159,7 @@ func _ready() -> void:
 	row.add_child(UI.access(UI.button("OK", close, 110), "o"))
 
 
-## Controller-udgaven: faner og lister (PadOptions) over hele skærmen.
+## The controller version: tabs and lists (PadOptions) over the whole screen.
 func _build_pad() -> void:
 	var po := PadOptions.make({
 		"close": close,
@@ -182,7 +182,7 @@ func _build_pad() -> void:
 
 func close() -> void:
 	get_tree().paused = false
-	# Form_Unload (FRMOPTIO.BAS:376-387): THEME, hvis intet nummer spiller.
+	# Form_Unload (FRMOPTIO.BAS:376-387): THEME, if no track is playing.
 	if Sound.music_on and not Sound.music_playing():
 		Sound.music("THEME")
 	queue_free()
@@ -241,7 +241,7 @@ func _slider(title: String, value: float, cb: Callable) -> Control:
 	return row
 
 
-## Ikonvalgene ses med det samme: karaktervinduets lister (by og dybet) tegnes om.
+## The icon choices show right away: the character window's lists (town and dungeon) are redrawn.
 func _redraw_lists() -> void:
 	var scr := get_parent()
 	if scr == null:

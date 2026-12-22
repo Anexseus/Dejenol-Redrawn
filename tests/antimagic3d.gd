@@ -1,5 +1,5 @@
 extends SceneTree
-## Antimagi-partikler i 3D vises kun, når feltet er opdaget med perception.
+## Anti-magic particles in 3D are only shown when the square is discovered with perception.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

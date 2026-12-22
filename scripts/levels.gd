@@ -1,11 +1,11 @@
 class_name Levels
 extends RefCounted
-## Fælles beskrivelse af et dungeon-niveau, uanset om det er spillets egen
-## tilfældige labyrint eller et af Mordors egne kort.
+## Shared description of a dungeon level, whether it is the game's own
+## random maze or one of Mordor's own maps.
 ##
-## Celler er bitfelter i samme stil som Mordor:
-##   1 væg øst, 2 væg syd, 4 dør øst, 8 dør syd, 16 hemmelig dør øst,
-##   32 hemmelig dør syd, bit 17 drejefelt, bit 19 klippe.
+## Cells are bit fields in the same style as Mordor:
+##   1 wall east, 2 wall south, 4 door east, 8 door south, 16 secret door east,
+##   32 secret door south, bit 17 rotator, bit 19 rock.
 
 const WALL_E := 1
 const WALL_S := 2
@@ -19,7 +19,7 @@ const TELEPORT := 1 << 14
 const SPINNER := 1 << 17
 const ROCK := 1 << 19
 const CHUTE := 1 << 21
-# Resten af originalens felttyper (rækkefølgen står i MORDOR.EXE):
+# The rest of the original's square types (the order is in MORDOR.EXE):
 const FACE_N := 1 << 6
 const FACE_E := 1 << 7
 const FACE_S := 1 << 8
@@ -31,7 +31,7 @@ const QUICKSAND := 1 << 16
 const ANTI_MAGIC := 1 << 18
 const FOG := 1 << 20
 const STUD := 1 << 22
-## Felter, hvor redningsfolk kigger først (Floor.RESCUE).
+## Squares where rescuers look first (Floor.RESCUE).
 const RESCUE := 1 << 23
 
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -43,7 +43,7 @@ static func key(p: Vector2i) -> String:
 	return "%d,%d" % [p.x, p.y]
 
 
-## Hent niveau `depth`. maps = DB.MAPS, seed = Game.level_seed(depth).
+## Load level `depth`. maps = DB.MAPS, seed = Game.level_seed(depth).
 static func get_level(depth: int, maps: Array, seed_value: int, max_depth: int) -> Dictionary:
 	if depth >= 1 and depth <= maps.size():
 		return _from_mordor(depth, maps, seed_value, max_depth)
@@ -73,9 +73,9 @@ static func _from_generated(depth: int, seed_value: int, max_depth: int) -> Dict
 	return L
 
 
-## Mordor gemmer kortene med y opad (syd nederst). Vi vender dem, så nord er
-## opad på kortet. Væggen mod syd i en celle bliver til væggen mod nord, dvs.
-## sydvæggen i cellen ovenover efter vendingen.
+## Mordor stores the maps with y upward (south at the bottom). We flip them so north is
+## up on the map. The wall to the south in a cell becomes the wall to the north, that is
+## the south wall in the cell above after the flip.
 static func flip_map(m: Dictionary) -> Dictionary:
 	var w := int(m["w"])
 	var h := int(m["h"])
@@ -138,7 +138,7 @@ static func _from_mordor(depth: int, maps: Array, seed_value: int, max_depth: in
 			up.append(p)
 		if v & STAIRS_DOWN:
 			down.append(p)
-	# Kun kortets egne trapper op, som i originalen (ingen ekstra under trapper ned).
+	# Only the map's own stairs up, as in the original (none extra below stairs down).
 	L["up"] = up
 	L["down"] = down
 	for t in m["tele"]:
@@ -146,7 +146,7 @@ static func _from_mordor(depth: int, maps: Array, seed_value: int, max_depth: in
 	for c in m["chutes"]:
 		L["chutes"][key(Vector2i(int(c[0]), int(c[1])))] = int(c[2])
 
-	# Kister: et par tilfældige (men faste) steder på hvert niveau.
+	# Chests: a few random (but fixed) places on each level.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var chests := []
@@ -172,7 +172,7 @@ static func _inside(L: Dictionary, p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < int(L["w"]) and p.y < int(L["h"])
 
 
-## Hvilket rum (Mordor-"area") cellen hører til. 0 = gang uden rum.
+## Which room (Mordor "area") the cell belongs to. 0 = corridor without a room.
 static func area(L: Dictionary, p: Vector2i) -> int:
 	var a: Array = L["areas"]
 	if a.is_empty() or not _inside(L, p):
@@ -194,7 +194,7 @@ static func is_floor(L: Dictionary, p: Vector2i) -> bool:
 	return _inside(L, p) and not _is_rock(L, p)
 
 
-## Hvad står der mellem cellen p og nabocellen i retning dir (0 N, 1 Ø, 2 S, 3 V)?
+## What is between cell p and the neighbour cell in direction dir (0 N, 1 E, 2 S, 3 W)?
 static func edge(L: Dictionary, p: Vector2i, dir: int) -> int:
 	var q: Vector2i = p + DIRS[dir]
 	if not is_floor(L, q) or not is_floor(L, p):

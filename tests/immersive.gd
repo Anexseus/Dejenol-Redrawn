@@ -1,7 +1,7 @@
 extends SceneTree
-## Immersive dybet med mus og tastatur (Display.immersive): fuldt 3D-billede og gruppen som kort
-## nederst, C/B åbner karakterark og taske, Esc lukker, V skifter til vinduerne og tilbage.
-## Screenshots i /tmp/immersive_*.png. Kræver ikke originalens data.
+## The immersive dungeon with mouse and keyboard (Display.immersive): full 3D picture and the party as cards
+## at the bottom, C/B open the character sheet and bag, Esc closes, V switches to the windows and back.
+## Screenshots in /tmp/immersive_*.png. Does not need the original data.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -74,7 +74,7 @@ func _run() -> void:
 	if d.sheets.char_win.visible or d.sheets.obj_win.visible:
 		print("FEJL: Esc lukkede ikke vinduerne")
 		ok = false
-	# Klik på den valgte karakters kort åbner arket; et andet kort vælger karakteren.
+	# A click on the selected character's card opens the sheet; another card selects that character.
 	d._card_click(1)
 	await _wait(2)
 	if Gm.active != 1 or d.sheets.char_win.visible:
@@ -105,7 +105,7 @@ func _run() -> void:
 	if d.pad_prompts.get_child_count() < 5:
 		print("FEJL: knaplisten mangler")
 		ok = false
-	# V: tilbage til vinduerne.
+	# V: back to the windows.
 	_key(KEY_V)
 	await _wait(40)
 	d = main.current
@@ -119,7 +119,7 @@ func _run() -> void:
 	if not d.immersive or not Dp.immersive:
 		print("FEJL: V skiftede ikke tilbage til immersive")
 		ok = false
-	# Kamp i immersive: kampens knapper kan klikkes, og knaplisten viser kamptasterne.
+	# Combat in immersive: the fight's buttons can be clicked, and the button list shows the combat keys.
 	var gs: Array = [[Gm.def_id(DBn.MONSTERS[1][0]), 2]]
 	var mons: Array = Gm.monsters_from_groups(gs)
 	mons[0]["engaged"] = true
@@ -134,7 +134,7 @@ func _run() -> void:
 		print("FEJL: kampens knapper skal kunne klikkes i immersive")
 		ok = false
 	await _shot("combat")
-	# Skift til vinduerne midt i kampen: kampen fortsætter.
+	# Switch to the windows in the middle of a fight: the fight continues.
 	var mref: Array = d.combat.monsters
 	d._toggle_immersive()
 	await _wait(40)
@@ -148,7 +148,7 @@ func _run() -> void:
 	if not d.immersive or not d.in_combat:
 		print("FEJL: kampen fulgte ikke med tilbage til immersive")
 		ok = false
-	# Controlleren tager over: controller-layoutet, ikke immersive.
+	# The controller takes over: the controller layout, not immersive.
 	var jb := InputEventJoypadButton.new()
 	jb.button_index = JOY_BUTTON_A
 	jb.pressed = true
@@ -166,7 +166,7 @@ func _run() -> void:
 	if d.pad_mode or not d.immersive:
 		print("FEJL: musen skulle give immersive igen")
 		ok = false
-	# Controlleren tager over: controller-layoutet, ikke immersive.
+	# The controller takes over: the controller layout, not immersive.
 	PadS.layout_pad = false
 	Dp.set_immersive(was_imm)
 	Dp.pad_layout = was_layout

@@ -1,7 +1,7 @@
 class_name BaseScreen
 extends Control
-## Fælles layout for byens bygninger: et vindue på skrivebordet med bygningens
-## billede, guld, en besked-linje, indhold og en knap tilbage til byen.
+## Shared layout for the town's buildings: a window on the desktop with the building's
+## picture, gold, a message line, content and a button back to town.
 
 var content: VBoxContainer
 var gold_label: Label

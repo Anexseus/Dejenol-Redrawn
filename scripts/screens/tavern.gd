@@ -1,5 +1,5 @@
 extends BaseScreen
-## Tavernaen (fra Mordor II 0.98b): News!, Bounties og Additional Information.
+## The tavern (from Mordor II 0.98b): News!, Bounties and Additional Information.
 
 var news_list: ItemList
 var bounty_list: ItemList
@@ -66,7 +66,7 @@ func _fill() -> void:
 	bounty_list.clear()
 	for x in shown:
 		bounty_list.add_item(Tavern.short_text(x))
-	# Overskriften over dusørerne: "Bounties (N Entries)".
+	# The heading above the bounties: "Bounties (N Entries)".
 	var head: Label = bounty_list.get_parent().get_child(bounty_list.get_index() - 1)
 	head.text = "Bounties (%d %s)" % [shown.size(), "Entry" if shown.size() == 1 else "Entries"]
 	if not shown.is_empty():

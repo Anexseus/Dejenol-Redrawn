@@ -1,5 +1,5 @@
 extends SceneTree
-## Ledsagernes besværgelser og det fælles automap.
+## The companions' spells and the shared automap.
 var logs := []
 func _initialize() -> void:
 	call_deferred("_run")
@@ -16,7 +16,7 @@ func _run() -> void:
 	for x in [a, b]:
 		x["max_hp"] = 50000; x["hp"] = 50000; x["level"] = 30
 	Gm.party = [a, b]; Gm.roster = {"Ann": a, "Bob": b}
-	# en troldmand-agtig ledsager
+	# a wizard-like companion
 	var caster: Dictionary = {}
 	for m in DBn.MONSTER_LIST:
 		if int(m.get("sflags", 0)) > 0 and int(m.get("mtype", -1)) == 15 and int(m.get("glvl", 1)) >= 12 and int(m.get("aflags", 0)) & 0x38 == 0:
@@ -55,7 +55,7 @@ func _run() -> void:
 	for l in logs:
 		if (" casts " in l or "casting" in l or "hits" in l) and shown < 12:
 			print("  ", l); shown += 1
-	# fælles automap
+	# shared automap
 	Gm.party = []
 	Gm.new_world()
 	a["explored"] = {"1": {"3,3": true, "4,3": true}}

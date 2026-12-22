@@ -1,5 +1,5 @@
 extends SceneTree
-## Guilds: et klik på en guild besøger den; ingen Visit-knap.
+## Guilds: a click on a guild visits it; no Visit button.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

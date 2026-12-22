@@ -1,7 +1,7 @@
 name: Release
 
-# Når en release udgives på GitHub (fx tag v0.3.0): kør testene, byg Windows, Linux og Android, og
-# læg filerne på releasen:
+# When a release is published on GitHub (for example tag v0.3.0): run the tests, build Windows, Linux
+# and Android, and attach the files to the release:
 #   Mordor.zip, Mordor-linux.zip                the exe + the media pack, for new players
 #   Mordor-update.zip, Mordor-linux-update.zip  only the exe; the in-game updater downloads these
 #
@@ -13,14 +13,14 @@ name: Release
 # publish.yml ("Publish new version") calls this workflow with publish: true. Then the release is
 # made here as the last step, when the tests have passed and the files are built.
 #
-# Kan også startes i hånden (Actions > Release > Run workflow); så lægges filerne kun som
-# artefakter på kørslen, ikke på en release.
+# Can also be started by hand (Actions > Release > Run workflow); the files are then only kept
+# as artifacts on the run, not attached to a release.
 #
-# Android bliver kun bygget og signeret, hvis disse secrets findes (Settings > Secrets > Actions):
-#   ANDROID_KEYSTORE_BASE64   keystore (PKCS12 eller JKS), base64-kodet
-#   ANDROID_KEYSTORE_USER     aliaset i keystoren
-#   ANDROID_KEYSTORE_PASSWORD adgangskoden
-# Brug samme nøgle som før, ellers kan appen ikke opdateres oven på den installerede.
+# Android is only built and signed if these secrets exist (Settings > Secrets > Actions):
+#   ANDROID_KEYSTORE_BASE64   the keystore (PKCS12 or JKS), base64 encoded
+#   ANDROID_KEYSTORE_USER     the alias in the keystore
+#   ANDROID_KEYSTORE_PASSWORD the password
+# Use the same key as before, or the app cannot be updated over the installed one.
 
 on:
   release:
@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version til titelskærmen (fx 0.3.0-test)"
+        description: "Version for the title screen (for example 0.3.0-test)"
         required: false
         default: ""
   # The button in publish.yml: build main and make the release at the end.
@@ -63,7 +63,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Publishing $tag" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Cache Godot og export templates
+      - name: Cache Godot and export templates
         id: cache-godot
         uses: actions/cache@v4
         with:
@@ -72,7 +72,7 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-${{ env.GODOT_VERSION }}-linux-templates
 
-      - name: Hent Godot og export templates
+      - name: Download Godot and export templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
@@ -84,10 +84,10 @@ jobs:
           unzip -q /tmp/tpl.tpz -d /tmp/tpl
           mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
 
-      - name: Xvfb og OpenGL
+      - name: Xvfb and OpenGL
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa > /dev/null
 
-      - name: Version og byg-stempel
+      - name: Version and build stamp
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             tools/stamp_version.sh "${{ github.event.release.tag_name }}"
@@ -97,7 +97,7 @@ jobs:
             tools/stamp_version.sh "${{ github.event.inputs.version }}"
           fi
 
-      - name: Importér projektet
+      - name: Import the project
         run: ~/godot/godot --headless --path . --editor --quit > /dev/null 2>&1 || true
 
       - name: Tests
@@ -130,7 +130,7 @@ jobs:
             exit 1
           fi
 
-      - name: Byg Windows og Linux
+      - name: Build Windows and Linux
         run: |
           mkdir -p dist
           tools/build_packs.sh release ~/godot/godot
@@ -148,21 +148,21 @@ jobs:
           done
           ls -la dist
 
-      - name: Byg Android
+      - name: Build Android
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KS_B64" ]; then
-            echo "::warning::Ingen Android-nøgle i secrets: APK'en springes over."
+            echo "::warning::No Android key in secrets: skipping the APK."
             exit 0
           fi
           echo "$KS_B64" | base64 -d > /tmp/release.keystore
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/release.keystore
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_USER"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
-          # Android-udgaven: telefonen må dreje skærmen, og teksturerne skal være ETC2/ASTC.
+          # Android build: the phone may rotate the screen, and textures must be ETC2/ASTC.
           cat >> project.godot <<'CFG'
 
           [rendering]
@@ -170,7 +170,7 @@ jobs:
           textures/vram_compression/import_etc2_astc=true
           CFG
           sed -i 's/^\[display\]$/[display]\n\nwindow\/handheld\/orientation=4/' project.godot
-          # Godot finder Android SDK'en (build-tools med apksigner og zipalign) via editorindstillingerne.
+          # Godot finds the Android SDK (build-tools with apksigner and zipalign) through the editor settings.
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
             "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.8.tres
@@ -181,7 +181,7 @@ jobs:
           cp build/android/Mordor-android.apk dist/
           rm -f /tmp/release.keystore
 
-      - name: Læg filerne på releasen
+      - name: Attach the files to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,7 +200,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: tools/publish_release.sh publish dist
 
-      - name: Artefakter (kørsel i hånden)
+      - name: Artifacts (manual run)
         if: github.event_name != 'release' && !inputs.publish
         uses: actions/upload-artifact@v4
         with:

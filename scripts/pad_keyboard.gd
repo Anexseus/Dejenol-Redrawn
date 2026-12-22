@@ -1,9 +1,9 @@
 class_name PadKeyboard
 extends Control
-## Skærmtastatur til controlleren: D-pad eller venstre pind flytter, A skriver tegnet,
-## X sletter, Y er mellemrum, LB skifter store/små bogstaver, Start/Menu er færdig, B fortryder.
-## Et rigtigt tastatur virker også. Bruges af Create Character og af alle tekstfelter, når der
-## trykkes A på dem med controlleren (PadKeyboard.for_line_edit).
+## On-screen keyboard for the controller: D-pad or left stick moves, A types the character,
+## X deletes, Y is space, LB switches upper/lower case, Start/Menu is done, B cancels.
+## A real keyboard works too. Used by Create Character and by all text fields when
+## A is pressed on them with the controller (PadKeyboard.for_line_edit).
 
 const ROWS := [
 	["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
@@ -20,10 +20,10 @@ var max_len := 16
 var on_done: Callable
 var on_cancel: Callable
 var title := ""
-var _upper := true   # første bogstav stort
+var _upper := true   # first letter upper case
 var _row := 1
 var _col := 0
-var _keys: Array = []   # [række][kolonne] -> PanelContainer
+var _keys: Array = []   # [row][column] -> PanelContainer
 var _shown: Label
 var _wait := 0.0
 var _plate: StyleBox
@@ -44,7 +44,7 @@ static func open(parent: Node, p_title: String, p_text: String, p_secret: bool, 
 	return k
 
 
-## Tekstfeltet får teksten, når man trykker OK (text_changed og text_submitted sendes).
+## The text field gets the text when you press OK (text_changed and text_submitted are sent).
 static func for_line_edit(le: LineEdit) -> PadKeyboard:
 	var t := le.placeholder_text if le.placeholder_text != "" else Lang.t("Skriv")
 	return open(le.get_tree().root, t, le.text, le.secret, le.max_length, func(s: String):
@@ -159,7 +159,7 @@ func _paint() -> void:
 
 func _move(dr: int, dc: int) -> void:
 	if dr != 0:
-		# Hold omtrent samme vandrette plads, når rækkerne er forskellig lange.
+		# Keep roughly the same horizontal position when the rows have different lengths.
 		var frac := float(_col) / maxf(1.0, float((_keys[_row] as Array).size() - 1))
 		_row = posmod(_row + dr, _keys.size())
 		_col = roundi(frac * float((_keys[_row] as Array).size() - 1))
@@ -261,7 +261,7 @@ func _input(event: InputEvent) -> void:
 					_type(char(k.unicode))
 
 
-## Venstre pind holdt ude: flyt med en lille pause, som når en tast holdes nede.
+## Left stick held out: move with a small pause, as when a key is held down.
 func _process(delta: float) -> void:
 	_wait = maxf(0.0, _wait - delta)
 	var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))

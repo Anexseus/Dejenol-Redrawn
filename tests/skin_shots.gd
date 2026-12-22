@@ -1,5 +1,5 @@
 extends SceneTree
-## Skærmbilleder af fantasy-brugerfladen.
+## Screenshots of the fantasy UI.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

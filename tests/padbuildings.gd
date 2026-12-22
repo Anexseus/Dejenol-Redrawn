@@ -1,5 +1,5 @@
 extends SceneTree
-## Controller-skærmene i byens bygninger: åbner, LB/RB/D-pad/A virker, B lukker. Screenshots i /tmp/bld_*.png.
+## The controller screens in the town's buildings: open, LB/RB/D-pad/A work, B closes. Screenshots in /tmp/bld_*.png.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -15,7 +15,7 @@ func _key(btn: int) -> void:
 	r.pressed = false
 	Input.parse_input_event(r)
 func _find_pb(n: Node) -> Node:
-	# Kun en synlig: arket (X) har sin egen, skjulte PadBuilding liggende i byen.
+	# Only one visible: the sheet (X) has its own hidden PadBuilding lying in town.
 	if n.has_method("_detail_vbar") and (n as Control).is_visible_in_tree():
 		return n
 	for c in n.get_children():
@@ -70,7 +70,7 @@ func _run() -> void:
 	PadS.layout_pad = true
 	Gm.goto("town", {})
 	await _wait(20)
-	# X åbner karakterark og taske i byen; B lukker.
+	# X opens the character sheet and bag in town; B closes.
 	_key(JOY_BUTTON_X)
 	await _wait(6)
 	if not main.current.pad_sheet:
@@ -81,7 +81,7 @@ func _run() -> void:
 	if main.current.pad_sheet:
 		print("FEJL: B lukkede ikke arket i byen")
 		ok = false
-	# Join med controller: Y åbner listen, A spørger om koden på tastaturet.
+	# Join with a controller: Y opens the list, A asks for the password on the keyboard.
 	var bj: Dictionary = Gm.create_character("Bjorn", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
 	bj["pw"] = Gm.pw_hash("Q")
 	Gm.roster["Bjorn"] = bj
@@ -92,7 +92,7 @@ func _run() -> void:
 		ok = false
 	_key(JOY_BUTTON_A)
 	await _wait(4)
-	_key(JOY_BUTTON_START)   # tom kode: forkert
+	_key(JOY_BUTTON_START)   # empty password: wrong
 	await _wait(4)
 	if Gm.in_party("Bjorn") or not main.current.has_popup():
 		print("FEJL: forkert kode gav adgang eller lukkede listen")
@@ -108,7 +108,7 @@ func _run() -> void:
 	if not Gm.in_party("Bjorn") or not main.current.has_popup():
 		print("FEJL: Join med kode virkede ikke (eller menuen lukkede)")
 		ok = false
-	# Leave-fanen i samme menu: A på Bjorn.
+	# The Leave tab in the same menu: A on Bjorn.
 	var pb = main.current._popup.get_meta("pad_building")
 	pb.step_tab(1)
 	await _wait(3)

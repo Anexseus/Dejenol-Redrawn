@@ -1,5 +1,5 @@
 extends SceneTree
-## Gildemærker: aldrig på butikkens hylde, kan ikke sælges.
+## Guild crests: never on the store's shelf, cannot be sold.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

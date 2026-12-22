@@ -1,13 +1,13 @@
 class_name ItemDrag
-## Træk og slip af ting: fra en karakters taske til en anden karakters navn i Party Information
-## (giv) eller til butikken (sælg). Selve trækket starter i Sheets (Objects & Spells).
+## Drag and drop of items: from a character's bag to another character's name in Party Information
+## (give) or to the store (sell). The drag itself starts in Sheets (Objects & Spells).
 
 
 static func payload(c: Dictionary, k: int) -> Dictionary:
 	return {"mordor_item": true, "char": String(c.get("name", "")), "k": k, "id": String(c["bag"][k])}
 
 
-## En ting, karakteren har på (fx en forbandet ting til Uncurse).
+## An item the character is wearing (for example a cursed item for Uncurse).
 static func slot_payload(c: Dictionary, slot: String) -> Dictionary:
 	return {"mordor_item": true, "char": String(c.get("name", "")), "k": -1, "slot": slot, "id": String(c.get(slot, ""))}
 
@@ -20,7 +20,7 @@ static func is_item(data: Variant) -> bool:
 	return data is Dictionary and bool((data as Dictionary).get("mordor_item", false))
 
 
-## Karakteren og pladsen bag et træk, eller {} hvis tasken har ændret sig imens.
+## The character and the slot behind a drag, or {} if the bag has changed in the meantime.
 static func source(data: Dictionary) -> Dictionary:
 	var nm := String(data.get("char", ""))
 	for c in Game.party:
@@ -34,8 +34,8 @@ static func source(data: Dictionary) -> Dictionary:
 	return {}
 
 
-## Gør `target` (en knap med en karakters navn) til et sted, man kan slippe en ting.
-## `allowed` kan sige nej (fx under kamp) og returnere en besked.
+## Make `target` (a button with a character's name) a place where an item can be dropped.
+## `allowed` can say no (for example during combat) and return a message.
 static func make_give_target(target: Control, to: Dictionary, say: Callable, done: Callable, allowed: Callable = Callable()) -> void:
 	target.set_drag_forwarding(Callable(),
 		func(_at: Vector2, data: Variant) -> bool:
@@ -45,9 +45,9 @@ static func make_give_target(target: Control, to: Dictionary, say: Callable, don
 			done.call())
 
 
-## Gør `target` (navneknappen i Party Information for gruppens karakter nr. `i`) til både
-## et sted, man kan slippe en ting (giv), og noget, man kan trække op eller ned for at
-## ændre gruppens rækkefølge. `allowed` kan sige nej til begge (fx under kamp).
+## Make `target` (the name button in Party Information for the party's character no. `i`) both
+## a place where an item can be dropped (give), and something that can be dragged up or down to
+## change the party order. `allowed` can say no to both (for example during combat).
 static func make_party_name(target: Control, i: int, say: Callable, done: Callable, allowed: Callable = Callable()) -> void:
 	var to: Dictionary = Game.party[i]
 	target.set_drag_forwarding(
@@ -79,7 +79,7 @@ static func is_member(data: Variant) -> bool:
 	return data is Dictionary and bool((data as Dictionary).get("mordor_member", false))
 
 
-## Giv tingen fra trækket til `to`. Returnerer beskeden til spilleren.
+## Give the item from the drag to `to`. Returns the message to the player.
 static func give(data: Dictionary, to: Dictionary, allowed: Callable = Callable()) -> String:
 	if allowed.is_valid():
 		var why := String(allowed.call())

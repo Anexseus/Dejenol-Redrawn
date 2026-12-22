@@ -1,5 +1,5 @@
 extends SceneTree
-## Gemning: midlertidig fil + .bak, og en ødelagt gemt fil læses fra backuppen.
+## Saving: temporary file + .bak, and a broken saved file is read from the backup.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")

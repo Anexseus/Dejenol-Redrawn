@@ -1,7 +1,7 @@
 extends SceneTree
-## Kampvalg under X (controller): fanen viser hver karakters Combat Setting, ◀▶ skifter den, en
-## besværgelse kastes hver runde, og et skift midt i en kamp gælder med det samme.
-## Screenshot i /tmp/kampvalg.png. Kræver ikke originalens data (demo-gildet mage har besværgelser).
+## Combat choice under X (controller): the tab shows each character's Combat Setting, ◀▶ changes it, a
+## spell is cast every round, and a change in the middle of a fight applies right away.
+## Screenshot in /tmp/kampvalg.png. Does not need the original data (the demo guild mage has spells).
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -52,7 +52,7 @@ func _run() -> void:
 	if CM.combat_settings(party[0]).size() != 3:
 		print("FEJL: krigeren skal kun have Nothing/Fight/Defend")
 		ok = false
-	# X åbner Cast/Use; den sidste fane er Kampvalg.
+	# X opens Cast/Use; the last tab is the combat choice.
 	d._spell_button()
 	await _wait(6)
 	var cm = d._overlay()
@@ -64,12 +64,12 @@ func _run() -> void:
 	if String(tabs[tabs.size() - 1][0]) != "combat":
 		print("FEJL: ingen Kampvalg-fane: ", tabs)
 		ok = false
-	_press(JOY_BUTTON_LEFT_SHOULDER)   # fra første fane rundt til den sidste
+	_press(JOY_BUTTON_LEFT_SHOULDER)   # from the first tab around to the last
 	await _wait(4)
 	if cm.pad.tab != "combat" or cm.pad.rows.size() != 2:
 		print("FEJL: Kampvalg viser ikke gruppen (fane %s, %d rækker)" % [cm.pad.tab, cm.pad.rows.size()])
 		ok = false
-	# Merlin: D-pad ned, så højre to gange: Fight -> Defend -> første besværgelse.
+	# Merlin: D-pad down, then right twice: Fight -> Defend -> first spell.
 	_press(JOY_BUTTON_DPAD_DOWN)
 	await _wait(2)
 	for i in 2:
@@ -84,7 +84,7 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/kampvalg.png")
-	# Venstre fra Fight går rundt til den sidste besværgelse; højre tilbage igen.
+	# Left from Fight wraps around to the last spell; right back again.
 	_press(JOY_BUTTON_DPAD_UP)
 	await _wait(2)
 	_press(JOY_BUTTON_DPAD_LEFT)
@@ -96,7 +96,7 @@ func _run() -> void:
 	await _wait(2)
 	_press(JOY_BUTTON_B)
 	await _wait(4)
-	# Kamp: Merlin kaster sin besværgelse af sig selv; skiftes til Defend, gælder det straks.
+	# Combat: Merlin casts his spell by himself; if switched to Defend, it applies at once.
 	var gs: Array = [[Gm.def_id(DBn.MONSTERS[1][0]), 3]]
 	var mons: Array = Gm.monsters_from_groups(gs)
 	mons[0]["engaged"] = true
@@ -116,8 +116,8 @@ func _run() -> void:
 	cm = d._overlay()
 	cm.pad._set_tab("combat")
 	await _wait(2)
-	cm.change_setting(1, 1)    # besværgelse -> næste (næste besværgelse eller rundt til Nothing)
-	cm.change_setting(-1, 1)   # og tilbage
+	cm.change_setting(1, 1)    # spell -> next (next spell or around to Nothing)
+	cm.change_setting(-1, 1)   # and back
 	party[1]["default_mode"] = "defend"
 	d.default_mode_changed(1)
 	await _wait(2)

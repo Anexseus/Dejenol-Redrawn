@@ -1,5 +1,5 @@
 extends SceneTree
-## Level 2-3 (Bestiarium-55): alle monstre på level 1-3 har en figur, og nogle vises i 3D.
+## Level 2-3 (Bestiary-55): all monsters on level 1-3 have a figure, and some are shown in 3D.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -23,7 +23,7 @@ func _run() -> void:
 	Gm.depth = 1
 	var L: Dictionary = Levels.get_level(1, DBn.MAPS, Gm.level_seed(1), DBn.MAX_DEPTH)
 	Gm.pos = L["up"][0]
-	# et almindeligt felt uden trapper o.l.
+	# an ordinary square without stairs and the like
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for t in 200:
 		var q: Vector2i = Levels.random_floor(L, rng)

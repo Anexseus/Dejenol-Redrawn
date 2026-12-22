@@ -1,5 +1,5 @@
 extends SceneTree
-## Musik som originalen: sub1A50-valget, ingen loop, samme nummer afvises, No Music tømmer mærket.
+## Music like the original: the sub1A50 choice, no loop, the same track is refused, No Music clears the tag.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

@@ -1,5 +1,5 @@
 extends BaseScreen
-## Banken: sæt guld og genstande i sikkerhed, så de ikke går tabt i dybet.
+## The bank: put gold and items in safety, so they are not lost in the dungeon.
 
 var box: VBoxContainer
 var amount: LineEdit
@@ -9,8 +9,8 @@ var _quiet := false
 
 func _ready() -> void:
 	build("Bank", Lang.t("Guld og ting i banken er sikre, også hvis gruppen falder i dybet."), "bank")
-	# Som i butikken: karaktervinduet til venstre (Info vises under Misc). Tasken (Objects &
-	# Spells) er ikke med, for man indsætter direkte fra banklisten.
+	# As in the store: the character window on the left (Info is shown under Misc). The bag (Objects &
+	# Spells) is not included, because you deposit directly from the bank list.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	add_child(sheets)
@@ -19,8 +19,8 @@ func _ready() -> void:
 	add_child(sheets.char_win)
 	add_child(sheets.obj_win)
 	sheets.obj_win.visible = false
-	# Ændres noget i karaktervinduet (fx tasken), bygges banken om; men ikke når man blot
-	# viser Info, så listen ikke hopper til toppen.
+	# If something changes in the character window (for example the bag), the bank is rebuilt; but not when you just
+	# show Info, so the list does not jump to the top.
 	sheets.changed_fn = func():
 		if not _quiet:
 			_refresh()
@@ -58,7 +58,7 @@ func _refresh() -> void:
 		Game.bank_gold = 0
 		_done(Lang.t("Du hæver alt dit guld."))))
 
-	# Party Options som i originalen (FRMCITYB.BAS:38-59); kun når man er flere i gruppen.
+	# Party Options as in the original (FRMCITYB.BAS:38-59); only when there are more of you in the party.
 	box.add_child(UI.label("Party Options", 18, UI.GOLD))
 	var prow := UI.hbox(6)
 	box.add_child(prow)
@@ -85,8 +85,8 @@ func _refresh() -> void:
 		line.add_child(UI.button(Lang.t("Hæv"), _take_item.bind(i)))
 
 
-## En række med genstandens ikon (typeikonet, indtil den er identificeret til niveau 2), navn
-## og en Info-knap. Knappen til at indsætte eller hæve lægges bagefter i rækken.
+## A row with the item's icon (the type icon until it is identified to level 2), name
+## and an Info button. The button to deposit or withdraw is added to the row afterwards.
 func _item_row(i: int, where: String) -> HBoxContainer:
 	var c := Game.active_char()
 	var id := String(c[where][i])
@@ -107,8 +107,8 @@ func _item_row(i: int, where: String) -> HBoxContainer:
 	return line
 
 
-## Info om en genstand i tasken eller banken: vises under Misc i karaktervinduet, som i
-## butikken og under Items.
+## Info about an item in the bag or the bank: shown under Misc in the character window, as in
+## the store and under Items.
 func _item_info(i: int, where: String) -> void:
 	var c := Game.active_char()
 	if i >= c[where].size():
@@ -123,7 +123,7 @@ func _value() -> int:
 	return maxi(0, int(amount.text.strip_edges()))
 
 
-## Pool & Deposit: hele gruppens guld på hånden ind på din konto.
+## Pool & Deposit: the whole party's gold on hand into your account.
 func _pool_deposit() -> void:
 	var me := Game.active_char()
 	for m in Game.party:
@@ -132,7 +132,7 @@ func _pool_deposit() -> void:
 	_done(Lang.t("Gruppens guld er sat ind på %ss konto.") % me["name"])
 
 
-## Party Deposit: hver sætter sit eget guld ind på sin egen konto.
+## Party Deposit: each deposits their own gold into their own account.
 func _party_deposit() -> void:
 	for m in Game.party:
 		m["bank_gold"] = int(m["bank_gold"]) + int(m["gold"])
@@ -140,8 +140,8 @@ func _party_deposit() -> void:
 	_done(Lang.t("Alle har sat deres guld i banken."))
 
 
-## Party Pool & Deposit: alle de andres guld, både på hånden og i banken, og dit eget på
-## hånden, ind på din konto.
+## Party Pool & Deposit: all the others' gold, both on hand and in the bank, and your own on
+## hand, into your account.
 func _party_pool_deposit() -> void:
 	var me := Game.active_char()
 	for m in Game.party:

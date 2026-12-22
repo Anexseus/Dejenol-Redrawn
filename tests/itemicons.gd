@@ -1,13 +1,13 @@
 extends SceneTree
-## Egne ikoner pr. genstand (own_art/icons/items): eget ikon fra ID-niveau 2, ellers typens ikon.
-## Kun i Modern UI. Mana-drikke viser kun den blå flaske, når de er identificeret.
+## Own icons per item (own_art/icons/items): own icon from ID level 2, otherwise the type's icon.
+## Only in Modern UI. Mana potions only show the blue bottle when they are identified.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
 	var DBn = root.get_node("DB")
 	var Dp = load("res://scripts/display.gd")
 	var MP = load("res://scripts/mordor_pics.gd")
-	Dp.load_settings()  # før testens egne valg, så en gemt indstilling ikke overskriver dem
+	Dp.load_settings()  # before the test's own choices, so a saved setting does not overwrite them
 	Dp.modern = true
 	DBn.ITEMS["m12"] = {"name": "Testsværd", "itype": 3, "type": "weapon"}
 	DBn.ITEMS["m171"] = {"name": "Testmana", "itype": 23, "type": "mana"}
@@ -27,14 +27,14 @@ func _run() -> void:
 		var good: bool = got == String(c[2])
 		ok = ok and good
 		print(c[0], " generic ", c[1], ": ", got, " ", "OK" if good else "FEJL (ventede " + String(c[2]) + ")")
-	# Klassisk udseende (egne billeder): kun typeikonet.
+	# Classic look (own pictures): only the type icon.
 	Dp.modern = false
 	Dp.own_pics = true
 	var tc = MP.item_icon("m12")
 	var cl: bool = tc != null and tc.resource_path == "res://own_art/icons/type_3.png"
 	ok = ok and cl
 	print("klassisk m12: ", tc.resource_path if tc else "null", " ", "OK" if cl else "FEJL")
-	# Alle 364 billeder kan indlæses.
+	# All 364 pictures can be loaded.
 	var n := 0
 	for f in DirAccess.get_files_at("res://own_art/icons/items"):
 		if f.ends_with(".png"):

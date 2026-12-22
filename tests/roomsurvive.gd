@@ -1,5 +1,5 @@
 extends SceneTree
-## Overlevende monstre bliver i rummet, når man går fra kampen.
+## Surviving monsters stay in the room when you walk away from the fight.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -51,7 +51,7 @@ func _run() -> void:
 	d.room_key = key
 	d._start_combat(mons, false)
 	await _wait(3)
-	# Dræb hele første gruppe, eller én i den eneste gruppe.
+	# Kill the whole first group, or one in the only group.
 	var killed := 0
 	for m in d.combat.monsters:
 		if int(m["grp"]) == 0 and (groups.size() >= 2 or killed == 0):
@@ -66,7 +66,7 @@ func _run() -> void:
 	var tot1 := 0
 	for g in groups: tot0 += int(g[1])
 	for g in again: tot1 += int(g[1])
-	# Alle dræbes og så går man: rummet regnes som ryddet.
+	# All are killed and then you leave: the room counts as cleared.
 	var m2: Array = Gm.monsters_from_groups(again)
 	d.room_key = key
 	d._start_combat(m2, false)

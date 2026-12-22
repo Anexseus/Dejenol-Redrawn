@@ -1,5 +1,5 @@
 extends SceneTree
-## Info for et våben viser skade, pris, niveau og sammenligning med det, man har på.
+## Info for a weapon shows damage, price, level and a comparison with what you wear.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

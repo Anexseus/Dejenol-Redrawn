@@ -1,6 +1,6 @@
 extends SceneTree
-## Hovedmenu, Options (hovedmenu og i spillet) og manualen med controller (UI.pad_ui).
-## Screenshots i /tmp/padmenu_*.png. Kræver ikke originalens data.
+## Main menu, Options (main menu and in the game) and the manual with a controller (UI.pad_ui).
+## Screenshots in /tmp/padmenu_*.png. Does not need the original data.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -28,16 +28,16 @@ func _run() -> void:
 	await _wait(5)
 	Dp.pad_layout = "auto"
 	PadS.layout_pad = true
-	# Spillet kræver Mordor 1.1-data (ellers åbner Options af sig selv); testen lader som om.
+	# The game needs Mordor 1.1 data (otherwise Options opens by itself); the test pretends.
 	root.get_node("DB").mordor_loaded = true
 	Gm.goto("title", {})
 	await _wait(20)
 	var t = main.current
 	var ok := true
 	if t.pad_opts != null:
-		t._close_pad_options()   # åbner selv uden Mordor-data
+		t._close_pad_options()   # opens by itself without Mordor data
 		await _wait(3)
-	# Hovedmenuen beholder sit layout; den valgte knap gløder.
+	# The main menu keeps its layout; the selected button glows.
 	var first: Button = t._entries[0]["btn"]
 	if not first.has_focus():
 		print("FEJL: første knap i hovedmenuen er ikke markeret")
@@ -92,7 +92,7 @@ func _run() -> void:
 		if t.pad_opts != null or not optb.has_focus():
 			print("FEJL: B lukker ikke Options")
 			ok = false
-	# Manualen.
+	# The manual.
 	var MD = load("res://scripts/manual_dialog.gd")
 	MD.open(t)
 	await _wait(6)
@@ -124,7 +124,7 @@ func _run() -> void:
 				md.pad._select(i)
 		await _wait(3)
 		await _shot("manual_combat")
-		# Tabellerne må ikke bryde ord (Gnom/e) — se billedet af karaktersiden.
+		# The tables must not break words (Gnom/e); see the picture of the character page.
 		for i in md.topics.size():
 			if String(md.topics[i]["title"]) in ["Characters", "Karakterer"]:
 				md.pad._select(i)
@@ -139,7 +139,7 @@ func _run() -> void:
 		if is_instance_valid(md) and not md.is_queued_for_deletion():
 			print("FEJL: B lukker ikke manualen")
 			ok = false
-	# Create Character med controller: egen skærm, ◀▶ skifter race, A åbner tastaturet.
+	# Create Character with a controller: its own screen, ◀▶ changes race, A opens the keyboard.
 	t._show_create()
 	await _wait(6)
 	if t.pad_create == null:
@@ -154,7 +154,7 @@ func _run() -> void:
 		if t.race_opt.selected == r0 and t.race_opt.item_count > 1:
 			print("FEJL: ◀▶ skifter ikke race")
 			ok = false
-		t.pad_create.pad._select(0)   # Navn
+		t.pad_create.pad._select(0)   # Name
 		await _wait(2)
 		_key(JOY_BUTTON_A)
 		await _wait(4)
@@ -162,7 +162,7 @@ func _run() -> void:
 			print("FEJL: A åbner ikke skærmtastaturet")
 			ok = false
 		await _shot("keyboard")
-		_key(JOY_BUTTON_A)   # Q (stort, første bogstav)
+		_key(JOY_BUTTON_A)   # Q (upper case, first letter)
 		await _wait(2)
 		_key(JOY_BUTTON_DPAD_RIGHT)
 		await _wait(1)
@@ -181,7 +181,7 @@ func _run() -> void:
 		if t.pad_create != null or t.overlay.visible:
 			print("FEJL: B lukker ikke Create Character")
 			ok = false
-	# Game Options inde i spillet.
+	# Game Options inside the game.
 	var stats := {"str": 17, "int": 16, "wis": 16, "con": 16, "cha": 15, "dex": 17}
 	var c: Dictionary = Gm.create_character("Aldric", root.get_node("DB").RACES.keys()[0], Gm.start_guild(), stats, "good")
 	Gm.party = [c]
@@ -197,7 +197,7 @@ func _run() -> void:
 		print("FEJL: B lukker ikke Game Options")
 		ok = false
 	root.get_tree().paused = false
-	# Unload Character fra controller-menuen (skifter skærm midt i et knaptryk).
+	# Unload Character from the controller menu (changes screen in the middle of a button press).
 	Gm.loaded = "Aldric"
 	Gm.loaded_verified = true
 	Gm.goto("title", {})
@@ -215,7 +215,7 @@ func _run() -> void:
 	if Gm.loaded != "" or main.current == t2 or not is_instance_valid(main.current):
 		print("FEJL: Unload Character med A virkede ikke")
 		ok = false
-	# Load Character med controller: liste, A, kode på tastaturet.
+	# Load Character with a controller: list, A, password on the keyboard.
 	var c2: Dictionary = Gm.create_character("Bryn", root.get_node("DB").RACES.keys()[0], Gm.start_guild(), stats, "good")
 	c2["pw"] = Gm.pw_hash("Q")
 	Gm.roster["Bryn"] = c2
@@ -230,7 +230,7 @@ func _run() -> void:
 		print("FEJL: Load Character fik ikke controller-skærmen")
 		ok = false
 	else:
-		t3.pad_pick.pad._select(1)   # Bryn (alfabetisk efter Aldric)
+		t3.pad_pick.pad._select(1)   # Bryn (alphabetically after Aldric)
 		await _wait(2)
 		await _shot("load")
 		_key(JOY_BUTTON_A)
@@ -295,7 +295,7 @@ func _run() -> void:
 	_key(JOY_BUTTON_B)
 	await _wait(3)
 	U.last_info = {}
-	# Ryd op: ingen indlæst testkarakter til de næste tests.
+	# Clean up: no loaded test character for the next tests.
 	Gm.loaded = ""
 	Gm.loaded_verified = false
 	Gm.remember_loaded("")

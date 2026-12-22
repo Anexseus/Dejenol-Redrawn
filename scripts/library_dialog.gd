@@ -1,11 +1,11 @@
 class_name LibraryDialog
 extends CenterContainer
-## The Library (frmLibrary via OpenDejenol): alt, hvad gildernes eventyrere har skrevet ind om
-## monstre og ting. Fælles for alle karakterer. Kun poster med en grad over 0 vises, og siden
-## fortæller mere, jo bedre monstret eller tingen kendes (Game.lib_monster_text/lib_item_text).
+## The Library (frmLibrary via OpenDejenol): everything the guilds' adventurers have written down about
+## monsters and items. Shared by all characters. Only records with a grade above 0 are shown, and the page
+## tells more the better the monster or item is known (Game.lib_monster_text/lib_item_text).
 
 var mode := "monsters"
-var entries: Array = []   # [navn, nøgle] for den viste liste
+var entries: Array = []   # [name, key] for the shown list
 var search: LineEdit
 var list: ItemList
 var text: RichTextLabel
@@ -65,7 +65,7 @@ func _ready() -> void:
 	list.item_selected.connect(func(i): _show(i))
 	cols.add_child(list)
 	var page := PanelContainer.new()
-	# Pergament som resten af vinduet (det lyse gule felt var for skarpt på hele siden).
+	# Parchment like the rest of the window (the bright yellow box was too harsh on the whole page).
 	var ps := StyleBoxFlat.new()
 	ps.bg_color = Color(0.9, 0.82, 0.64)
 	ps.set_content_margin_all(10)
@@ -76,7 +76,7 @@ func _ready() -> void:
 	cols.add_child(page)
 	var pv := UI.hbox(12)
 	page.add_child(pv)
-	# Billede af monstret (eller tingen) ved siden af teksten.
+	# Picture of the monster (or the item) next to the text.
 	pic = TextureRect.new()
 	pic.custom_minimum_size = Vector2(180, 180)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -117,7 +117,7 @@ func set_mode(m: String) -> void:
 	_fill()
 
 
-## Alle poster med en grad, sorteret efter navn (FRMLIBRA.BAS: "If IdLevel Then AddItem").
+## All records with a grade, sorted by name (FRMLIBRA.BAS: "If IdLevel Then AddItem").
 static func known_entries(kind: String) -> Array:
 	var out := []
 	if kind == "monsters":
@@ -173,7 +173,7 @@ func _show(i: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if pad != null:
-		return   # PadBuilding styrer controlleren
+		return   # PadBuilding handles the controller
 	var jb := event as InputEventJoypadButton
 	if jb != null and jb.pressed:
 		match jb.button_index:
@@ -200,7 +200,7 @@ func _input(event: InputEvent) -> void:
 		close()
 
 
-# --- Controller (UI.pad_ui): som bygningerne, monstre og ting som faner ------------------
+# --- Controller (UI.pad_ui): like the buildings, monsters and items as tabs ------------------
 
 var pad: PadBuilding
 

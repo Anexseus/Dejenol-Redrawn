@@ -1,5 +1,5 @@
 extends SceneTree
-## The Library: billede af monstret og en roligere baggrund.
+## The Library: picture of the monster and a calmer background.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

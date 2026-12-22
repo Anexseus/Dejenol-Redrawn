@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Tågeslør, der langsomt driver hen over dungeon-billedet.
+// Fog veil that slowly drifts across the dungeon picture.
 
 uniform vec3 tint : source_color = vec3(0.84, 0.86, 0.90);
 uniform float strength = 0.3;

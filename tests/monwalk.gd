@@ -23,12 +23,13 @@ func ok(c: bool, what: String) -> void:
 
 func _run() -> void:
 	M = load("res://scripts/monster_sprites_3d.gd")
-	for ref in [219, 4, 49, 196, 195, 217, 1, 158, 50, 348]:
+	for ref in [219, 4, 49, 196, 195, 217, 1, 158, 50, 348, 0, 2, 3, 5, 48, 82, 115, 135, 153, 154, 155,
+			156, 157, 218, 245, 246, 247, 275, 330, 331, 363, 390]:
 		var n := []
 		for a in M.FULL_ANIMS:
 			n.append(M.frames("m%d" % ref, a).size())
 		ok(n == [6, 8, 8, 8, 4, 12], "m%d has all frames %s" % [ref, n])
-	ok(not M.can_walk("m245") and M.frame_ms("m245", "idle") == 180, "monsters without walk pictures are unchanged")
+	ok(not M.can_walk("m9999") and M.frame_ms("m9999", "idle") == 180, "monsters without walk pictures are unchanged")
 	var world := Node3D.new()
 	root.add_child(world)
 	var rig := Node3D.new()

@@ -1,5 +1,5 @@
 extends SceneTree
-## Dobbeltklik på udstyr tager det af; de 23 level 1-monstre har deres egen figur.
+## Double-clicking equipment takes it off; the 23 level 1 monsters have their own figure.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -52,7 +52,7 @@ func _run() -> void:
 	for s in DBn.SLOTS:
 		if String(a.get(s, "")) == wid: still = true
 	print("efter dobbeltklik: stadig på ", still, " taske ", a["bag"].size())
-	# Drop spørger først
+	# Drop asks first
 	sh._set_otab("items"); await _wait(3)
 	var brow := -1
 	for i in sh.item_rows.size():

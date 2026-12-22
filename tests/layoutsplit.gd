@@ -1,5 +1,5 @@
 extends SceneTree
-## Vinduespositioner gemmes hver for sig for klassisk og Modern UI.
+## Window positions are saved separately for classic and Modern UI.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -33,7 +33,7 @@ func _run() -> void:
 	print("window ", key)
 	WL._apply(w, [0.1, 0.1, 0.4, 0.4])
 	WL._store(w)
-	# Modern: standard, flyt et andet sted hen.
+	# Modern: default, move it somewhere else.
 	Dp.set_modern(true)
 	Gm.goto("town", {})
 	await _wait(15)

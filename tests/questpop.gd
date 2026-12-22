@@ -1,5 +1,5 @@
 extends SceneTree
-## Ny quest efter Make Level: egen QUEST-popup efter MAKE LEVEL.
+## New quest after Make Level: its own QUEST popup after MAKE LEVEL.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

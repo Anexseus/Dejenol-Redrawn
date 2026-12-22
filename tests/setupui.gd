@@ -1,5 +1,5 @@
 extends SceneTree
-## Options: "From Installer…" pakker Mordor-data og Mordor II-billeder ud af installerne.
+## Options: "From Installer…" unpacks Mordor data and Mordor II pictures from the installers.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -22,7 +22,7 @@ func _run() -> void:
 		await _wait(10)
 	await _wait(5)
 	print("after data: ", t.mordor_status.text if is_instance_valid(t.mordor_status) else "(redrawn)", " path ", t.path_edit.text if is_instance_valid(t.path_edit) else "")
-	# Billedimporten kører i sin egen tråd og tegner titlen igen bagefter.
+	# The picture import runs in its own thread and redraws the title afterwards.
 	ms = Time.get_ticks_msec()
 	while main.current == t and Time.get_ticks_msec() - ms < 120000:
 		await _wait(10)

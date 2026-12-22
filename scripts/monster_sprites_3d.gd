@@ -1,13 +1,13 @@
 extends Node3D
-## Monstrene som animerede figurer i 3D-gangen under kamp (moddens egne billeder i
-## res://own_art/monsters). Et monster med sin egen mappe, m<ref>/m<ref>_<animation>_<nr>.png
-## (ref = monstrets plads i originalens tabel), bruger den; ellers bruges typens figur,
-## monster_<type>_<animation>_<nr>.png. Én figur pr. monstergruppe,
-## højst fire. Typer uden billeder vises ikke her, kun i kampvinduet som før.
-## Hænger på dungeon.rig (feltets midte, drejer med gruppen), så figurerne står foran kameraet.
+## The monsters as animated figures in the 3D corridor during combat (the mod's own pictures in
+## res://own_art/monsters). A monster with its own folder, m<ref>/m<ref>_<animation>_<nr>.png
+## (ref = the monster's place in the original's table), uses it; otherwise the type's figure is used,
+## monster_<type>_<animation>_<nr>.png. One figure per monster group,
+## at most four. Types without pictures are not shown here, only in the combat window as before.
+## Hangs on dungeon.rig (the middle of the square, turns with the party), so the figures stand in front of the camera.
 
 const DIR := "res://own_art/monsters"
-const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms pr. billede
+const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms per frame
 ## Monsters with walk pictures have more frames per animation, so each one is shown for a shorter time.
 const FULL_ANIMS := {"idle": 120, "walk_forward": 60, "walk_side": 60, "attack": 70, "hit": 80, "death": 110}
 ## The wall ahead is only 1 m from the middle of the square. With the camera in its usual place there
@@ -27,16 +27,16 @@ const WALK_IN := 1.6          # m/s towards the party
 const WALK_FAR := 4.2         # m: from farther away it is just there, like monsters that cannot walk
 const WALK_HOLD := 3.0        # s: the longest time the next round waits for it
 const MAX_GROUPS := 4
-const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
+const HEIGHT := 1.3           # a medium-sized figure (msize 2) in meters
 const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
-const FLOOR_Y := -1.0         # rig ligger i øjenhøjde (dungeon.EYE)
+const FLOOR_Y := -1.0         # rig is at eye height (dungeon.EYE)
 const MIN_FALL := 0.4         # a dead body never gets smaller than this part of its size
 const SHADOW := 0.85          # how dark the shadow on the floor is
-const BASE_PX := 8            # figurens fødder står så mange pixels over billedets underkant
+const BASE_PX := 8            # the figure's feet stand this many pixels above the bottom edge of the picture
 
 static var _frames := {}      # "type:anim" -> Array[Texture2D]
 
-var combat: Node             # kampvinduet (combat.gd)
+var combat: Node             # the combat window (combat.gd)
 var _was_on := false
 var _rig_seen := false       # is _rig_last valid?
 var _rig_last := Transform3D()
@@ -46,7 +46,7 @@ var _lag := Vector3.ZERO     # how far the walking monsters are behind their pla
 var _groups := {}            # grp -> {sprite, art, anim, t, frame, hp, alive, gone}
 
 
-## Billederne til en figur. `art` er "t<type>" (typens figur) eller "m<ref>" (monstrets egen).
+## The pictures for a figure. `art` is "t<type>" (the type's figure) or "m<ref>" (the monster's own).
 static func frames(art: String, anim: String) -> Array:
 	var key := "%s:%s" % [art, anim]
 	if _frames.has(key):
@@ -65,11 +65,11 @@ static func frames(art: String, anim: String) -> Array:
 	return out
 
 
-static var _half := {}   # art -> halv bredde i pixels fra billedets midte (det synlige motiv)
+static var _half := {}   # art -> half width in pixels from the picture's middle (the visible subject)
 
 
-## Hvor bredt figurens motiv faktisk er: fra billedets midte ud til den yderste synlige pixel
-## (i alle idle-billederne). Brede væsner som edderkopper fylder hele billedet.
+## How wide the figure's subject actually is: from the picture's middle out to the outermost visible pixel
+## (in all the idle pictures). Wide creatures like spiders fill the whole picture.
 static func half_px(art: String) -> float:
 	if _half.has(art):
 		return _half[art]
@@ -92,8 +92,8 @@ static func half_px(art: String) -> float:
 	return hw
 
 
-## Typer, hvor typens figur kun passer til nogle af monstrene: navnet skal indeholde et af
-## ordene (fx er dyrenes figur en bjørn, så en Giant Owl får ingen figur, før den får sin egen).
+## Types where the type's figure only fits some of the monsters: the name must contain one of
+## the words (for example the animals' figure is a bear, so a Giant Owl gets no figure until it gets its own).
 const TYPE_FITS := {
 	1: ["Ooze", "Slime", "Goo", "Muck", "Mire", "Clean", "Jubilex", "Mold", "Jelly", "Pudding", "Fungus"],
 	4: ["Mist", "Air", "Wisp", "Wind", "Vapor", "Cloud"],
@@ -108,7 +108,7 @@ const TYPE_FITS := {
 }
 
 
-## Passer typens figur til monstret?
+## Does the type's figure fit the monster?
 static func type_fits(m: Dictionary) -> bool:
 	var t := int(m.get("mtype", -1))
 	if not TYPE_FITS.has(t):
@@ -120,12 +120,12 @@ static func type_fits(m: Dictionary) -> bool:
 	return false
 
 
-## Er monstret endnu ikke genkendt (tåge, eller gruppen tror, det er et andet monster)?
+## Is the monster not recognised yet (fog, or the party thinks it is another monster)?
 static func unidentified(m: Dictionary) -> bool:
 	return bool(m.get("fogged", false)) or (m.has("shown") and String(m["shown"]) != String(m["name"]))
 
 
-## Det monster, gruppen tror, den ser (opslag på navnet), eller {}.
+## The monster the party thinks it sees (looked up by name), or {}.
 static func shown_monster(m: Dictionary) -> Dictionary:
 	var nm := String(m.get("shown", ""))
 	for t in Game.monster_table():
@@ -134,10 +134,10 @@ static func shown_monster(m: Dictionary) -> Dictionary:
 	return {}
 
 
-## Hvilken figur et monster får: dets egen, typens (hvis den passer), eller "" (ingen figur).
-## Ikke genkendt: i tåge typens generelle figur. Tror gruppen, det er et andet monster, vises
-## det monsters figur (eller typens, hvis den passer til navnet), så billedet passer til navnet
-## og ikke afslører, hvad det virkelig er (før: en Kæmperavn kunne stå som en bjørn).
+## Which figure a monster gets: its own, the type's (if it fits), or "" (no figure).
+## Not recognised: in fog the type's general figure. If the party thinks it is another monster,
+## that monster's figure is shown (or the type's, if it fits the name), so the picture fits the name
+## and does not give away what it really is (before: a Kæmperavn could show as a bear).
 static func art_for(m: Dictionary) -> String:
 	if unidentified(m):
 		var tt := int(m.get("mtype", -1))
@@ -192,8 +192,8 @@ func _update(delta: float) -> void:
 			_after_fight(delta)
 		return
 	if not _was_on:
-		# Ny kamp: rester fra den forrige (fx døde, der var ved at blegne) fjernes, ellers kunne
-		# en ny gruppe arve den gamle, usynlige figur.
+		# New fight: leftovers from the previous one (for example dead ones that were fading) are removed, otherwise
+		# a new group could inherit the old, invisible figure.
 		_was_on = true
 		_rig_seen = false
 		_lag = Vector3.ZERO
@@ -206,7 +206,7 @@ func _update(delta: float) -> void:
 	_hide_close()
 
 
-## Kampen er slut: grupper, der blev dræbt i sidste slag, når at falde om; resten forsvinder.
+## The fight is over: groups killed in the last strike get to fall over; the rest disappear.
 func _after_fight(delta: float) -> void:
 	if combat == null or not Display.monsters3d:
 		clear()
@@ -223,7 +223,7 @@ func _after_fight(delta: float) -> void:
 					elif bool(m.get("joined", false)):
 						joined = true
 			if dead and joined:
-				# Gruppen sluttede sig til jer: den går bare, den dør ikke.
+				# The group joined you: it just leaves, it does not die.
 				(st["sprite"] as Node).queue_free()
 				_groups.erase(g)
 				continue
@@ -239,8 +239,8 @@ func _after_fight(delta: float) -> void:
 			_animate(st, delta)
 
 
-## En fastgjort figur, som man har drejet sig væk fra, kan komme til at stå lige foran eller bag
-## kameraet; så skjules den i stedet for at fylde hele billedet.
+## A pinned figure you have turned away from can end up right in front of or behind
+## the camera; then it is hidden instead of filling the whole picture.
 func _hide_close() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -411,9 +411,9 @@ func clear() -> void:
 	_groups.clear()
 
 
-## Hvilke grupper der står i kampen, og hvad der er sket med dem siden sidst.
-## Hvilken monstergruppe (grp) står der, hvor man klikker i 3D-billedet (koordinater i
-## SubViewport'en)? -1 hvis ingen. Den forreste figur vinder, hvis to overlapper.
+## Which groups are in the fight, and what has happened to them since last time.
+## Which monster group (grp) stands where you click in the 3D picture (coordinates in
+## the SubViewport)? -1 if none. The front figure wins if two overlap.
 func group_at(at: Vector2, cam: Camera3D) -> int:
 	var best := -1
 	var best_d := INF
@@ -464,7 +464,7 @@ func _sync() -> void:
 			info[g]["alive"] += 1
 	var shown: Array = []
 	for g in order:
-		# En gruppe, der er gået med jer, forsvinder med det samme (ingen dødsanimation).
+		# A group that has gone with you disappears right away (no death animation).
 		if String(info[g]["art"]) != "" and (int(info[g]["alive"]) > 0
 				or (_groups.has(g) and int(info[g]["joined"]) == 0)):
 			shown.append(g)
@@ -479,12 +479,12 @@ func _sync() -> void:
 		var g: int = shown[i]
 		var d: Dictionary = info[g]
 		if _groups.has(g) and String(_groups[g]["anim"]) == "death" and int(d["alive"]) > 0:
-			# Gruppen lever (igen): start forfra med en frisk figur.
+			# The group is alive (again): start over with a fresh figure.
 			(_groups[g]["sprite"] as Node).queue_free()
 			_groups.erase(g)
 		var stood: Sprite3D = null
 		if _groups.has(g) and String(_groups[g]["art"]) != String(d["art"]):
-			# Genkendt (eller ikke længere): skift til den rigtige figur.
+			# Recognised (or no longer): switch to the right figure.
 			stood = _groups[g]["sprite"]
 			_groups.erase(g)
 		if not _groups.has(g):
@@ -498,8 +498,8 @@ func _sync() -> void:
 				spr.global_position = stood.global_position
 				spr.scale = stood.scale
 			stood.queue_free()
-		# Levende monstre, der kan angribe, står foran gruppen og følger med, når man drejer.
-		# Døde og fredelige bliver stående, hvor de er, i gangen.
+		# Living monsters that can attack stand in front of the party and follow along when you turn.
+		# The dead and peaceful stay where they are in the corridor.
 		var follow := int(d["alive"]) > 0 and (bool(combat.hostile) or bool(combat.fighting))
 		var from := to_local(spr.global_position)
 		var starts := follow and spr.get_parent() != self
@@ -510,13 +510,13 @@ func _sync() -> void:
 			_stop_walk(st)
 			_pin(spr, true)
 		if spr.get_parent() == self:
-			# Side om side på tværs af feltet; hver anden lidt længere tilbage. Placeres, før en
-			# figur evt. fastgøres i gangen, så den står på gulvet og ikke svæver i øjenhøjde.
+			# Side by side across the square; every other one a little further back. Placed before a
+			# figure is pinned in the corridor, so it stands on the floor and does not float at eye height.
 			var lay: Array = layout[i]
 			spr.scale = Vector3.ONE * float(lay[1])
-			# Næsten samme dybde for alle, så størrelserne kan sammenlignes (hver anden 0,15 m
-			# længere tilbage). Alle skal stå inde i feltet: væggen foran står 1 m fremme, og en
-			# figur bag den blev skjult.
+			# Almost the same depth for all, so the sizes can be compared (every other one 0.15 m
+			# further back). All must stand inside the square: the wall in front is 1 m ahead, and a
+			# figure behind it was hidden.
 			spr.position = Vector3(float(lay[0]), FLOOR_Y, -STAND - (0.15 if i % 2 == 1 else 0.0))
 			if follow and can_walk(String(d["art"])):
 				if starts:
@@ -537,10 +537,10 @@ func _sync() -> void:
 		st["alive"] = int(d["alive"])
 
 
-## Side om side på tværs af feltet, inden for væggene (de står 1 m ude til hver side).
-## Hver figur får plads efter sit motivs faktiske bredde; er der ikke plads til alle, gøres de
-## mindre. Returnerer [x, skala] for hver gruppe.
-const ROOM_W := 1.9   # lidt luft til væggene
+## Side by side across the square, within the walls (they are 1 m out to each side).
+## Each figure gets room by its subject's actual width; if there is not room for all, they are made
+## smaller. Returns [x, scale] for each group.
+const ROOM_W := 1.9   # a little air to the walls
 
 
 func _layout(shown: Array, info: Dictionary) -> Array:
@@ -558,7 +558,7 @@ func _layout(shown: Array, info: Dictionary) -> Array:
 	var out: Array = []
 	if n == 1:
 		return [[0.0, s]]
-	# Er der luft til overs, fordeles den mellem figurerne.
+	# If there is air left over, it is shared between the figures.
 	var gap := (ROOM_W - total * s) / float(n - 1) if total * s < ROOM_W else 0.0
 	var x := -ROOM_W / 2.0
 	for i in n:
@@ -568,7 +568,7 @@ func _layout(shown: Array, info: Dictionary) -> Array:
 	return out
 
 
-## Fastgør figuren i gangen (flyttes fra kameraets rig til verdenen) eller lad den følge med igen.
+## Pin the figure in the corridor (moved from the camera's rig to the world) or let it follow along again.
 func _pin(spr: Sprite3D, fixed: bool) -> void:
 	var world := get_parent().get_parent() if get_parent() != null else null
 	if fixed and spr.get_parent() == self and world != null:
@@ -622,8 +622,8 @@ static func feet_px(art: String) -> Array:
 
 static var _shadow_tex: Texture2D
 
-## Blød, mørk skygge fladt på gulvet under figuren, så den står på gulvet og ikke ser ud til
-## at svæve. Hænger på figuren og følger med, også når den fastgøres i gangen.
+## Soft, dark shadow flat on the floor under the figure, so it stands on the floor and does not seem
+## to float. Hangs on the figure and follows along, also when it is pinned in the corridor.
 func _make_shadow(spr: Sprite3D, art: String) -> MeshInstance3D:
 	if _shadow_tex == null:
 		var gr := Gradient.new()
@@ -647,13 +647,13 @@ func _make_shadow(spr: Sprite3D, art: String) -> MeshInstance3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_texture = _shadow_tex
 	mat.albedo_color = Color(0, 0, 0, SHADOW)
-	mat.render_priority = -1          # tegnes før figuren, så den ikke dækker fødderne
+	mat.render_priority = -1          # drawn before the figure so it does not cover the feet
 	q.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.rotation_degrees = Vector3(-90, 0, 0)
-	mi.position = Vector3(float(feet[0]) * spr.pixel_size, 0.02, 0)   # lidt over gulvet, ellers skjuler gulvet den
+	mi.position = Vector3(float(feet[0]) * spr.pixel_size, 0.02, 0)   # a little above the floor, otherwise the floor hides it
 	spr.add_child(mi)
 	return mi
 
@@ -690,11 +690,11 @@ func _animate(st: Dictionary, delta: float) -> void:
 				f = f % fr.size()
 			"death":
 				f = fr.size() - 1
-				# Den døde bliver liggende et øjeblik og blegner så bort.
+				# The dead one lies for a moment and then fades away.
 				st["gone"] = float(st["gone"]) + delta
 				var spr: Sprite3D = st["sprite"]
 				spr.modulate.a = clampf(1.0 - (float(st["gone"]) - 1.2) / 0.8, 0.0, 1.0)
-				# Skyggen forsvinder, når figuren falder om, og er væk, når den er blegnet.
+				# The shadow disappears when the figure falls over, and is gone when it has faded.
 				var sh: MeshInstance3D = st.get("shadow")
 				if sh != null:
 					var mat: StandardMaterial3D = (sh.mesh as QuadMesh).material
@@ -774,25 +774,25 @@ func _show(st: Dictionary) -> void:
 		(st["sprite"] as Sprite3D).texture = fr[clampi(int(st["frame"]), 0, fr.size() - 1)]
 
 
-# --- Slash-effekt ---------------------------------------------------------
-## Et lysende hug hen over figuren, hver gang gruppen mister hits (vores eget, ikke i originalen).
-## Egne animerede billeder går forud: own_art/fx/slash_<variant>_<billede>.png (fx 4 varianter
-## med 6 billeder hver: sværdhug, fladt hug, kløer og et blåt magisk hug). Findes ingen, tegnes
-## to hug med kode, som før (et enkelt billede, der vokser og blegner).
+# --- Slash effect ---------------------------------------------------------
+## A glowing slash across the figure every time the group loses hits (our own, not in the original).
+## Our own animated pictures come first: own_art/fx/slash_<variant>_<frame>.png (for example 4 variants
+## with 6 frames each: sword slash, flat slash, claws and a blue magic slash). If none exist,
+## two slashes are drawn with code, as before (a single picture that grows and fades).
 
 const SLASH_PX := 192
-const SLASH_TIME := 0.32     # sekunder i alt for det kode-tegnede hug
-const SLASH_FRAME_MS := 55   # ms pr. billede i de animerede hug
-static var _slash_tex: Array = []   # Array af varianter; hver er en Array[Texture2D] med billeder
+const SLASH_TIME := 0.32     # seconds in total for the code-drawn slash
+const SLASH_FRAME_MS := 55   # ms per frame in the animated slashes
+static var _slash_tex: Array = []   # Array of variants; each is an Array[Texture2D] with frames
 
 
 const SLASH_DIR := "res://own_art/fx"
 
-## Hvilke varianter der passer til hvilken slags slag (passer kun, når der er 4 varianter).
+## Which variants fit which kind of strike (only fits when there are 4 variants).
 const SLASH_KIND := {"weapon": [0, 1], "claw": [2], "magic": [3]}
 
 
-## Returnerer en Array af varianter, hver en Array[Texture2D] med billederne i rækkefølge.
+## Returns an Array of variants, each an Array[Texture2D] with the frames in order.
 static func slash_textures() -> Array:
 	if not _slash_tex.is_empty():
 		return _slash_tex
@@ -806,7 +806,7 @@ static func slash_textures() -> Array:
 			if t != null:
 				fr.append(_black_to_alpha(t))
 		if fr.is_empty():
-			# Ældre navngivning: ét billede pr. variant (slash_0.png …).
+			# Older naming: one picture per variant (slash_0.png …).
 			var one := "%s/slash_%d.png" % [SLASH_DIR, v]
 			if ResourceLoader.exists(one):
 				var t1 := load(one) as Texture2D
@@ -821,7 +821,7 @@ static func slash_textures() -> Array:
 	return _slash_tex
 
 
-## Vælger en variant efter slagets art ("weapon", "claw", "magic"); ellers tilfældigt.
+## Picks a variant by the kind of strike ("weapon", "claw", "magic"); otherwise random.
 static func slash_variant(kind: String) -> int:
 	var n := slash_textures().size()
 	if n >= 4 and SLASH_KIND.has(kind):
@@ -832,9 +832,9 @@ static func slash_variant(kind: String) -> int:
 	return randi() % n
 
 
-## ChatGPT laver hugget på sort baggrund (gennemsigtighed giver fejl i billedet). Er billedet
-## helt uigennemsigtigt, bliver lysstyrken til gennemsigtighed: sort forsvinder, gløden bliver
-## halvgennemsigtig og kernen fast, og farven trækkes op igen, så den ikke bliver mørk.
+## ChatGPT makes the slash on a black background (transparency gives errors in the picture). If the picture is
+## fully opaque, the brightness becomes transparency: black disappears, the glow becomes
+## semi-transparent and the core solid, and the colour is pulled up again so it does not get dark.
 static func _black_to_alpha(t: Texture2D) -> Texture2D:
 	var img := t.get_image()
 	if img == null:
@@ -855,7 +855,7 @@ static func _black_to_alpha(t: Texture2D) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## Buen ligger skråt fra øverst til højre ned mod nederst til venstre. Variant 1 er fladere.
+## The arc runs diagonally from the top right down toward the bottom left. Variant 1 is flatter.
 static func _slash_image(variant: int) -> Image:
 	var n := SLASH_PX
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -873,7 +873,7 @@ static func _slash_image(variant: int) -> Image:
 			var t := (ang - a0) / (a1 - a0)
 			if t < 0.0 or t > 1.0:
 				continue
-			# Tykkest lidt efter midten, spids i begge ender.
+			# Thickest a little after the middle, pointed at both ends.
 			var w := width * pow(sin(PI * t), 0.7) * (0.6 + 0.4 * t)
 			var dist := absf(d.length() - radius)
 			if w <= 0.01:
@@ -888,8 +888,8 @@ static func _slash_image(variant: int) -> Image:
 	return img
 
 
-## Hvert slag, der giver skade, får sit eget hug - også dræbende slag, hvor kampen slutter i
-## samme øjeblik. Flere slag i samme runde kommer kort efter hinanden, så de kan ses hver for sig.
+## Every strike that does damage gets its own slash, also killing strikes where the fight ends in
+## the same moment. Several strikes in the same round come shortly after each other, so they can be seen one by one.
 func _on_hurt(grp: int, kind: String = "") -> void:
 	if not Display.slash_fx or not Display.monsters3d or not _groups.has(grp):
 		return
@@ -914,16 +914,16 @@ func _slash(st: Dictionary, kind: String = "") -> void:
 	sl.flip_h = randf() < 0.5
 	sl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sl.shaded = false
-	sl.no_depth_test = true          # altid oven på figuren
+	sl.no_depth_test = true          # always on top of the figure
 	sl.render_priority = 10
 	sl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	# Omtrent figurens størrelse, midt på motivet (figuren er løftet med offset).
+	# About the figure's size, in the middle of the subject (the figure is raised with offset).
 	sl.pixel_size = spr.pixel_size * 256.0 / float(sl.texture.get_width()) * 0.8
 	sl.position = Vector3(randf_range(-0.08, 0.08), (128 - BASE_PX) * spr.pixel_size + randf_range(-0.05, 0.1), 0.05)
 	spr.add_child(sl)
 	var tw := sl.create_tween()
 	if fr.size() > 1:
-		# Animeret hug: billederne vises efter hinanden, og billederne selv blegner til sidst.
+		# Animated slash: the frames are shown one after another, and the frames themselves fade at the end.
 		for i in range(1, fr.size()):
 			tw.tween_interval(SLASH_FRAME_MS / 1000.0)
 			tw.tween_callback(_set_tex.bind(sl, fr[i]))
@@ -933,7 +933,7 @@ func _slash(st: Dictionary, kind: String = "") -> void:
 		tw.tween_property(sl, "scale", Vector3(1.0, 1.0, 1.0), SLASH_TIME * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(sl, "modulate:a", 0.0, SLASH_TIME * 0.75).set_ease(Tween.EASE_IN)
 	tw.tween_callback(sl.queue_free)
-	# Figuren blinker kort lyst, når den bliver ramt.
+	# The figure flashes bright briefly when it is hit.
 	var base: Color = Color(0.92, 0.86, 0.8)
 	spr.modulate = Color(1.6, 1.4, 1.3)
 	var tf := spr.create_tween()

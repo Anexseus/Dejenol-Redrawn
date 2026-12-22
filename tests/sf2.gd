@@ -1,6 +1,6 @@
 extends SceneTree
-## SoundFont-afspilleren uden originalens data: GeneralUser GS læses, og et lille MIDI-nummer
-## (lavet her) bliver til stereo-lyd med de rigtige toner og kanalvolumen.
+## The SoundFont player without the original data: GeneralUser GS is read, and a small MIDI track
+## (made here) becomes stereo audio with the right notes and channel volume.
 var fails := 0
 
 
@@ -23,7 +23,7 @@ static func _vl(v: int) -> PackedByteArray:
 	return out
 
 
-## Type 0, 480 ticks pr. fjerdedel, 120 bpm: events = [[delta, bytes...], ...]
+## Type 0, 480 ticks per quarter note, 120 bpm: events = [[delta, bytes...], ...]
 static func _midi(events: Array) -> PackedByteArray:
 	var trk := PackedByteArray()
 	for e in events:
@@ -40,7 +40,7 @@ static func _midi(events: Array) -> PackedByteArray:
 	return b
 
 
-## Den kraftigste frekvens i et stykke af lyden (simpel DFT over et område).
+## The strongest frequency in a piece of the sound (simple DFT over a range).
 static func _peak_freq(st: AudioStreamWAV, from_s: float, lo: float, hi: float) -> float:
 	var rate := st.mix_rate
 	var n := 4096
@@ -80,7 +80,7 @@ func _run() -> void:
 	check(not sf.voices(0, 0, 60, 100).is_empty(), "klaveret har zoner til C4")
 	check(SoundFont2.concave(0.0) == 0.0 and SoundFont2.concave(1.0) == 1.0, "konkav kurve 0..1")
 
-	# Fløjte (73), A4 (440 Hz) i 1 s, så CC7 ned til 20, A4 igen; til sidst lilletromme.
+	# Flute (73), A4 (440 Hz) for 1 s, then CC7 down to 20, A4 again; finally snare drum.
 	var ev := [
 		[0, 0xC0, 73], [0, 0xB0, 7, 120], [0, 0x90, 69, 100], [960, 0x80, 69, 0],
 		[480, 0xB0, 7, 20], [0, 0x90, 69, 100], [960, 0x80, 69, 0],

@@ -1,13 +1,13 @@
 extends Control
-## Gildehallen som i originalen (frmCityGuild): man besøger et gilde fra listen og ser dets
-## GuildMaster, evnekrav og hilsen, og kan så melde sig ind (Join) eller skifte til det
-## (Re-Acquaint), stige i niveau og læse gildets log.
+## The guild hall as in the original (frmCityGuild): you visit a guild from the list and see its
+## GuildMaster, stat requirements and greeting, and can then join (Join) or switch to it
+## (Re-Acquaint), gain a level and read the guild's log.
 
 var sheets: Sheets
 var msg_label: Label
 var gold_label: Label
 var body: VBoxContainer
-## Det gilde, man står i. Starter altid på karakterens aktuelle gilde.
+## The guild you are in. Always starts at the character's current guild.
 var visited := ""
 var listed: Array = []
 var guild_list: ItemList
@@ -78,7 +78,7 @@ func _draw() -> void:
 	var right := UI.vbox(6)
 	cols.add_child(UI.expand(right))
 
-	# GuildMaster og evnekrav
+	# GuildMaster and stat requirements
 	left.add_child(_maroon("GuildMaster"))
 	left.add_child(UI.field(Game.guildmaster_text(g, c), 400))
 	left.add_child(_maroon("Stats Required"))
@@ -109,7 +109,7 @@ func _draw() -> void:
 	gl.custom_minimum_size.y = 48
 	left.add_child(gl)
 
-	# Knapperne
+	# The buttons
 	var bgrid := GridContainer.new()
 	bgrid.columns = 2
 	bgrid.add_theme_constant_override("h_separation", 8)
@@ -127,7 +127,7 @@ func _draw() -> void:
 	join.disabled = is_current or refused
 	bgrid.add_child(join)
 	bgrid.add_child(UI.access(UI.button("Read Guild Log", _read_log, 200), "r"))
-	# The Library ligger i gilderne, som i originalen (FRMCTYG.BAS:170-171).
+	# The Library is in the guilds, as in the original (FRMCTYG.BAS:170-171).
 	bgrid.add_child(UI.access(UI.button("Library", func(): LibraryDialog.open(self), 200), "l"))
 	if Game.quest_text(c) != "" and Game.is_pinned(c) and is_current:
 		left.add_child(UI.button("Forfeit Quest", func():
@@ -135,7 +135,7 @@ func _draw() -> void:
 			Game.save_game()
 			_draw(), 200))
 
-	# Gildelisten: de gilder, racen og alignment må komme i, med niveau for dem man er i.
+	# The guild list: the guilds the race and alignment may join, with the level for those you are in.
 	right.add_child(_maroon("Guilds"))
 	guild_list = ItemList.new()
 	guild_list.custom_minimum_size = Vector2(240, 230)
@@ -154,7 +154,7 @@ func _draw() -> void:
 		if levels.has(gid):
 			nm += " (%d)" % int(c["level"] if gid == c["guild"] else levels[gid])
 		guild_list.add_item(nm)
-	# Et klik på en guild besøger den med det samme (ingen Visit-knap).
+	# A click on a guild visits it right away (no Visit button).
 	var vi := listed.find(visited)
 	if vi >= 0:
 		guild_list.select(vi)
@@ -169,7 +169,7 @@ func _draw() -> void:
 	body.add_child(bottom)
 	gold_label = UI.label("%s – Gold: %s   Bank: %s" % [c["name"], Game.fmt(Game.gold), Game.fmt(Game.bank_gold)], 14)
 	bottom.add_child(gold_label)
-	# Beskeden får sin egen linje og ombrydes, så fx hele quest-teksten kan læses.
+	# The message gets its own line and wraps, so for example the whole quest text can be read.
 	msg_label = UI.label("", 14, UI.GOOD)
 	msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg_label.custom_minimum_size.x = 300
@@ -193,7 +193,7 @@ func _visit() -> void:
 	if g == visited:
 		return
 	visited = g
-	# Med piletasterne: listen beholder fokus, når skærmen tegnes om.
+	# With the arrow keys: the list keeps focus when the screen is redrawn.
 	_list_focus = guild_list.has_focus()
 	_draw()
 
@@ -220,7 +220,7 @@ func _make_level() -> void:
 		Game.guild_log_add(String(c["guild"]), "%s has made level %d." % [c["name"], c["level"]])
 		var boxes := [["MAKE LEVEL", "Congratulations!\nYou are now Level %d!" % c["level"]]]
 		boxes.append_array(Game.claim_mastership(c))
-		# Ny quest fra gildet: sin egen popup, så den ikke kun står i beskedlinjen.
+		# New quest from the guild: its own popup, so it is not only in the message line.
 		if Game.quest_text(c) != "":
 			var q: Dictionary = c["quest"]
 			var how := Lang.t("Dræb monstret et sted i dybet.") if String(q.get("type", "")) == "monster" \
@@ -232,8 +232,8 @@ func _make_level() -> void:
 	_draw()
 
 
-## cmdJoin_Click: advarsel under niveau 10, spørgsmålet (med pris, hvis man allerede er i et
-## andet gilde end det aktuelle), forbandet udstyr, betaling, og så er gildet det aktuelle.
+## cmdJoin_Click: warning below level 10, the question (with price if you are already in a
+## guild other than the current one), cursed equipment, payment, and then the guild is the current one.
 func _join() -> void:
 	var c := Game.active_char()
 	var g := visited
@@ -285,7 +285,7 @@ func _do_join(c: Dictionary, g: String, cost: int) -> void:
 	_draw()
 
 
-## Flere beskedbokse efter hinanden (kun én ad gangen må være åben).
+## Several message boxes after each other (only one may be open at a time).
 func _popup_chain(boxes: Array) -> void:
 	if boxes.is_empty():
 		return
@@ -312,7 +312,7 @@ func _popup(title: String, text: String) -> void:
 	UI.popup_dialog(dlg)
 
 
-## F-tasterne og Ctrl+bogstav skifter faneblad, som i byen.
+## The F keys and Ctrl+letter change tabs, as in town.
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k != null and k.pressed and not k.echo and sheets != null and sheets.handle_key(k):
@@ -325,7 +325,7 @@ func pad_tabs() -> Array:
 	return [["guilds", "Guilds"]]
 
 
-## Controlleren starter på det gilde, karakteren er med i.
+## The controller starts on the guild the character is in.
 func pad_start_key(_tab: String) -> Variant:
 	return String(Game.active_char().get("guild", ""))
 

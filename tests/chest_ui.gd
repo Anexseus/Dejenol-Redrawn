@@ -1,5 +1,5 @@
 extends SceneTree
-## Monstre som figurer i 3D-gangen (own_art/monsters): idle, angreb, slag og død.
+## Monsters as figures in the 3D corridor (own_art/monsters): idle, attack, hit and death.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -23,7 +23,7 @@ func _run() -> void:
 	Gm.depth = 1
 	var L: Dictionary = Levels.get_level(1, DBn.MAPS, Gm.level_seed(1), DBn.MAX_DEPTH)
 	Gm.pos = L["up"][0]
-	# et almindeligt felt uden trapper o.l.
+	# an ordinary square without stairs and the like
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for t in 200:
 		var q: Vector2i = Levels.random_floor(L, rng)

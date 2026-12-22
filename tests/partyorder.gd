@@ -1,5 +1,5 @@
 extends SceneTree
-## Træk en karakters navn i Party Information for at ændre gruppens rækkefølge.
+## Drag a character's name in Party Information to change the party order.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

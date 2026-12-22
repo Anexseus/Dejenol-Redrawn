@@ -1,5 +1,5 @@
 extends SceneTree
-## Confinement: én rullebjælke, død ledsager kan ikke sælges, knapperne skæres ikke af.
+## Confinement: one scroll bar, a dead companion cannot be sold, the buttons are not cut off.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

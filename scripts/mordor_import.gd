@@ -1,24 +1,24 @@
 class_name MordorImport
 extends RefCounted
-## Læser genstande og monstre fra spillerens egen kopi af Mordor v1.1
-## (MDATA3.MDR og MDATA5.MDR) og omsætter dem til Dybets Labyrints regler.
-## Intet af originalens indhold følger med spillet: data læses lokalt og
-## gemmes kun i brugerens egen user://-mappe.
+## Reads items and monsters from the player's own copy of Mordor v1.1
+## (MDATA3.MDR and MDATA5.MDR) and converts them to this game's rules.
+## None of the original's content comes with the game: data is read locally and
+## only saved in the user's own user:// folder.
 ##
-## Filformatet (Visual Basic 3, poster af fast længde):
-##   Hver post starter med en 2-byte længde og navnet, derefter tal-felter.
-##   Genstande: 125 bytes pr. post. Monstre: 160 bytes pr. post.
+## The file format (Visual Basic 3, fixed-length records):
+##   Each record starts with a 2-byte length and the name, then number fields.
+##   Items: 125 bytes per record. Monsters: 160 bytes per record.
 const CACHE_VERSION := 35
 
 const ITEM_RECORD := 125
 const MONSTER_RECORD := 160
 const CACHE_PATH := "user://mordor_data.json"
-## De fem datafiler, spillet læser, og en kopi af dem i brugermappen. Kopien bruges kun, når
-## cachen er forældet (efter en opdatering), og den mappe, dataene blev læst fra, er væk.
+## The five data files the game reads, and a copy of them in the user folder. The copy is only used when
+## the cache is stale (after an update), and the folder the data was read from is gone.
 const DATA_FILES := ["MDATA1.MDR", "MDATA2.MDR", "MDATA3.MDR", "MDATA5.MDR", "MDATA11.MDR"]
 const KEEP_DIR := "user://mordor_kopi"
 
-# Mordors gilder i bitmasken: 0 Nomad, 1 Warrior, 2 Paladin, 3 Ninja, 4 Villain,
+# Mordor's guilds in the bitmask: 0 Nomad, 1 Warrior, 2 Paladin, 3 Ninja, 4 Villain,
 # 5 Seeker, 6 Thief, 7 Scavenger, 8 Mage, 9 Sorcerer, 10 Wizard, 11 Healer
 const GUILD_BITS := {
 	"warrior": [0, 1, 2],
@@ -27,7 +27,7 @@ const GUILD_BITS := {
 	"mage": [8, 9, 10],
 }
 
-# Genstandstyper i Mordor -> (plads, dansk betegnelse)
+# Item types in Mordor -> (slot, Danish name)
 const ITEM_TYPES := {
 	0: ["weapon", "Kamphænder"], 1: ["weapon", "Dolk"], 2: ["weapon", "Kors"],
 	3: ["weapon", "Sværd"], 4: ["weapon", "Stav"], 5: ["weapon", "Stridskølle"],
@@ -43,31 +43,31 @@ const ITEM_TYPES := {
 	32: ["misc", "Genstand"], 33: ["misc", "Genstand"], 34: ["misc", "Gildemærke"],
 }
 
-# Monstertyper -> tegnestil og farve
+# Monster types -> drawing style and colour
 const MONSTER_TYPES := {
 	0: ["humanoid", Color(0.5, 0.55, 0.35)],   # Humanoid
-	1: ["blob", Color(0.35, 0.75, 0.3)],       # Slim
-	2: ["humanoid", Color(0.7, 0.15, 0.12)],   # Dæmon
-	3: ["flyer", Color(0.55, 0.2, 0.2)],       # Djævel
-	4: ["ghost", Color(0.6, 0.75, 0.95)],      # Elementar
-	5: ["beast", Color(0.4, 0.55, 0.3)],       # Krybdyr
-	6: ["flyer", Color(0.75, 0.3, 0.15)],      # Drage
-	7: ["beast", Color(0.5, 0.38, 0.25)],      # Dyr
-	8: ["spider", Color(0.3, 0.25, 0.2)],      # Insekt
-	9: ["ghost", Color(0.8, 0.8, 0.72)],       # Udød
-	10: ["beast", Color(0.25, 0.45, 0.55)],    # Vandvæsen
-	11: ["humanoid", Color(0.6, 0.5, 0.4)],    # Kæmpe
-	12: ["beast", Color(0.65, 0.5, 0.7)],      # Mytisk
-	13: ["beast", Color(0.45, 0.35, 0.3)],     # Varulv
-	14: ["humanoid", Color(0.3, 0.28, 0.3)],   # Tyv
-	15: ["humanoid", Color(0.35, 0.3, 0.6)],   # Magiker
-	16: ["humanoid", Color(0.6, 0.55, 0.5)],   # Kriger
-	17: ["blob", Color(0.3, 0.55, 0.2)],       # Plante
+	1: ["blob", Color(0.35, 0.75, 0.3)],       # Slime
+	2: ["humanoid", Color(0.7, 0.15, 0.12)],   # Demon
+	3: ["flyer", Color(0.55, 0.2, 0.2)],       # Devil
+	4: ["ghost", Color(0.6, 0.75, 0.95)],      # Elemental
+	5: ["beast", Color(0.4, 0.55, 0.3)],       # Reptile
+	6: ["flyer", Color(0.75, 0.3, 0.15)],      # Dragon
+	7: ["beast", Color(0.5, 0.38, 0.25)],      # Animal
+	8: ["spider", Color(0.3, 0.25, 0.2)],      # Insect
+	9: ["ghost", Color(0.8, 0.8, 0.72)],       # Undead
+	10: ["beast", Color(0.25, 0.45, 0.55)],    # Water creature
+	11: ["humanoid", Color(0.6, 0.5, 0.4)],    # Giant
+	12: ["beast", Color(0.65, 0.5, 0.7)],      # Mythical
+	13: ["beast", Color(0.45, 0.35, 0.3)],     # Lycanthrope
+	14: ["humanoid", Color(0.3, 0.28, 0.3)],   # Thief
+	15: ["humanoid", Color(0.35, 0.3, 0.6)],   # Mage
+	16: ["humanoid", Color(0.6, 0.55, 0.5)],   # Warrior
+	17: ["blob", Color(0.3, 0.55, 0.2)],       # Plant
 }
 const BIG_TYPES := [6, 11, 12]
 
 
-## Find datafilerne i en mappe (eller dens DATA-undermappe), uanset store/små bogstaver.
+## Find the data files in a folder (or its DATA subfolder), regardless of upper/lower case.
 static func find_file(folder: String, file_name: String) -> String:
 	for sub in ["", "DATA", "data", "Data"]:
 		var dir_path := folder.path_join(sub) if sub != "" else folder
@@ -112,33 +112,33 @@ static func parse_items(b: PackedByteArray) -> Array:
 			"mult": b.decode_float(p + 36),
 			"hands": b.decode_s16(p + 44),
 			"swings": b.decode_s16(p + 18),
-			# Brugsniveau; guild-niveauet i Info er dette gange en guild-faktor.
+			# Use level; the guild level in Info is this times a guild factor.
 			"use": b.decode_s16(p + 34),
-			# Tilladte alignments: bit 0 U(naligned), 1 G, 2 N, 3 E.
+			# Allowed alignments: bit 0 U(naligned), 1 G, 2 N, 3 E.
 			"aligns": b.decode_s16(p + 40),
 			"charges": b.decode_s32(p + 26),
-			# Brug: SpecialType, besværgelsens Id og niveau (OpenDejenol MdrLoader).
+			# Use: SpecialType, the spell's Id and level (OpenDejenol MdrLoader).
 			"special": b.decode_s16(p + 20),
 			"spellid": b.decode_s16(p + 24),
 			"spellidx": b.decode_s16(p + 22),
 			"spelllvl": b.decode_s16(p + 82) if p + 84 <= o + ITEM_RECORD else 0,
 			"rid": b.decode_s16(p),
 			"type": b.decode_s16(p + 46),
-			# Evner (bit 0 Levitate, 1 Invisible, 2 Protect, 3 See Invisible, 4 Critical Hit,
-			# 5 Backstab) og modstandskræfter (bit = modstandstype), MdrLoader.
+			# Abilities (bit 0 Levitate, 1 Invisible, 2 Protect, 3 See Invisible, 4 Critical Hit,
+			# 5 Backstab) and resistances (bit = resistance type), MdrLoader.
 			"iabil": b.decode_u32(p + 14),
 			"resfl": b.decode_u32(p + 48),
 			"req": [],
 			"mods": [],
 		}
-		# Krav og ændringer til evnerne (Str, Int, Wis, Con, Cha, Dex), som i originalens Info.
+		# Requirements and changes to the stats (Str, Int, Wis, Con, Cha, Dex), as in the original's Info.
 		if p + 78 <= o + ITEM_RECORD:
 			for k in 6:
 				it["req"].append(b.decode_s16(p + 52 + 2 * k))
 				it["mods"].append(b.decode_s16(p + 66 + 2 * k))
 			if p + 82 <= o + ITEM_RECORD:
 				it["cursed"] = b.decode_s16(p + 80)
-			# ClassRestricted (MdrLoader): kun det nuværende gilde tæller.
+			# ClassRestricted (MdrLoader): only the current guild counts.
 			if p + 86 <= o + ITEM_RECORD:
 				it["classr"] = b.decode_s16(p + 84)
 		if (int(it["price"]) == 0 and int(it["type"]) != 34) or it["name"] == "" or not ITEM_TYPES.has(int(it["type"])):
@@ -168,30 +168,30 @@ static func parse_monsters(b: PackedByteArray) -> Array:
 			"pic": b.decode_s16(p + 10),
 			"level": b.decode_s16(p + 14),
 			"dmg": b.decode_s16(p + 74),
-			# Originalens kampværdier: guild-niveau (p+74), styrke og skadesmodifikator.
+			# The original's combat values: guild level (p+74), strength and damage modifier.
 			"str": b.decode_s16(p + 76),
 			"dammod": b.decode_float(p + 92),
 			"resist": [],
 			"type": b.decode_s16(p + 90),
-			# Skat: chance (%) for Container, Box og Chest, i originalens rækkefølge,
-			# en bitmaske over de fælder (0 = ingen fælde, 1-10) monstret bruger,
-			# og chancen for at beholderen er magisk låst.
+			# Treasure: chance (%) for Container, Box and Chest, in the original's order,
+			# a bitmask of the traps (0 = no trap, 1-10) the monster uses,
+			# and the chance that the container is magically locked.
 			"chance": [b.decode_s16(p + 54), b.decode_s16(p + 56), b.decode_s16(p + 58)],
 			"traps": b.decode_s16(p + 70),
 			"lock": b.decode_s16(p + 12),
-			# Alignment: 0 = God, 1 = Neutral, 2 = Ond.
+			# Alignment: 0 = Good, 1 = Neutral, 2 = Evil.
 			"align": b.decode_s16(p + 62),
-			# Højst så mange monstre i én gruppe (fx 12 Slaves, 1 Goblin Lord).
+			# At most this many monsters in one group (for example 12 Slaves, 1 Goblin Lord).
 			"maxn": b.decode_s16(p + 64),
 		}
-		# Til prisen i Confinement: summen af modstande og antal særlige evner.
+		# For the price in Confinement: the sum of resistances and the number of special abilities.
 		var res := 0
 		for k in 12:
 			res += maxi(0, b.decode_s16(p + 16 + 2 * k))
 		m["res"] = res
 		for k in 12:
 			m["resist"].append(clampi(b.decode_s16(p + 16 + 2 * k), 0, 100))
-		# Særlige evner; gift (bit 0) og tyveri (bit 13) prissættes for sig.
+		# Special abilities; poison (bit 0) and theft (bit 13) are priced separately.
 		var bits := 0
 		for off in [40, 44, 48]:
 			var v := b.decode_u16(p + off)
@@ -213,11 +213,11 @@ static func parse_monsters(b: PackedByteArray) -> Array:
 			m["itemch"] = b.decode_s16(p + 132)
 		m["boxes"] = [b.decode_s16(p + 54), b.decode_s16(p + 56), b.decode_s16(p + 58), b.decode_s16(p + 60)]
 		m["aflags"] = b.decode_u32(p + 44)
-		# Til Confinement, forveksling og genopfyldning (OpenDejenol MdrLoader).
+		# For Confinement, mix-ups and refilling (OpenDejenol MdrLoader).
 		m["sflags"] = b.decode_s32(p + 48)
 		m["mchance"] = b.decode_s16(p + 52)
 		m["sub"] = b.decode_s16(p + 124) if p + 126 <= o + MONSTER_RECORD else -1
-		# Hvem der følger med i de andre grupper (CompanionType, SpawnMode, CompanionId, CompanionSubtype).
+		# Who comes along in the other groups (CompanionType, SpawnMode, CompanionId, CompanionSubtype).
 		m["ctype"] = b.decode_s16(p + 96)
 		m["cmode"] = b.decode_s16(p + 98)
 		m["cid"] = b.decode_s16(p + 100)
@@ -236,8 +236,8 @@ static func parse_monsters(b: PackedByteArray) -> Array:
 	return out
 
 
-## Racer (poster 7-15) og gilder (poster 16-27) i MDATA1.MDR, 260 bytes pr. post.
-## Evner i Mordors rækkefølge: Styrke, Intelligens, Visdom, Udholdenhed, Karisma, Smidighed.
+## Races (records 7-15) and guilds (records 16-27) in MDATA1.MDR, 260 bytes per record.
+## Stats in Mordor's order: Strength, Intelligence, Wisdom, Constitution, Charisma, Dexterity.
 const STAT_ORDER := ["str", "int", "wis", "con", "cha", "dex"]
 const RACE_RECORD := 260
 
@@ -262,7 +262,7 @@ static func parse_races(b: PackedByteArray) -> Array:
 		for k in 6:
 			mins[STAT_ORDER[k]] = b.decode_s16(p + 2 * k)
 			maxs[STAT_ORDER[k]] = b.decode_s16(p + 14 + 2 * k)
-		# Evnepoint ved oprettelse, maks. alder og tilladte alignments (1=G, 2=N, 4=E).
+		# Stat points at creation, max age and allowed alignments (1=G, 2=N, 4=E).
 		var resist := []
 		for k in 11:
 			resist.append(b.decode_s16(p + 28 + 2 * k))
@@ -291,7 +291,7 @@ static func parse_guilds(b: PackedByteArray) -> Array:
 		var abil := []
 		for k in 7:
 			abil.append(b.decode_float(p + 30 + 4 * k))
-		# Feltrækkefølgen er fra OpenDejenols MdrLoader.LoadGuilds (originalens T5584).
+		# The field order is from OpenDejenol's MdrLoader.LoadGuilds (the original's T5584).
 		out.append({"name": nm, "bit": i - 16, "hp": b.decode_s16(p), "ml": b.decode_s16(p + 2),
 			"mh": b.decode_s16(p + 4), "expf": b.decode_float(p + 6),
 			"req": req, "classes": classes, "caps": caps, "abil": abil, "align": b.decode_s16(p + 26),
@@ -302,7 +302,7 @@ static func parse_guilds(b: PackedByteArray) -> Array:
 	return out
 
 
-## Besværgelser i MDATA2.MDR, 75 bytes pr. post.
+## Spells in MDATA2.MDR, 75 bytes per record.
 static func parse_spells(b: PackedByteArray) -> Array:
 	var out := []
 	var seen := {}
@@ -336,12 +336,12 @@ static func parse_spells(b: PackedByteArray) -> Array:
 	return out
 
 
-## Dungeon-kort i MDATA11.MDR, 20 bytes pr. post.
-## Første tal = antal niveauer, derefter én post pr. niveau med startpostens nummer.
-## Hver celle er et VB-Currency-tal (64 bit / 10000) brugt som bitfelt:
-##  0 væg mod øst, 1 væg mod syd, 2 dør øst, 3 dør syd, 4 hemmelig dør øst,
-##  5 hemmelig dør syd, 12 trappe op, 13 trappe ned, 14 teleporter,
-##  17 drejefelt, 19 massiv klippe, 21 faldskakt.
+## Dungeon maps in MDATA11.MDR, 20 bytes per record.
+## First number = number of levels, then one record per level with the start record's number.
+## Each cell is a VB Currency number (64 bit / 10000) used as a bit field:
+##  0 wall to the east, 1 wall to the south, 2 door east, 3 door south, 4 secret door east,
+##  5 secret door south, 12 stairs up, 13 stairs down, 14 teleporter,
+##  17 rotator, 19 solid rock, 21 chute.
 static func parse_maps(b: PackedByteArray) -> Array:
 	var out := []
 	if b.size() < 40:
@@ -363,8 +363,8 @@ static func parse_maps(b: PackedByteArray) -> Array:
 		for k in w * h:
 			cells.append(int(b.decode_s64(20 * (start + 1 + k) + 2) / 10000))
 			areas.append(b.decode_s16(20 * (start + 1 + k)))
-		# Rum-poster: post nr. id+1 efter cellerne beskriver rum nr. id.
-		# Felt 3 er monsteret, der har hule i rummet (0 = ingen).
+		# Room records: record no. id+1 after the cells describes room no. id.
+		# Field 3 is the monster that has its lair in the room (0 = none).
 		var area_count := b.decode_s16(o + 6)
 		var lairs := {}
 		var masks := {}
@@ -375,7 +375,7 @@ static func parse_maps(b: PackedByteArray) -> Array:
 			var mid := b.decode_s16(ao + 4)
 			if mid > 0 and mid < 1000:
 				lairs[str(a - 1)] = mid
-			# Hvilke monsterklasser kan komme i rummet (SpawnMask).
+			# Which monster classes can come in the room (SpawnMask).
 			masks[str(a - 1)] = b.decode_s32(ao)
 		var ext := start + 1 + w * h
 		var tele := []
@@ -403,7 +403,7 @@ static func parse_maps(b: PackedByteArray) -> Array:
 	return out
 
 
-# --- Omsætning til spillets egne regler ---------------------------------
+# --- Conversion to the game's own rules ---------------------------------
 
 const GUILD_INFO := {
 	"Nomad": {"atk": 2, "role": "warrior", "caster": "", "da": "Nomade"},
@@ -434,10 +434,10 @@ static func convert_race(raw: Dictionary) -> Dictionary:
 		"size": int(raw.get("size", 1)), "expf": float(raw.get("expf", 0.0)), "idx": int(raw.get("idx", 0))}
 
 
-## Hvilke besværgelser et gilde kan lære, og på hvilket niveau.
-## Mordor gemmer et tal pr. besværgelsesklasse: 0 = aldrig, 1 = hurtigst.
-## Hvilke besværgelser et gilde kan lære, og fra hvilket guild-niveau (FRMCHAR3.BAS via
-## OpenDejenol): spell-niveau × klassens rate <= guild-niveau / 2 + 0,5, og højst klassens loft.
+## Which spells a guild can learn, and at which level.
+## Mordor stores a number per spell class: 0 = never, 1 = fastest.
+## Which spells a guild can learn, and from which guild level (FRMCHAR3.BAS via
+## OpenDejenol): spell level × the class's rate <= guild level / 2 + 0.5, and at most the class's cap.
 static func _guild_spells(raw_guild: Dictionary, spells: Dictionary) -> Dictionary:
 	var out := {}
 	var classes: Array = raw_guild["classes"]
@@ -477,14 +477,14 @@ static func convert_guild(raw: Dictionary, spells: Dictionary) -> Dictionary:
 		"min": req, "desc": desc + ".", "role": info["role"], "bit": raw["bit"],
 		"xp_factor": 1.0, "spells": learn, "mordor": true,
 		"align": clampi(int(raw.get("align", 7)), 1, 7),
-		# Originalens tal (MDATA1), brugt af reglerne i game.gd.
+		# The original's numbers (MDATA1), used by the rules in game.gd.
 		"ah": int(raw["hp"]), "ml": int(raw.get("ml", 25)), "mh": int(raw.get("mh", 2)),
 		"expf": float(raw.get("expf", 10.0)), "abil": raw.get("abil", []), "quest": int(raw.get("quest", 15)),
 		"rate": raw.get("classes", []), "caps": raw.get("caps", []), "gold": int(raw.get("gold", 0)),
 		"usef": float(raw.get("usef", 1.0)), "attpl": float(raw.get("attpl", 0.0)),
 		"defpl": float(raw.get("defpl", 0.0)), "admax": int(raw.get("admax", 999)),
 		"adevery": float(raw.get("adevery", 1.0)),
-		# Hvilke racer gildet optager (bit = racens nummer i MDATA1), og alle seks krav.
+		# Which races the guild accepts (bit = the race's number in MDATA1), and all six requirements.
 		"racemask": int(raw.get("racemask", 511)), "req6": raw.get("req", {})}
 
 
@@ -492,13 +492,13 @@ static func convert_spell(raw: Dictionary) -> Dictionary:
 	var cls := int(raw["class"])
 	var nm := String(raw["name"])
 	var sp := {"name": nm, "level": int(raw["level"]), "mclass": cls,
-		# Spell Damage Formula: Base og Power, fx Firebolt(10/1).
+		# Spell Damage Formula: Base and Power, for example Firebolt(10/1).
 		"base": maxi(1, int(raw["base"])), "power": maxi(1, int(raw["extra"]) + 1),
 		"mp": maxi(1, roundi(int(raw["mana"]) / 5.0)), "mordor": true, "u4": int(raw["mana"]),
 		"rec": int(raw.get("rec", 0)), "resist": int(raw.get("resist", -1)),
 		"special": int(raw["extra"]), "dmg2": int(raw["base"]),
-		# Originalens rækkevidde: Damage1 = antal grupper, AffectGroup = højst så mange monstre
-		# i hver gruppe, Effect (100 = alt eller intet, 75-99 = kun én monsterklasse).
+		# The original's reach: Damage1 = number of groups, AffectGroup = at most this many monsters
+		# in each group, Effect (100 = all or nothing, 75-99 = only one monster class).
 		"ngroups": int(raw["area"]), "pergroup": int(raw["dice"]), "effect": int(raw.get("target", 0))}
 	var n_dice := maxi(1, roundi(int(raw["dice"]) / 2.0))
 	if cls <= 6:
@@ -527,7 +527,7 @@ static func convert_spell(raw: Dictionary) -> Dictionary:
 	if cls == 9 and eff == 7:
 		return {}
 	if cls == 7:
-		# Charm-besværgelserne: virker som skade, men det, de ville have dræbt, slutter sig til jer.
+		# The charm spells: work like damage, but what they would have killed joins you.
 		sp["type"] = "charm"
 		sp["mtype"] = eff - 75 if eff >= 75 else -1
 		sp["dice"] = [n_dice, 6, roundi(int(raw["base"]) / 5.0)]
@@ -555,21 +555,21 @@ static func convert_spell(raw: Dictionary) -> Dictionary:
 	elif cls == 17:
 		sp["type"] = "protect"
 	elif cls == 10 and (nm.to_lower().contains("feather") or nm.to_lower().contains("levitate")):
-		# Svæv over grubber, kviksand, vand og faldskakte.
+		# Float over pits, quicksand, water and chutes.
 		sp["type"] = "levitate_all" if nm.to_lower().begins_with("mass") else "levitate"
 	elif nm.to_lower() == "set sanctuary":
 		sp["type"] = "set_sanctuary"
 	elif nm.to_lower() == "sanctuary":
 		sp["type"] = "sanctuary"
 	elif nm.to_lower().contains("opening"):
-		# Charm of Opening: åbner magisk låste kister.
+		# Charm of Opening: opens magically locked chests.
 		sp["type"] = "unlock"
 	else:
 		return {}
 	return sp
 
 
-# --- Omsætning af genstande og monstre ------------------------------------
+# --- Conversion of items and monsters ------------------------------------
 
 static func _guilds_for(mask: int) -> Array:
 	var out := []
@@ -581,7 +581,7 @@ static func _guilds_for(mask: int) -> Array:
 	return out
 
 
-## Originalens priser bruges direkte (fx Bronze Sword 350, Copper Helm 75).
+## The original's prices are used directly (for example Bronze Sword 350, Copper Helm 75).
 static func _price(raw: int) -> int:
 	return maxi(1, raw)
 
@@ -600,7 +600,7 @@ static func convert_item(raw: Dictionary) -> Dictionary:
 		"mordor": true,
 	}
 	it["mask"] = int(raw["guilds"]) & 4095
-	# Til Info-visningen: originalens egne tal.
+	# For the Info view: the original's own numbers.
 	it["raw_atk"] = atk
 	it["raw_def"] = def
 	it["mult"] = float(raw["mult"])
@@ -616,7 +616,7 @@ static func convert_item(raw: Dictionary) -> Dictionary:
 	it["resfl"] = int(raw.get("resfl", 0)) & 2047
 	it["rid"] = int(raw.get("rid", 0))
 	it["cursed_flag"] = int(raw.get("cursed", 0)) != 0
-	# Forbandelse 2 (Ball and Chain m.fl.) tager sig selv på ved fund (Loot.cs AttachesItself).
+	# Curse 2 (Ball and Chain and others) puts itself on when found (Loot.cs AttachesItself).
 	it["cursed_type"] = int(raw.get("cursed", 0))
 	it["classr"] = int(raw.get("classr", 0))
 	it["aligns"] = int(raw.get("aligns", 1)) & 15
@@ -657,8 +657,8 @@ static func convert_item(raw: Dictionary) -> Dictionary:
 			if hit != 0:
 				it["hit"] = hit
 		"potion":
-			# Som i originalen: eliksirer virker gennem deres besværgelse og ladninger
-			# (fx Potion of Healing = Minor Heal på niveau 15, 3 ladninger) eller SpecialType.
+			# As in the original: potions work through their spell and charges
+			# (for example Potion of Healing = Minor Heal at level 15, 3 charges) or SpecialType.
 			it["type"] = "misc"
 			it["guilds"] = []
 		_:
@@ -696,7 +696,7 @@ static func convert_monster(raw: Dictionary) -> Dictionary:
 		"align": clampi(int(raw.get("align", 1)), 0, 2),
 		"maxn": clampi(int(raw.get("maxn", 3)), 1, 20),
 		"price": companion_price(raw),
-		# Originalens skala (bruges af kampformlerne fra dejenol.com).
+		# The original's scale (used by the combat formulas from dejenol.com).
 		"matk": maxi(0, int(raw["atk"])),
 		"mdef": maxi(0, int(raw["def"])),
 		"hp_avg": maxi(1, int(raw["hp"])),
@@ -732,10 +732,10 @@ static func convert_monster(raw: Dictionary) -> Dictionary:
 	}
 
 
-## Prisen i Confinement & Holding. Tilpasset efter syv priser fra originalen
-## (Kobold 49.216, Gredlan Rogue 57.586, Giant Owl 70.421, Black Bear 75.000,
-## Giant Centipede 107.871, Giant Spider 109.163, Clean-Up 272.431): grundpris plus
-## tillæg for livspoint, angreb, forsvar, modstande og særlige evner.
+## The price in Confinement & Holding. Fitted to seven prices from the original
+## (Kobold 49,216, Gredlan Rogue 57,586, Giant Owl 70,421, Black Bear 75,000,
+## Giant Centipede 107,871, Giant Spider 109,163, Clean-Up 272,431): base price plus
+## extra for hit points, attack, defense, resistances and special abilities.
 static func companion_price(raw: Dictionary) -> int:
 	var v := 5152 + 646 * int(raw["hp"]) + 1548 * maxi(0, int(raw["atk"])) \
 		+ 872 * maxi(0, int(raw["def"])) + 278 * int(raw.get("res", 0)) \
@@ -743,7 +743,7 @@ static func companion_price(raw: Dictionary) -> int:
 	return maxi(1000, v)
 
 
-## Hvilket af spillets dybder hører et Mordor-niveau til?
+## Which of the game's depths does a Mordor level belong to?
 static func depth_for_level(lv: int) -> int:
 	if lv <= 2:
 		return 1
@@ -754,7 +754,7 @@ static func depth_for_level(lv: int) -> int:
 	return 4
 
 
-## Læs en Mordor-mappe. Returnerer {"ok", "msg", "data"}.
+## Read a Mordor folder. Returns {"ok", "msg", "data"}.
 static func import_folder(folder: String) -> Dictionary:
 	var paths := {}
 	for f in DATA_FILES:
@@ -806,9 +806,9 @@ static func save_cache(data: Dictionary) -> void:
 	keep_copy(String(data.get("source", "")))
 
 
-## Læg en kopi af datafilerne i brugermappen, så dataene kan læses igen efter en opdatering,
-## selv om den oprindelige mappe er flyttet eller slettet. Kopien bliver på spillerens egen
-## maskine. Gør intet, hvis mappen ikke findes, eller filerne allerede er kopieret.
+## Put a copy of the data files in the user folder, so the data can be read again after an update,
+## even if the original folder has been moved or deleted. The copy stays on the player's own
+## machine. Does nothing if the folder does not exist, or the files are already copied.
 static func keep_copy(folder: String) -> void:
 	if folder == "":
 		return
@@ -845,11 +845,11 @@ static func load_cache() -> Dictionary:
 	var out := _from_json(parsed)
 	var source := String(parsed.get("source", ""))
 	if not out.is_empty():
-		# Ældre installationer har ingen kopi endnu: lav den, mens mappen stadig findes.
+		# Older installations have no copy yet: make it while the folder still exists.
 		keep_copy(source)
 		return out
-	# Gammel cache fra en tidligere version: indlæs Mordor-mappen igen af sig selv. Er mappen
-	# væk, bruges kopien i brugermappen (kilden står stadig som den oprindelige mappe).
+	# Old cache from an earlier version: load the Mordor folder again by itself. If the folder is
+	# gone, the copy in the user folder is used (the source is still listed as the original folder).
 	var result := {}
 	if source != "":
 		result = import_folder(source)
@@ -870,7 +870,7 @@ static func clear_cache() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CACHE_PATH))
 
 
-# JSON kender ikke Color, så farver gemmes som tekst og tal som decimaltal.
+# JSON does not know Color, so colours are saved as text and numbers as decimals.
 static func _to_json(data: Dictionary) -> Dictionary:
 	var out := data.duplicate(true)
 	for m in out.get("monster_list", []):

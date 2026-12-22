@@ -1,6 +1,6 @@
 extends SceneTree
-## Egne buffers pr. karakter: højreklik i spellbogen -> Set Buffer, tal 1-0 bruger dem (også i
-## kamp med Shift), og klik på en monsterfigur vælger gruppen.
+## Own buffers per character: right-click in the spell book -> Set Buffer, numbers 1-0 use them (also in
+## combat with Shift), and clicking a monster figure selects the group.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -28,7 +28,7 @@ func _run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _wait(5)
-	# Et gilde med besværgelser, på højt niveau.
+	# A guild with spells, at a high level.
 	var guild := ""
 	for g in DBn.GUILDS:
 		var types := []
@@ -45,11 +45,11 @@ func _run() -> void:
 	Gm.party = [a, b]; Gm.roster = {"Ann": a, "Bo": b}; Gm.active = 0
 	var spells: Array = Gm.spells_for(a)
 	print("gilde ", guild, " besværgelser ", spells.size())
-	# Gamle karakterer: bufferne fyldes med de genveje, de havde før.
+	# Old characters: the buffers are filled with the shortcuts they had before.
 	var bufs: Array = Gm.buffers_of(a)
 	_check(bufs.size() == 10 and String(bufs[0].get("kind", "")) == "spell", "gamle karakterer får standard-buffers")
 	_check(Gm.buffers_of(b).size() == 10, "anden karakter har sine egne ti")
-	# En helbredelse (kan kastes uden for kamp) og en kampbesværgelse.
+	# A heal (can be cast outside combat) and a combat spell.
 	var heal := ""; var dmg := ""
 	for sid in spells:
 		var t := String(DBn.SPELLS[sid].get("type", ""))
@@ -97,15 +97,15 @@ func _run() -> void:
 	sh._set_tab("buffers")
 	await _wait(3)
 	root.get_texture().get_image().save_png("/tmp/buf_tab.png")
-	# Tal 3 (uden Shift) uden for kamp: kaster heal.
+	# Number 3 (without Shift) outside combat: casts heal.
 	b["hp"] = 1
 	var mp0 := int(a["mp"])
 	await _key(KEY_3)
 	await _wait(5)
 	_check(int(a["mp"]) < mp0, "tast 3 kaster buffer 3 (MP %d -> %d)" % [mp0, int(a["mp"])])
-	# Tom buffer giver en besked.
+	# An empty buffer gives a message.
 	await _key(KEY_9)
-	# Kamp
+	# Combat
 	var picks := []
 	for i in DBn.MONSTER_LIST.size():
 		var nm := String(DBn.MONSTER_LIST[i]["name"])
@@ -126,7 +126,7 @@ func _run() -> void:
 	_check(int(cb.target_grp) == 1, "tast 2 i kamp vælger gruppe 2")
 	await _key(KEY_1, true)
 	_check(cb.orders.has(0) and String(cb.orders[0].get("spell", "")) == dmg, "Shift+1 i kamp: Ann kaster buffer 1")
-	# Klik på figuren længst til højre.
+	# Click the figure farthest to the right.
 	var m3 = d.m3d
 	print("figurer: ", m3._groups.size())
 	var svc: SubViewportContainer = d.sub.get_parent()
@@ -138,7 +138,7 @@ func _run() -> void:
 		svc.gui_input.emit(e)
 		await _wait(2)
 		_check(int(cb.target_grp) == int(g), "klik på figur %d vælger gruppe %d (fik %d)" % [g, g, int(cb.target_grp)])
-	# Klik på gruppens linje.
+	# Click the group's line.
 	cb.group_list.meta_clicked.emit("1")
 	await _wait(2)
 	_check(int(cb.target_grp) == 1, "klik på linje 2 vælger gruppe 2")

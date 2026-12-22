@@ -1,5 +1,5 @@
 extends SceneTree
-## Manualen: åbnes i hovedmenu, by og dybet; søgning og tabeller.
+## The manual: opens in the main menu, town and the dungeon; search and tables.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

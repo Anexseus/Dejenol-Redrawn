@@ -1,5 +1,5 @@
 extends SceneTree
-## Koordinater, når musen er over automappet.
+## Coordinates when the mouse is over the automap.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -27,7 +27,7 @@ func _run() -> void:
 	await _wait(10)
 	var d = main.get_child(main.get_child_count() - 1)
 	var am = d.automap
-	# Musen over spillerens eget felt: koordinaterne skal være de samme som i Dungeon-vinduet.
+	# The mouse over the player's own square: the coordinates must be the same as in the Dungeon window.
 	var g: Dictionary = am._grid
 	var at: Vector2 = Vector2(g["origin"]) + (Vector2(Gm.pos) + Vector2(0.5, 0.5)) * float(g["cs"])
 	var ev := InputEventMouseMotion.new()

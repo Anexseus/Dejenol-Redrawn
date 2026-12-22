@@ -24,6 +24,6 @@ func _ready() -> void:
 
 func _home() -> void:
 	Game.depth = 0
-	# Gruppen kommer hjem fra dybet: hvilen (og dens alder), butikkens nye varer og et båret lig
-	# til morguen hører med, som når man går op ad trappen.
+	# The party comes home from the dungeon: the rest (and its aging), the store's new goods and a carried body
+	# to the morgue are included, as when you walk up the stairs.
 	Game.goto("town", {"msg": Lang.t("Hele byen fejrer jeres sejr!"), "from_dungeon": true})

@@ -1,7 +1,7 @@
 extends SceneTree
-## Sprogskift med controller (Options > Andet > Sprog, ◀▶) i hovedmenuen og i byen: skærmen
-## bygges om uden fejl, og spillet kører videre. Kræver ikke originalens data.
-## (ci_tests.sh fanger SCRIPT ERROR i loggen; før rettelsen kom en fejl fra PadBuilding._input.)
+## Language change with a controller (Options > Other > Language, ◀▶) in the main menu and in town: the screen
+## is rebuilt without errors, and the game keeps running. Does not need the original data.
+## (ci_tests.sh catches SCRIPT ERROR in the log; before the fix an error came from PadBuilding._input.)
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -36,7 +36,7 @@ func _run() -> void:
 	PadS.layout_pad = true
 	DBn.mordor_loaded = true
 	var ok := true
-	# Hovedmenuen.
+	# The main menu.
 	Gm.goto("title", {})
 	await _wait(20)
 	var t = main.current
@@ -53,7 +53,7 @@ func _run() -> void:
 	if main.current == t or not is_instance_valid(main.current):
 		print("FEJL: hovedmenuen blev ikke bygget om")
 		ok = false
-	# Byen (Game Options med controller).
+	# The town (Game Options with a controller).
 	var stats := {"str": 17, "int": 16, "wis": 16, "con": 16, "cha": 15, "dex": 17}
 	var c: Dictionary = Gm.create_character("Aldric", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
 	Gm.party = [c]
@@ -86,7 +86,7 @@ func _run() -> void:
 		if main.current == town:
 			print("FEJL: byen blev ikke bygget om")
 			ok = false
-	# Spillet kører videre: controlleren virker på den nye skærm.
+	# The game keeps running: the controller works on the new screen.
 	_key(JOY_BUTTON_DPAD_DOWN)
 	await _wait(10)
 	Ln.set_language(was)

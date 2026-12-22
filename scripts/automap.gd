@@ -1,21 +1,21 @@
 extends Control
-## Kort over de dele af niveauet, gruppen har set – med tynde vægge og døre.
+## Map of the parts of the level the party has seen, with thin walls and doors.
 
 var dungeon: Node
-## Felterne, der var udforsket, da kortet sidst blev tegnet helt forfra (medPlotMaze).
-## De tegnes som ét sort felt; felter fundet siden tegnes som en lille sort firkant med gråt om
-## (den løbende tegning, FRMAUTOM.BAS:232), indtil kortet tegnes forfra: når man kommer ned i
-## dybet igen, skifter niveau eller højreklikker på kortet.
+## The squares that were explored when the map was last redrawn from scratch (medPlotMaze).
+## They are drawn as one black square; squares found since are drawn as a small black square with grey around
+## (the running drawing, FRMAUTOM.BAS:232), until the map is redrawn: when you go down into
+## the dungeon again, change level or right-click the map.
 var plotted := {}
 var plotted_level := -1
-## Det store kort: et bestemt niveau (0 = det, man står på) og en fast feltstørrelse (0 = tilpas).
+## The big map: a given level (0 = the one you stand on) and a fixed square size (0 = fit).
 var show_depth := 0
 var cell := 0.0
-## Dobbeltklik på det lille kort åbner det store (originalens frmAutoMap i stor udgave).
+## Double-clicking the small map opens the big one (the original's frmAutoMap, large version).
 var on_double: Callable
-## Venstreklik på et felt (det store kort): menu med Gå hertil, note og Seer-markør.
+## Left-click on a square (the big map): menu with Walk here, note and Seer marker.
 var on_cell: Callable
-## Controller-layoutet: mørkt pergament, varme vægge og KortUI-mærkerne (trapper, kister, pil).
+## Controller layout: dark parchment, warm walls and the KortUI marks (stairs, chests, arrow).
 var pad_style := false
 var _pad_tex := {}
 
@@ -45,7 +45,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(270, 270)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = ""   # ingen popup: musen viser koordinaterne i stedet
+	tooltip_text = ""   # no popup: the mouse shows the coordinates instead
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -53,7 +53,7 @@ func _gui_input(event: InputEvent) -> void:
 		_set_hover(_cell_at((event as InputEventMouseMotion).position))
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
-		# Højreklik på Seerens markør fjerner den; ellers tegnes kortet forfra (som originalen).
+		# Right-clicking the Seer's marker removes it; otherwise the map is redrawn (like the original).
 		var at := _cell_at(mb.position)
 		if at.x >= 0 and at == Game.seer_mark_on(_depth()):
 			Game.clear_seer_mark()
@@ -75,7 +75,7 @@ func _gui_input(event: InputEvent) -> void:
 		on_double.call()
 
 
-## Tegn niveauet forfra: alt udforsket bliver helt sort.
+## Redraw the level: everything explored turns fully black.
 func replot() -> void:
 	plotted = Game.explored_for(_depth()).duplicate()
 	plotted_level = _depth()
@@ -87,10 +87,10 @@ func _draw() -> void:
 	_draw_hover()
 
 
-## Musen over kortet: feltets koordinater (som i Dungeon-vinduets linje: x,y,niveau) i et lille
-## felt ved siden af feltet.
+## Mouse over the map: the square's coordinates (like the Dungeon window's line: x,y,level) in a small
+## box next to the square.
 var _hover := Vector2i(-1, -1)
-var _grid := {}   # origin, cs, w, h fra sidste tegning
+var _grid := {}   # origin, cs, w, h from the last drawing
 
 
 func _cell_at(at: Vector2) -> Vector2i:
@@ -124,7 +124,7 @@ func _draw_hover() -> void:
 	var tw := 0.0
 	for t in lines:
 		tw = maxf(tw, font.get_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	# Ved siden af feltet (det store kort kan være rullet, så et fast hjørne kan være skjult).
+	# Next to the square (the big map can be scrolled, so a fixed corner may be hidden).
 	var bs := Vector2(tw + 8, lh * lines.size() + 4)
 	var pos := o + (Vector2(_hover) + Vector2(1, 1)) * cs + Vector2(4, 2)
 	if pos.x + bs.x > size.x - 2:
@@ -144,8 +144,8 @@ static func _tr(en: String, da: String) -> String:
 	return da if Lang.lang() == "da" else en
 
 
-## Felttyper, som musen kan vise (kun det, kortet selv viser: udforskede felter og det, perception
-## har regnet ud).
+## Square types the mouse can show (only what the map itself shows: explored squares and what perception
+## has worked out).
 const FEATURE_NAMES := [
 	[Levels.STAIRS_UP, "Stairs up", "Trappe op"], [Levels.STAIRS_DOWN, "Stairs down", "Trappe ned"],
 	[Levels.PIT, "Pit", "Grube"], [Levels.CHUTE, "Chute", "Faldskakt"],
@@ -158,7 +158,7 @@ const FEATURE_NAMES := [
 	[Levels.FACE_S, "Faces you south", "Vender dig mod syd"], [Levels.FACE_W, "Faces you west", "Vender dig mod vest"]]
 
 
-## Hvad ved gruppen om feltet? En linje pr. ting (tom = intet særligt eller ukendt).
+## What does the party know about the square? One line per thing (empty = nothing special or unknown).
 func describe(c: Vector2i) -> Array:
 	var out: Array = []
 	var L: Dictionary = _level()
@@ -203,7 +203,7 @@ func _notification(what: int) -> void:
 
 
 func _draw_map() -> void:
-	# Som originalen: det ukendte er gråt, det udforskede sort, væggene hvide.
+	# Like the original: the unknown is grey, the explored black, the walls white.
 	var parch := _ptex("map_parchment") if pad_style else null
 	if parch != null:
 		draw_texture_rect(parch, Rect2(Vector2.ZERO, size), true, Color(0.75, 0.68, 0.6))
@@ -240,7 +240,7 @@ func _draw_map() -> void:
 		for x in w:
 			var p := Vector2i(x, y)
 			if not ex.has(Levels.key(p)):
-				# Et felt, perception har set ind i, viser kun det, der blev regnet ud.
+				# A square perception has looked into only shows what was worked out.
 				if Game.noted_features(d0, p) != 0:
 					_feature(L, p, origin + Vector2(x, y) * cs, cs)
 				continue
@@ -261,7 +261,7 @@ func _draw_map() -> void:
 				var e := Levels.edge(L, p, d)
 				if e == Levels.Edge.OPEN:
 					continue
-				# Tåge: kun de vægge man har mærket eller opdaget.
+				# Fog: only the walls you have felt or found.
 				if fogged and not (int(known) & (1 << d)):
 					continue
 				var a: Vector2
@@ -285,7 +285,7 @@ func _draw_map() -> void:
 					var half := (b - a) * 0.3
 					draw_line(a, mid - half, wall_col, lw)
 					draw_line(mid + half, b, wall_col, lw)
-					# Døre: en åbning i væggen med små tværstreger, som i originalen.
+					# Doors: an opening in the wall with small cross lines, like in the original.
 					var inward := (tl + Vector2(cs, cs) / 2.0 - mid).normalized() * cs * 0.18
 					var dc := Color(0.95, 0.8, 0.2) if found_secret else door_col
 					draw_line(mid - half, mid - half + inward, dc, lw)
@@ -310,7 +310,7 @@ func _draw_map() -> void:
 		if String(k).begins_with(prefix):
 			var xy := String(k).substr(prefix.length()).split(",")
 			var cp := Vector2i(int(xy[0]), int(xy[1]))
-			# Kun kister på felter, denne karakter selv har set.
+			# Only chests on squares this character has seen.
 			if not ex.has(Levels.key(cp)):
 				continue
 			var chest := _ptex("map_chest") if pad_style else null
@@ -321,8 +321,8 @@ func _draw_map() -> void:
 
 	_draw_marks(d0, origin, cs)
 
-	# Faret vild (fx efter en rotator): originalen tegner ingen pil (medDrawCursor), så kortet
-	# ikke afslører hvor man står eller hvilken vej man vender.
+	# Lost (for example after a rotator): the original draws no arrow (medDrawCursor), so the map
+	# does not give away where you stand or which way you face.
 	if not here or (not Game.party.is_empty() and Game.is_lost(Game.lost_leader())):
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 		return
@@ -335,11 +335,11 @@ func _draw_map() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		draw_rect(Rect2(Vector2.ZERO, size), frame_col, false, 2.0)
 		return
-	# Originalens magenta pil (PICS-cellerne 23-26: op, højre, ned, venstre).
+	# The original's magenta arrow (PICS cells 23-26: up, right, down, left).
 	var ct := _cursor_tex(Game.facing)
 	if ct != null:
 		var cr := Rect2(origin + Vector2(Game.pos) * cs, Vector2(cs, cs))
-		# Sort bag pilen som i originalen, men kun inden for feltet, så væggene i kanten ses.
+		# Black behind the arrow like in the original, but only inside the square, so the walls at the edge show.
 		draw_rect(cr.grow(-cs * 0.14), Color.BLACK)
 		draw_texture_rect(ct, cr, false)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
@@ -355,7 +355,7 @@ func _draw_map() -> void:
 
 
 
-## Seerens markør (en grøn ring med kryds) og spillerens noter (en gul trekant i hjørnet).
+## The Seer's marker (a green ring with a cross) and the player's notes (a yellow triangle in the corner).
 func _draw_marks(d0: int, origin: Vector2, cs: float) -> void:
 	var lv = Game.map_notes.get(str(d0), {})
 	if typeof(lv) == TYPE_DICTIONARY:
@@ -377,7 +377,7 @@ func _draw_marks(d0: int, origin: Vector2, cs: float) -> void:
 		draw_line(c - Vector2(0, r) * 0.6, c + Vector2(0, r) * 0.6, Color(0.2, 1.0, 0.4), lw)
 
 
-## Det store kort har række- og kolonnenumre i kanten, som originalens.
+## The big map has row and column numbers along the edge, like the original's.
 func _numbers(w: int, h: int, cs: float, origin: Vector2) -> void:
 	var font := get_theme_default_font()
 	var fs := 11
@@ -396,7 +396,7 @@ func _numbers(w: int, h: int, cs: float, origin: Vector2) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-## Særlige felter vises med en lille farvet markering (som originalens automap-ikoner).
+## Special squares are shown with a small coloured mark (like the original's automap icons).
 const FEATURES := [[Levels.WATER, Color(0.2, 0.4, 0.95)], [Levels.PIT, Color(0, 0, 0)],
 	[Levels.QUICKSAND, Color(0.75, 0.62, 0.3)], [Levels.TELEPORT, Color(0.85, 0.2, 0.85)],
 	[Levels.SPINNER, Color(0.2, 0.85, 0.85)], [Levels.CHUTE, Color(0.9, 0.15, 0.1)],
@@ -404,13 +404,13 @@ const FEATURES := [[Levels.WATER, Color(0.2, 0.4, 0.95)], [Levels.PIT, Color(0, 
 	[Levels.STUD, Color(0.95, 0.55, 0.1)]]
 
 
-## Originalens automap-ikoner (MG11.DLL "PICS"): celle n er feltets bit n, fx 12 trappe op,
-## 13 trappe ned, 14 teleporter, 15 vand, 16 kviksand, 17 drejeskive, 20 tåge, 21 skakt.
+## The original's automap icons (MG11.DLL "PICS"): cell n is the square's bit n, for example 12 stairs up,
+## 13 stairs down, 14 teleporter, 15 water, 16 quicksand, 17 rotator, 20 fog, 21 chute.
 func _atlas() -> Texture2D:
 	return MordorPics.ui_texture("automap")
 
 
-## Pilen uden sin sorte baggrund, så væggene omkring feltet stadig ses.
+## The arrow without its black background, so the walls around the square still show.
 static var _cursors := {}
 
 
@@ -449,7 +449,7 @@ func _stairs_icon(p: Vector2i, tl: Vector2, cs: float, up: bool) -> void:
 
 
 func _feature(L: Dictionary, p: Vector2i, tl: Vector2, cs: float) -> void:
-	# Kun det, automappet selv skriver ned, og det perception har regnet ud (MapRecord).
+	# Only what the automap itself writes down, and what perception has worked out (MapRecord).
 	var v := Levels.flags(L, p) & (Game.MAP_FEATURES | Game.noted_features(_depth(), p))
 	if _atlas() != null:
 		for bit in range(6, 23):
