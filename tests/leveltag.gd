@@ -1,5 +1,5 @@
 extends SceneTree
-## Party Information viser Level / Pin / procent pr. karakter.
+## Party Information shows Level / Pin / percent per character.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

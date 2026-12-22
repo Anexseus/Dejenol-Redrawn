@@ -1,22 +1,22 @@
 extends Node
-## Alle spillets faste data: racer, gilder, genstande, besværgelser og monstre.
+## All the game's fixed data: races, guilds, items, spells and monsters.
 
 const BASE_MAX_DEPTH := 4
 
-## Som i originalen: én genstand af hver slags (handsker, støvler, ring ...) kan bæres samtidig.
+## As in the original: one item of each kind (gloves, boots, ring ...) can be worn at a time.
 const SLOTS := ["weapon", "armor", "shield", "head", "hands", "cloak", "bracers", "belt",
 	"boots", "ring", "amulet", "extra", "misc1", "misc2", "misc3", "misc4"]
 const SLOT_NAMES := {"weapon": "Våben", "armor": "Rustning", "shield": "Skjold", "head": "Hoved",
 	"hands": "Hænder", "cloak": "Kappe", "bracers": "Armskinner", "belt": "Bælte",
 	"boots": "Støvler", "ring": "Ring", "amulet": "Amulet", "extra": "Smykke/tøj",
 	"misc1": "Andet", "misc2": "Andet", "misc3": "Andet", "misc4": "Andet"}
-## Importens (danske) typenavn -> plads på kroppen.
+## The import's (Danish) type name -> place on the body.
 const KIND_SLOT := {"Handsker": "hands", "Panserhandsker": "hands", "Kappe": "cloak",
 	"Armskinner": "bracers", "Skærf": "belt", "Bælte": "belt", "Støvler": "boots",
 	"Ring": "ring", "Amulet": "amulet"}
 
-# Disse fyldes ved opstart: enten med spillets egne data eller med data
-# importeret fra spillerens egen Mordor-kopi (se MordorImport).
+# These are filled at startup: either with the game's own data or with data
+# imported from the player's own copy of Mordor (see MordorImport).
 var ITEMS: Dictionary = {}
 var MONSTERS: Dictionary = {}
 var SHOP_ORDER: Array = []
@@ -29,7 +29,7 @@ var SPELLS: Dictionary = {}
 var SPELL_ORDER: Array = []
 var MAPS: Array = []
 var MONSTER_BY_ID: Dictionary = {}
-## Alle monstre i tabellens rækkefølge (også dem, der deler Id, fx Morgul og Shadow Ninja).
+## All monsters in table order (also those sharing an Id, for example Morgul and Shadow Ninja).
 var MONSTER_LIST: Array = []
 var MAX_DEPTH := BASE_MAX_DEPTH
 var mordor_loaded := false
@@ -41,14 +41,14 @@ func _ready() -> void:
 	reload()
 
 
-## Den medfølgende kopi af originalens filer: mappen "mordor" ved siden af programmet
-## (den selvstændige udgave). "" hvis den ikke findes.
+## The bundled copy of the original's files: the folder "mordor" next to the program
+## (the standalone version). "" if it does not exist.
 func bundled_folder() -> String:
 	var p := OS.get_executable_path().get_base_dir().path_join("mordor")
 	if DirAccess.dir_exists_absolute(p.path_join("DATA")):
 		return p
-	# Android (og andre pakker uden en mappe ved siden af): originalens filer ligger som én
-	# zip i spillet (res://mordor.dat) og pakkes ud i brugermappen første gang.
+	# Android (and other packages without a folder next to them): the original's files are one
+	# zip inside the game (res://mordor.dat) and are unpacked into the user folder the first time.
 	var u := ProjectSettings.globalize_path("user://mordor")
 	if DirAccess.dir_exists_absolute(u.path_join("DATA")):
 		return u
@@ -58,8 +58,8 @@ func bundled_folder() -> String:
 
 
 func _unpack_bundled(src: String, dest: String) -> bool:
-	# På Android ligger filen komprimeret inde i APK'en, og der kan man ikke hoppe rundt i
-	# den, som zip-læseren skal. Derfor kopieres den først ud i brugermappen.
+	# On Android the file is compressed inside the APK, and you cannot seek around in
+	# it, as the zip reader needs to. So it is first copied out to the user folder.
 	var bytes := FileAccess.get_file_as_bytes(src)
 	if bytes.is_empty():
 		push_error("mordor.dat: could not read " + src)
@@ -91,8 +91,8 @@ func _unpack_bundled(src: String, dest: String) -> bool:
 	return DirAccess.dir_exists_absolute(dest.path_join("DATA"))
 
 
-## Hvor originalens filer (lyd, hjælp) skal læses fra: den importerede mappe, hvis den findes,
-## ellers den medfølgende kopi.
+## Where the original's files (sound, help) are read from: the imported folder if it exists,
+## otherwise the bundled copy.
 func data_root() -> String:
 	if mordor_source != "" and DirAccess.dir_exists_absolute(mordor_source):
 		return mordor_source
@@ -100,7 +100,7 @@ func data_root() -> String:
 	return b if b != "" else mordor_source
 
 
-## Indlæser data forfra – bruges også når sproget skiftes.
+## Loads the data from scratch; also used when the language is changed.
 func reload() -> void:
 	var cache := MordorImport.load_cache()
 	if cache.is_empty():
@@ -110,8 +110,8 @@ func reload() -> void:
 		apply_mordor(cache)
 
 
-## Genstande med alignment findes i en udgave pr. alignment: "id@g", "id@n", "id@e".
-## Navnet får originalens mærke, fx "Iron Dagger (g)".
+## Items with an alignment exist in one version per alignment: "id@g", "id@n", "id@e".
+## The name gets the original's mark, for example "Iron Dagger (g)".
 const ALIGN_BIT := {"g": 2, "n": 4, "e": 8}
 
 
@@ -131,14 +131,14 @@ func _make_aligned_variants() -> void:
 				ITEMS["%s@%s" % [id, a]] = v
 
 
-## Navne og beskrivelser ligger på dansk i data; her oversættes de til det valgte sprog.
+## Names and descriptions are in Danish in the data; here they are translated to the chosen language.
 func _localize() -> void:
 	for iid in ITEMS:
 		var it: Dictionary = ITEMS[iid]
 		if String(it.get("slot", "")) == "extra" and KIND_SLOT.has(String(it.get("kind", ""))):
 			it["slot"] = KIND_SLOT[String(it["kind"])]
-		# Sten, artefakter, diverse og gildemærker bæres også (Character.IsWearable); originalen
-		# har intet loft for Misc, her er der fire pladser.
+		# Stones, artifacts, miscellaneous and guild crests are worn too (Character.IsWearable); the original
+		# has no limit for Misc, here there are four slots.
 		if int(it.get("itype", -1)) in [29, 32, 33, 34]:
 			it["slot"] = "misc"
 	if Lang.lang() == "da":
@@ -220,7 +220,7 @@ func apply_mordor(data: Dictionary) -> void:
 	var items: Dictionary = data.get("items", {})
 	for id in items:
 		ITEMS[id] = items[id]
-	# Kort: med Mordors egne niveauer bliver dybet lige så dybt som originalen.
+	# Maps: with Mordor's own levels the dungeon gets as deep as the original.
 	MAPS = data.get("maps", [])
 	if MAPS.size() >= 2:
 		MAX_DEPTH = MAPS.size()
@@ -244,7 +244,7 @@ func apply_mordor(data: Dictionary) -> void:
 			MONSTERS[d] = by_level[near]
 		elif not MONSTERS.has(d):
 			MONSTERS[d] = BASE_MONSTERS[BASE_MAX_DEPTH]
-	# Racer, gilder og besværgelser
+	# Races, guilds and spells
 	var races: Dictionary = data.get("races", {})
 	if not races.is_empty():
 		for id in races:
@@ -260,7 +260,7 @@ func apply_mordor(data: Dictionary) -> void:
 		SPELLS[id] = spells[id]
 		SPELL_ORDER.append(id)
 	_make_aligned_variants()
-	# Butikken fører de almindelige, ikke-forbandede ting fra Mordors første niveauer.
+	# The store carries the ordinary, non-cursed items from Mordor's first levels.
 	var shop := []
 	for id in items:
 		var it: Dictionary = items[id]
@@ -316,7 +316,7 @@ const BASE_GUILDS := {
 		"desc": "Skrøbelig, men kaster ødelæggende ild."},
 }
 
-# guilds: [] betyder at alle kan bruge genstanden. shop: false = kun fundet i dybet.
+# guilds: [] means everyone can use the item. shop: false = only found in the dungeon.
 const BASE_ITEMS := {
 	"dagger": {"name": "Dolk", "type": "weapon", "dice": [1, 4], "price": 20, "guilds": []},
 	"staff": {"name": "Stav", "type": "weapon", "dice": [1, 5], "price": 15,
@@ -367,7 +367,7 @@ const BASE_SPELLS := {
 		"type": "heal_all", "dice": [2, 6, 2]},
 }
 
-# Monstre pr. niveau. shape styrer hvordan de tegnes.
+# Monsters per level. shape controls how they are drawn.
 const BASE_MONSTERS := {
 	1: [
 		{"name": "Kæmperotte", "hp": [2, 4], "atk": 1, "dmg": [1, 3, 0], "ac": 0, "xp": 8,

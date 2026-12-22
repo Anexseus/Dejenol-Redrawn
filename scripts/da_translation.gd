@@ -1,9 +1,9 @@
 class_name DaTranslation
 extends Translation
-## Dansk brugerflade: engelske tekster i knapper, overskrifter og beskeder slås op her,
-## når dansk er valgt. Navne på besværgelser forbliver engelske; Mordors ting og monstre får danske navne fra DaNames.
-## Tekster med tal og navne (%s, %d) matches som mønstre. Mønstre, der starter med fast
-## tekst, prøves først (så "(Today) %s" vinder over "%s %s on lev %d ...").
+## Danish UI: English texts in buttons, headings and messages are looked up here
+## when Danish is chosen. Spell names stay in English; Mordor's items and monsters get Danish names from DaNames.
+## Texts with numbers and names (%s, %d) are matched as patterns. Patterns that start with fixed
+## text are tried first (so "(Today) %s" wins over "%s %s on lev %d ...").
 
 const EXACT := {
 	"A WARNING!": "ADVARSEL!",
@@ -1312,7 +1312,7 @@ func _get_message(src_message: StringName, _context: StringName) -> StringName:
 	return StringName(got) if got != "" else StringName()
 
 
-## Oversæt én tekst. Returnerer "" hvis der ikke findes en dansk udgave.
+## Translate one text. Returns "" if there is no Danish version.
 func lookup(s: String, depth: int = 0) -> String:
 	if s == "":
 		return ""
@@ -1345,7 +1345,7 @@ func lookup(s: String, depth: int = 0) -> String:
 	return out
 
 
-## Beskeder i loggen kan have BBCode: kun teksten mellem mærkerne oversættes.
+## Messages in the log can have BBCode: only the text between the tags is translated.
 func message(text: String) -> String:
 	if text.contains("\n") and not text.contains("["):
 		var whole := lookup(text)

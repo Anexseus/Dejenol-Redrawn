@@ -1,5 +1,5 @@
 extends SceneTree
-## Livligere butik: tæl ændringer på hylderne pr. hjemkomst med og uden valget.
+## Livelier store: count changes on the shelves per homecoming with and without the option.
 func _initialize() -> void:
 	call_deferred("_run")
 func _snap(Gm) -> Dictionary:

@@ -1,21 +1,21 @@
 class_name PadHud
 extends RefCounted
-## Fælles dele til controller-layoutet (dybet og byen): controllerknapper, rammer, gruppens kort
-## og knaplisten. Billederne ligger i own_art/ui/pad (lavet med ChatGPT); mangler de, tegnes
-## det hele med kode.
+## Shared parts for the controller layout (the dungeon and town): controller buttons, frames, the party's cards
+## and the button list. The pictures are in own_art/ui/pad (made with ChatGPT); if they are missing,
+## everything is drawn with code.
 
 const TEXT := Color(0.95, 0.9, 0.8)
 const DIM := Color(0.8, 0.72, 0.57)
 
 
-## Egne billeder til controller-layoutet (own_art/ui/pad, lavet med ChatGPT). Mangler de,
-## tegnes knapper og rammer med kode i stedet.
+## Our own pictures for the controller layout (own_art/ui/pad, made with ChatGPT). If they are missing,
+## buttons and frames are drawn with code instead.
 static func tex(n: String) -> Texture2D:
 	var p := "res://own_art/ui/pad/" + n + ".png"
 	return load(p) if ResourceLoader.exists(p) else null
 
 
-## 9-patch af en ramme (m = hjørnernes størrelse, c = indholdsmargen v, t, h, b).
+## 9-patch of a frame (m = the corners' size, c = content margin l, t, r, b).
 static func box(n: String, m: int, c: Array) -> StyleBoxTexture:
 	var tex := tex(n)
 	if tex == null:
@@ -29,7 +29,7 @@ static func box(n: String, m: int, c: Array) -> StyleBoxTexture:
 	s.content_margin_bottom = c[3]
 	return s
 
-## Som box, men med egne kantmål vandret (lr) og lodret (tb), fx til aflange plader.
+## Like box, but with its own edge sizes horizontally (lr) and vertically (tb), for example for long plates.
 static func box2(n: String, lr: int, tb: int, c: Array) -> StyleBoxTexture:
 	var s := box(n, 0, c)
 	if s == null:
@@ -41,7 +41,7 @@ static func box2(n: String, lr: int, tb: int, c: Array) -> StyleBoxTexture:
 	return s
 
 
-## Mørkt, afrundet felt oven på 3D-billedet.
+## Dark, rounded box on top of the 3D picture.
 static func chip() -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,15 +63,15 @@ static func chip() -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
-## Knapper med eget billede (own_art/ui/pad/btn_<navn>.png, bogstaverne er malet ind).
+## Buttons with their own picture (own_art/ui/pad/btn_<name>.png, the letters are painted in).
 const BTN := {"A": "btn_a", "B": "btn_b", "X": "btn_x", "Y": "btn_y", "LB": "btn_lb", "RB": "btn_rb",
 	"LT": "btn_lt", "RT": "btn_rt", "LS": "btn_ls", "RS": "btn_rs", "L3": "btn_l3", "R3": "btn_r3",
 	"VIEW": "btn_view", "MENU": "btn_menu", "SHARE": "btn_share", "HOME": "btn_home", "DPAD": "btn_dpad",
 	"◀▶": "btn_dpad_lr", "▲▼": "btn_dpad_ud", "▲": "btn_dpad_up", "▼": "btn_dpad_down",
 	"◀": "btn_dpad_left", "▶": "btn_dpad_right"}
 
-## Controllerknap som lille mærke. Har knappen sit eget billede, bruges det; ellers en ædelsten
-## eller jernplade med bogstaverne ovenpå (A grøn, B rød, X blå, Y gul, resten grå).
+## Controller button as a small mark. If the button has its own picture, it is used; otherwise a gem
+## or iron plate with the letters on top (A green, B red, X blue, Y yellow, the rest grey).
 static func glyph(key: String, size: int = 15) -> Control:
 	var bt := tex(BTN[key]) if BTN.has(key) else null
 	if bt != null:
@@ -79,7 +79,7 @@ static func glyph(key: String, size: int = 15) -> Control:
 		br.texture = bt
 		br.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		br.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		# Billederne er beskåret tæt; 0,85 giver samme synlige størrelse som de gamle ædelsten.
+		# The pictures are cropped tight; 0.85 gives the same visible size as the old gems.
 		var bh := roundf((size + 12) * 0.85)
 		br.custom_minimum_size = Vector2(roundf(bh * bt.get_width() / float(bt.get_height())), bh)
 		br.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -125,7 +125,7 @@ static func glyph(key: String, size: int = 15) -> Control:
 	p.add_child(l)
 	return p
 
-## Tastaturtast som lille mærke (immersive dybet med mus og tastatur): mørk tast med lys kant.
+## Keyboard key as a small mark (the immersive dungeon with mouse and keyboard): dark key with a light edge.
 static func key_glyph(key: String, size: int = 15) -> Control:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -150,7 +150,7 @@ static func key_glyph(key: String, size: int = 15) -> Control:
 	return p
 
 
-## Knaplisten med tastaturtaster: hver linje kan også klikkes med musen ([tast, tekst, Callable]).
+## The button list with keyboard keys: each line can also be clicked with the mouse ([key, text, Callable]).
 static func fill_key_prompts(box: VBoxContainer, list: Array) -> void:
 	UI.clear(box)
 	for e in list:
@@ -185,7 +185,7 @@ static func fill_key_prompts(box: VBoxContainer, list: Array) -> void:
 		box.add_child(b)
 
 
-## Bundens ende som klikbar knap med en tast (immersive dybet): fx "◀ Forrige" (Shift+N).
+## The strip's end as a clickable button with a key (the immersive dungeon): for example "◀ Previous" (Shift+N).
 static func side_button(key: String, text: String, cb: Callable) -> Control:
 	var b := Button.new()
 	b.flat = true
@@ -224,13 +224,13 @@ static func side(key: String, text: String) -> Control:
 	v.add_child(l)
 	return v
 
-## Et kort i gruppens bånd: portræt, navn, race og gilde, livs- og magibjælke og en linje
-## (ordren i kamp, ellers livspoint). on_pick kaldes ved klik.
+## A card in the party strip: portrait, name, race and guild, life and magic bar and a line
+## (the order in combat, otherwise hit points). on_pick is called on click.
 static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pick: Callable) -> Control:
 	var card := PanelContainer.new()
 	var tb := box("frame_card_selected" if sel else "frame_card", 26, [12, 7, 12, 14])
 	if tb != null:
-		# Rammen er gennemsigtig indeni; en varm læderbund tegnes under den.
+		# The frame is transparent inside; a warm leather base is drawn under it.
 		var bgt := tex("card_bg_selected" if sel else "card_bg")
 		if bgt != null:
 			var cb := CardBox.new()
@@ -288,8 +288,8 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 		tg.add_theme_constant_override("outline_size", 4)
 		tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(tg)
-	# Anden linje: race/gilde/level, en status (fx Poisoned) eller kampordren. Kun én linje,
-	# så kortet kan rumme bjælkerne uden at ramme guldkanten.
+	# Second line: race/guild/level, a status (for example Poisoned) or the combat order. Only one line,
+	# so the card can hold the bars without hitting the gold edge.
 	var st := Game.status_text(c)
 	var sub_t := st if st != "OK" else "%s %s %d" % [DB.RACES[c["race"]]["name"], DB.GUILDS[c["guild"]]["name"], int(c["level"])]
 	var sub_c: Color = Color(1.0, 0.5, 0.4) if st != "OK" else DIM
@@ -310,7 +310,7 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	return card
 
 
-## [mærke, andel mod næste niveau, farve]: guld procent, grøn "Kan stige", lilla "Pinned".
+## [mark, share toward the next level, colour]: gold percent, green "Can level", purple "Pinned".
 static func level_state(c: Dictionary) -> Array:
 	if not c.get("alive", true):
 		return ["", 0.0, DIM]
@@ -325,17 +325,17 @@ static func level_state(c: Dictionary) -> Array:
 	return ["%d%%" % int(floor(f * 100.0)), f, Color(0.95, 0.78, 0.35)]
 
 
-## Erfaringsbaren under HP/MP: ChatGPT's grønne bar i den samme ramme, lidt lavere.
-## Pinned farves lilla. Uden billederne en tynd, tegnet linje.
+## The experience bar below HP/MP: ChatGPT's green bar in the same frame, a little lower.
+## Pinned is coloured purple. Without the pictures a thin, drawn line.
 static func xp_bar(frac: float, col: Color) -> Control:
-	var pb := PadBar.make("purple" if col.b > col.g else "green", frac, true)   # pinned: lilla
+	var pb := PadBar.make("purple" if col.b > col.g else "green", frac, true)   # pinned: purple
 	if pb != null:
 		return pb
 	if tex("bar_fill_green") != null and tex("bar_frame") != null:
 		var b := _bar(maxf(frac, 0.0), col, "bar_fill_green")
 		b.custom_minimum_size.y = 11
 		if col.b > col.g:
-			b.get_child(1).modulate = Color(1.3, 0.55, 1.6)   # fyldet (renden ligger først)
+			b.get_child(1).modulate = Color(1.3, 0.55, 1.6)   # the fill (the groove comes first)
 		return b
 	return _xp_line(frac, col)
 
@@ -356,7 +356,7 @@ static func _xp_line(frac: float, col: Color) -> Control:
 
 
 static func bar(frac: float, col: Color, text: String = "") -> Control:
-	# ChatGPT's messing-/læderbjælker (card_bar_*), ellers de ældre (bar_frame + bar_fill_*).
+	# ChatGPT's brass/leather bars (card_bar_*), otherwise the older ones (bar_frame + bar_fill_*).
 	var b: Control = PadBar.make("red" if col.r > col.b else "blue", frac)
 	if b == null:
 		b = _bar(frac, col)
@@ -377,7 +377,7 @@ static func bar(frac: float, col: Color, text: String = "") -> Control:
 
 
 static func _bar(frac: float, col: Color, fill: String = "") -> Control:
-	# Egne billeder (bar_frame + bar_fill_red/blue/green), når de findes.
+	# Our own pictures (bar_frame + bar_fill_red/blue/green), when they exist.
 	var fill_name := fill if fill != "" else ("bar_fill_red" if col.r > col.b else "bar_fill_blue")
 	var frame_t := tex("bar_frame")
 	var fill_t := tex(fill_name)
@@ -399,7 +399,7 @@ static func _bar(frac: float, col: Color, fill: String = "") -> Control:
 		ft.stretch_mode = TextureRect.STRETCH_SCALE
 		ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ft.anchor_bottom = 1.0
-		# Fyldet strækkes over hele rendens bredde og skæres af, så enderne ikke klemmes.
+		# The fill is stretched over the groove's whole width and cut off, so the ends are not squeezed.
 		ft.anchor_right = 1.0 / maxf(0.02, clampf(frac, 0.0, 1.0))
 		clip.add_child(ft)
 		var fr := NinePatchRect.new()
@@ -409,7 +409,7 @@ static func _bar(frac: float, col: Color, fill: String = "") -> Control:
 		fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(fr)
-		holder.move_child(fr, 0)   # renden bagved, fyldet ovenpå
+		holder.move_child(fr, 0)   # the groove behind, the fill on top
 		return holder
 	var bg := ColorRect.new()
 	bg.color = col.darkened(0.7)
@@ -424,7 +424,7 @@ static func _bar(frac: float, col: Color, fill: String = "") -> Control:
 	return bg
 
 
-## Knapliste (højrestillet): [["A", "Fight"], ["LB RB", "Side step"], ...].
+## Button list (right-aligned): [["A", "Fight"], ["LB RB", "Side step"], ...].
 static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 	UI.clear(box)
 	for e in list:
@@ -440,14 +440,14 @@ static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 		box.add_child(row)
 
 
-## Gruppens bånd nederst (andel af skærmens højde). Kortene lægges i den returnerede HBox.
-## prev_cb/next_cb: immersive dybet med mus og tastatur; enderne bliver klikbare knapper med taster.
+## The party strip at the bottom (share of the screen's height). The cards are put in the returned HBox.
+## prev_cb/next_cb: the immersive dungeon with mouse and keyboard; the ends become clickable buttons with keys.
 static func strip(parent: Control, frac: float, prev_cb: Callable = Callable(), next_cb: Callable = Callable()) -> HBoxContainer:
 	var s := PanelContainer.new()
 	var st := tex("strip_bg")
 	var holder: Control = s
 	if st != null:
-		# Eget billede (træ og sten) strakt over hele bredden, med jernbeslag i enderne.
+		# Our own picture (wood and stone) stretched over the whole width, with iron clasps at the ends.
 		var tb := StyleBoxTexture.new()
 		tb.texture = st
 		s.add_theme_stylebox_override("panel", tb)
@@ -487,7 +487,7 @@ static func strip(parent: Control, frac: float, prev_cb: Callable = Callable(), 
 	s.anchor_right = 1.0
 	s.anchor_bottom = 1.0
 	parent.add_child(s)
-	# Luft mellem kortene og jernbeslagene i enderne, så fire kort ikke dækker beslagene.
+	# Air between the cards and the iron clasps at the ends, so four cards do not cover the clasps.
 	var srow := UI.hbox(58 if holder is MarginContainer else 10)
 	holder.add_child(srow)
 	var kb := prev_cb.is_valid()
@@ -499,7 +499,7 @@ static func strip(parent: Control, frac: float, prev_cb: Callable = Callable(), 
 	return cards
 
 
-## Færre end fire i gruppen: kortene får samme bredde som med fire og står i midten.
+## Fewer than four in the party: the cards get the same width as with four and stand in the middle.
 static func center_cards(cards: HBoxContainer) -> void:
 	var n := cards.get_child_count()
 	if n == 0 or n >= 4:
@@ -516,7 +516,7 @@ static func center_cards(cards: HBoxContainer) -> void:
 			cards.add_child(f)
 
 
-## Kortets linje uden for kamp: livspoint og magi.
+## The card's line outside combat: hit points and magic.
 static func hp_line(c: Dictionary) -> String:
 	var mmax := Game.max_mp_total(c)
 	return Lang.t("Liv %d/%d") % [c["hp"], c["max_hp"]] + (Lang.t(" · mana %d/%d") % [c["mp"], mmax] if mmax > 0 else "")
@@ -524,8 +524,8 @@ static func hp_line(c: Dictionary) -> String:
 
 static var _cut_cache := {}
 
-## Liste-ikon uden sort baggrund: mørke pixels, der hænger sammen med kanten, gøres
-## gennemsigtige (monsterbillederne har sort bund). Små kopier gemmes.
+## List icon without black background: dark pixels connected to the edge are made
+## transparent (the monster pictures have a black base). Small copies are cached.
 static func cut_out(t: Texture2D, px: int = 48) -> Texture2D:
 	if t == null:
 		return null
@@ -568,7 +568,7 @@ static func cut_out(t: Texture2D, px: int = 48) -> Texture2D:
 		if x < w - 1: st.append(i + 1)
 		if y > 0: st.append(i - w)
 		if y < h - 1: st.append(i + w)
-	# Blød kant: mørke pixels lige op ad det fjernede bliver halvt gennemsigtige.
+	# Soft edge: dark pixels right next to the removed ones become semi-transparent.
 	for y in h:
 		for x in w:
 			var i := y * w + x
@@ -585,7 +585,7 @@ static func cut_out(t: Texture2D, px: int = 48) -> Texture2D:
 	return out
 
 
-## Kortets stil: læderbund (lidt inde) med guldrammen ovenpå.
+## The card's style: leather base (a little inside) with the gold frame on top.
 class CardBox extends StyleBox:
 	var frame: StyleBox
 	var bg: Texture2D
@@ -595,9 +595,9 @@ class CardBox extends StyleBox:
 		frame.draw(ci, rect)
 
 
-## Controller: små Ja/Nej- og beskedvinduer (AcceptDialog/ConfirmationDialog) i samme stil som
-## resten af controller-layoutet: mørk ramme uden titelbjælke og luk-kryds, titlen i guld og
-## knapperne med A/B-mærker. Har vinduet kun tekst, gør A altid OK og B altid Annullér.
+## Controller: small Yes/No and message windows (AcceptDialog/ConfirmationDialog) in the same style as
+## the rest of the controller layout: dark frame without title bar and close cross, the title in gold and
+## the buttons with A/B marks. If the window only has text, A always means OK and B always Cancel.
 static func style_dialog(d: AcceptDialog) -> void:
 	if d == null or d.has_meta("pad_styled"):
 		return
@@ -616,7 +616,7 @@ static func style_dialog(d: AcceptDialog) -> void:
 	lbl.add_theme_font_size_override("font_size", 17)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if title != "" and not custom:
-		# Titlen i guld over teksten (Label kan ikke blande farver, så to labels i en boks).
+		# The title in gold above the text (a Label cannot mix colours, so two labels in a box).
 		var v := UI.vbox(8)
 		var tl := UI.label(title.capitalize() if title == title.to_upper() else title, 19, Color(1.0, 0.83, 0.42))
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

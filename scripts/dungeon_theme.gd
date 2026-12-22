@@ -1,11 +1,11 @@
 extends RefCounted
-## Egne dungeon-teksturer (own_art/dungeon/<tema>/...): fem temaer efter dybden, flere
-## vægvarianter, gulvvarianter, loft, dørramme og dørtyper. Findes et tema ikke, bruges det
-## nærmeste lavere tema; findes intet, returneres {} og spillet bruger de gamle teksturer.
+## Our own dungeon textures (own_art/dungeon/<theme>/...): five themes by depth, several
+## wall variants, floor variants, ceiling, door frame and door types. If a theme does not exist, the
+## nearest lower theme is used; if none exists, {} is returned and the game uses the old textures.
 
 const DIR := "res://own_art/dungeon"
 const THEMES := ["t1_kaelder", "t2_grube", "t3_ruin", "t4_krypt", "t5_dyb"]
-## Dørtype pr. tema (med fald tilbage til træ).
+## Door type per theme (falling back to wood).
 const DOORS := ["door_wood", "door_old", "door_old", "door_iron", "door_rune"]
 
 static var _cache := {}
@@ -22,7 +22,7 @@ static func _tex(path: String) -> Texture2D:
 
 
 ## {walls: [Texture2D], floors: [Texture2D], ceil: Texture2D, frame: Texture2D or null,
-##  door: Texture2D or null, theme: String} – eller {} hvis slået fra / ingen filer.
+##  door: Texture2D or null, theme: String}, or {} if turned off / no files.
 static func load_set(depth: int) -> Dictionary:
 	if not Display.own_dungeon:
 		return {}
@@ -69,7 +69,7 @@ static func _h(a: int, b: int, c: int, d: int) -> int:
 	return absi(v ^ (v >> 16))
 
 
-## Vægvariant for cellens kant: 0–2 jævnt, 3 (detaljevæg) på ca. hver 10. væg.
+## Wall variant for the cell's edge: 0–2 evenly, 3 (detail wall) on about every 10th wall.
 static func wall_pick(n: int, depth: int, p: Vector2i, dir: int) -> int:
 	if n <= 1:
 		return 0
@@ -79,7 +79,7 @@ static func wall_pick(n: int, depth: int, p: Vector2i, dir: int) -> int:
 	return (h / 10) % mini(n, 3)
 
 
-## Gulvvariant: mest variant 0, ca. hvert fjerde felt variant 1.
+## Floor variant: mostly variant 0, about every fourth square variant 1.
 static func floor_pick(n: int, depth: int, p: Vector2i) -> int:
 	if n <= 1:
 		return 0

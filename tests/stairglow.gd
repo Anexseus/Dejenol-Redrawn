@@ -1,5 +1,5 @@
 extends SceneTree
-## Trappens grønne lys må ikke sive ud i hjørnerne i felterne ved siden af (8,11,1 East).
+## The stairs' green light must not leak out into the corners in the squares next to it (8,11,1 East).
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -34,7 +34,7 @@ func _run() -> void:
 	var vr: Rect2 = d.sub.get_parent().get_global_rect() if d.sub.get_parent() is Control else Rect2(0, 0, 400, 400)
 	img.save_png("/tmp/sg_full.png")
 	print("visning: ", vr)
-	# grønt i billedet: pixels hvor g er klart større end r og b
+	# green in the picture: pixels where g is clearly larger than r and b
 	var vimg: Image = d.sub.get_texture().get_image()
 	var green := 0
 	for y in vimg.get_height():
@@ -44,7 +44,7 @@ func _run() -> void:
 				green += 1
 	print("grønne pixels: ", green, " af ", vimg.get_width() * vimg.get_height())
 	vimg.save_png("/tmp/sg_view.png")
-	# selve trappefeltet skal stadig lyse grønt
+	# the stairs square itself must still glow green
 	Gm.pos = L["up"][0]
 	Gm.goto("dungeon", {})
 	await _wait(20)

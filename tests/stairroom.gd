@@ -1,6 +1,6 @@
 extends SceneTree
-## Ankomst ad trappen: står der monstre i rummet ved trappen, mødes de med det samme
-## (ikke først, når man har været ude af rummet og går ind igen).
+## Arrival by stairs: if there are monsters in the room by the stairs, they are met right away
+## (not only after you have been out of the room and walk in again).
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -34,7 +34,7 @@ func _run() -> void:
 	var mask := int(L.get("masks", {}).get(str(ar), -1))
 	var ok := true
 	for case in [[true, true], [false, false]]:
-		# Fyld rummet, til der står monstre i det.
+		# Fill the room until there are monsters in it.
 		for t in 200:
 			Gm.rooms.erase(Gm.room_key(2, ar))
 			if not Gm.room_monsters(2, ar, lair, -1, mask, false).is_empty():

@@ -1,5 +1,5 @@
 extends SceneTree
-## Item Icons in Classic: skift i Game Options tegner byens Items-liste om med det samme.
+## Item Icons in Classic: switching it in Game Options redraws the town's Items list right away.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

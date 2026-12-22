@@ -1,5 +1,5 @@
 extends SceneTree
-## Klassisk: ingen ikoner i genstandslisten, medmindre "Item Icons in Classic" er slået til.
+## Classic: no icons in the item list unless "Item Icons in Classic" is turned on.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

@@ -1,5 +1,5 @@
 extends SceneTree
-## Et monster med egen mappe (m<ref>) bruger den; andre af samme type bruger typens figur.
+## A monster with its own folder (m<ref>) uses it; others of the same type use the type's figure.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

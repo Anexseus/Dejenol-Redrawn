@@ -1,7 +1,7 @@
 name: Tests
 
-# Kører ved hvert push og pull request: parse-tjek af alle scripts og de tests, der ikke kræver
-# originalens data (den må ikke ligge på GitHub).
+# Runs on every push and pull request: a parse check of all scripts and the tests that do not
+# need the original game's data (which must not be on GitHub).
 on:
   push:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
           path: ~/godot
           key: godot-${{ env.GODOT_VERSION }}-linux
 
-      - name: Hent Godot
+      - name: Download Godot
         if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot
@@ -32,16 +32,16 @@ jobs:
           unzip -q /tmp/godot.zip -d ~/godot
           mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
 
-      - name: Xvfb og OpenGL
+      - name: Xvfb and OpenGL
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa > /dev/null
 
-      - name: Importér projektet
+      - name: Import the project
         run: ~/godot/godot --headless --path . --editor --quit > /dev/null 2>&1 || true
 
       - name: Tests
         run: tools/ci_tests.sh ~/godot/godot
 
-      - name: Logfiler
+      - name: Log files
         if: failure()
         uses: actions/upload-artifact@v4
         with:

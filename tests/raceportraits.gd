@@ -1,5 +1,5 @@
 extends SceneTree
-## Raceportrætter: numre, billeder, startportræt og vælgerens visninger.
+## Race portraits: numbers, pictures, starting portrait and the picker's views.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")
@@ -37,7 +37,7 @@ func _run() -> void:
 	_ok(P.portrait_of({"race": "r_gnome", "gender": "f", "portrait": 5}) == P.race_portrait("gnome", "f"), "gammel figur får racens portræt")
 	_ok(P.portrait_of({"race": "r_gnome", "gender": "f", "portrait": 70}) == 70, "valgt raceportræt beholdes, også fra en anden race")
 	_ok(P.portrait_of({"race": "r_osiri", "gender": "m"}) == P.race_portrait("osiri", "m"), "figur uden portræt")
-	# Vælgeren: dropdowns for race og køn, fra start figurens egne.
+	# The picker: dropdowns for race and sex, from the start the character's own.
 	var PP = load("res://scripts/portrait_picker.gd")
 	var picked := [0]
 	var d = PP.open(root, 31, func(n: int): picked[0] = n, "r_gnome", "f")
@@ -78,7 +78,7 @@ func _run() -> void:
 	picked[0] = -1
 	d3._pick(P.NO_PORTRAIT)
 	_ok(picked[0] == 0, "None-knappen vælger 0")
-	# Classic mode med Mordor II: kun dens 24. Kræver Mordor II's billeder (fx i en build-mappe).
+	# Classic mode with Mordor II: only its 24. Needs Mordor II's pictures (for example in a build folder).
 	D.own_pics = false
 	var was_modern: bool = D.modern
 	D.modern = false

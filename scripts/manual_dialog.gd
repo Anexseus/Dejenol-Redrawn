@@ -1,11 +1,11 @@
 class_name ManualDialog
 extends CenterContainer
-## Manualen: emner til venstre, tekst til højre og en søgning, der finder alle emner med
-## søgeordet og fremhæver det i teksten. Spillet står stille, mens den er åben.
-## Teksten står i ManualText (dansk eller engelsk efter sproget i Options).
+## The manual: topics on the left, text on the right and a search that finds all topics with
+## the search word and highlights it in the text. The game stands still while it is open.
+## The text is in ManualText (Danish or English by the language in Options).
 
 var topics: Array = []          # [{title, lines: Array, plain: String}]
-var shown: Array = []           # indeks i topics, som listen viser lige nu
+var shown: Array = []           # index in topics, which the list shows right now
 var search: LineEdit
 var list: ItemList
 var text: RichTextLabel
@@ -98,7 +98,7 @@ func _ready() -> void:
 	search.grab_focus.call_deferred()
 
 
-# --- Controller (UI.pad_ui): emnerne som liste, teksten til højre (højre pind ruller) ----
+# --- Controller (UI.pad_ui): the topics as a list, the text on the right (the right stick scrolls) ----
 
 var pad: PadBuilding
 
@@ -106,7 +106,7 @@ var pad: PadBuilding
 func _build_pad() -> void:
 	var shade := ColorRect.new()
 	shade.color = Color(0.02, 0.015, 0.01, 1.0)
-	shade.custom_minimum_size = get_viewport().get_visible_rect().size   # CenterContainer giver ellers 0 × 0
+	shade.custom_minimum_size = get_viewport().get_visible_rect().size   # CenterContainer otherwise gives 0 × 0
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_meta("pad_hidden", true)
@@ -114,7 +114,7 @@ func _build_pad() -> void:
 	_parse(ManualText.source())
 	_pad_backdrop(self)
 	pad = PadBuilding.new()
-	# Lidt lavere end skærmen: CenterContainer midter den, så knapperne nederst ikke skæres af.
+	# A little lower than the screen: CenterContainer centers it, so the buttons at the bottom are not cut off.
 	pad.custom_minimum_size = get_viewport().get_visible_rect().size - Vector2(0, 30)
 	add_child(pad)
 	pad.setup(self, tr("Manual"), "")
@@ -125,7 +125,7 @@ func pad_gold() -> bool:
 	return false
 
 
-# Emnetitlerne er korte; tabellerne i teksten skal have pladsen.
+# The topic titles are short; the tables in the text need the room.
 func pad_list_ratio() -> float:
 	return 0.5
 
@@ -161,7 +161,7 @@ func pad_rows(_tab: String) -> Array:
 func pad_detail(_tab: String, r: Dictionary) -> String:
 	if r.is_empty():
 		return ""
-	# Mørk baggrund: overskrifterne i guld i stedet for mørkeblå.
+	# Dark background: the headings in gold instead of dark blue.
 	return _topic_bb(int(r["i"]), "").replace("#000080", "#ffd36b")
 
 
@@ -253,7 +253,7 @@ func _show(i: int) -> void:
 	text.scroll_to_line(0)
 
 
-## Emnets tekst som BBCode (overskrifter, punktlister, tabeller; søgeordet fremhævet).
+## The topic's text as BBCode (headings, bullet lists, tables; the search word highlighted).
 func _topic_bb(i: int, q: String) -> String:
 	var t: Dictionary = topics[i]
 	var b := "[font_size=24][color=#000080][b]%s[/b][/color][/font_size]\n" % _hl(String(t["title"]), q)
@@ -278,7 +278,7 @@ static func _esc(s: String) -> String:
 	return s.replace("[", "[lb]")
 
 
-## Fremhæv søgeordet i rå tekst; teksten escapes her, så søgningen aldrig rammer bbcode.
+## Highlight the search word in raw text; the text is escaped here, so the search never hits bbcode.
 static func _hl(s: String, q: String) -> String:
 	if q == "":
 		return _esc(s)
@@ -295,9 +295,9 @@ static func _hl(s: String, q: String) -> String:
 	return out + _esc(s.substr(at))
 
 
-# --- Tabeller fra spillerens data -------------------------------------------
+# --- Tables from the player's data -------------------------------------------
 
-## Pladsholdere i ManualText og de funktioner, der laver deres tekst ud fra spillerens data.
+## Placeholders in ManualText and the functions that make their text from the player's data.
 const TABLES := ["{RACES}", "{RACE_RES}", "{GUILDS}", "{GUILD_STATS}", "{SPELLS}", "{GUILD_SPELLS}"]
 
 
@@ -420,7 +420,7 @@ static func _num(v: float) -> String:
 	return t.trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
 
-## Racernes erfaringsfaktor og modstand i procent (Sheets.RESIST_NAMES' rækkefølge).
+## The races' experience factor and resistance in percent (the order of Sheets.RESIST_NAMES).
 static func _race_res_table() -> String:
 	if DB.RACE_ORDER.is_empty():
 		return ""
@@ -439,7 +439,7 @@ static func _race_res_table() -> String:
 	return b + "[/table]"
 
 
-## Gildernes hits (AH/ML/MH), erfaringsfaktor, quest-tal og evnevægte.
+## The guilds' hits (AH/ML/MH), experience factor, quest numbers and skill weights.
 static func _guild_stats_table() -> String:
 	if DB.GUILD_ORDER.is_empty():
 		return ""
@@ -466,7 +466,7 @@ static func _guild_stats_table() -> String:
 	return b + "[/table]"
 
 
-## Hvilke gilder der lærer en besværgelse, og fra hvilket gildeniveau: "Sorcerer 3, Mage 5".
+## Which guilds learn a spell, and from which guild level: "Sorcerer 3, Mage 5".
 static func _spell_guilds(sid: String) -> String:
 	var out := []
 	for gid in DB.GUILD_ORDER:
@@ -478,7 +478,7 @@ static func _spell_guilds(sid: String) -> String:
 	return ", ".join(out) if not out.is_empty() else "-"
 
 
-## Én tabel pr. skole med niveau, grundpris og gilder.
+## One table per school with level, base cost and guilds.
 static func _spells_tables() -> String:
 	var by_class := {}
 	for sid in DB.SPELL_ORDER:
@@ -509,7 +509,7 @@ static func _spells_tables() -> String:
 	return "\n".join(lines)
 
 
-## Hvert gildes besværgelser, grupperet efter det gildeniveau, hvor de kan læres.
+## Each guild's spells, grouped by the guild level where they can be learned.
 static func _guild_spells_text() -> String:
 	var lines := []
 	for gid in DB.GUILD_ORDER:
@@ -539,7 +539,7 @@ static func _guild_spells_text() -> String:
 	return "\n".join(lines)
 
 
-## Baggrund bag controller-skærmen: byens billede, dæmpet (i stedet for helt sort).
+## Background behind the controller screen: the town's picture, dimmed (instead of all black).
 static func _pad_backdrop(parent: Control) -> void:
 	var path := "res://own_art/ui/bg/title_bg.png"
 	if not ResourceLoader.exists(path):

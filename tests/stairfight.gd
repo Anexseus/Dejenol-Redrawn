@@ -1,5 +1,5 @@
 extends SceneTree
-## Trapper under kamp: man kan tage trappen midt i en kamp (monstrene får én runde).
+## Stairs during combat: you can take the stairs in the middle of a fight (the monsters get one round).
 
 func _initialize() -> void:
 	call_deferred("_run")

@@ -1,6 +1,6 @@
 extends SceneTree
-## Opdatering fra GitHub: versionssammenligning, valg af fil, udpakning af exe fra zip,
-## og at Options og opdateringsvinduet kan vises.
+## Update from GitHub: version comparison, choice of file, unpacking the exe from the zip,
+## and that Options and the update window can be shown.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")
@@ -39,7 +39,7 @@ func _run() -> void:
 		_ok(String(U.pick_asset(split).get("name", "")) == "Mordor-update.zip", "windows takes the small zip")
 		split.reverse()
 	U.platform_override = ""
-	# Udpakning: zip med en mappe og en exe, som i releasen.
+	# Unpacking: zip with a folder and an exe, as in the release.
 	var tmp := OS.get_temp_dir().path_join("updtest")
 	DirAccess.make_dir_recursive_absolute(tmp)
 	var zp := tmp.path_join("Mordor.zip")
@@ -59,7 +59,7 @@ func _run() -> void:
 	var u = U.new()
 	root.add_child(u)
 	await _wait(1)
-	# Selvtesten køres her med Godot selv og dette projekt: main.gd skal svare med kode 42.
+	# The self-test is run here with Godot itself and this project: main.gd must answer with code 42.
 	U.selftest_cmd = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), U.SELFTEST_ARG]
 	_ok(U.selftest("") == "", "selvtest: spillet svarer med kode 42")
 	var bash := tmp.path_join("fail.sh")
@@ -70,7 +70,7 @@ func _run() -> void:
 	U.selftest_cmd = [bash]
 	_ok(U.selftest("") != "", "selvtest: forkert kode afvises")
 	U.selftest_cmd = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), U.SELFTEST_ARG]
-	# Tjek af den hentede fil: størrelse og SHA-256.
+	# Check of the downloaded file: size and SHA-256.
 	var vf := tmp.path_join("dl.bin")
 	var fw := FileAccess.open(vf, FileAccess.WRITE)
 	fw.store_string("hello")
@@ -82,7 +82,7 @@ func _run() -> void:
 	_ok(U.verify_download(vf, 5, "00" + sha.substr(2)) != "", "forkert sha afvises")
 	_ok(U.can_write_dir(tmp), "kan skrive i mappen")
 	_ok(not U.can_write_dir("/proc/1"), "kan ikke skrive i en låst mappe")
-	# Udskiftning: exe -> exe.old, ny -> exe.
+	# Swap: exe -> exe.old, new -> exe.
 	var fake := tmp.path_join("Mordor.exe")
 	for pair in [[fake, "old"], [U.new_exe_path(fake), "new"]]:
 		var fx := FileAccess.open(pair[0], FileAccess.WRITE)
@@ -101,7 +101,7 @@ func _run() -> void:
 		_ok(got.size() == big.size() and got[0] == 77 and got[1] == 90, "indholdet er rigtigt")
 		DirAccess.remove_absolute(String(r["path"]))
 	_ok(not FileAccess.file_exists(zp), "den hentede zip er slettet")
-	# Linux: Mordor.x86_64 pakkes ud af Mordor-linux.zip og må køres bagefter.
+	# Linux: Mordor.x86_64 is unpacked from Mordor-linux.zip and may be run afterwards.
 	var lzp := tmp.path_join("Mordor-linux.zip")
 	var lz := ZIPPacker.new()
 	lz.open(lzp)
@@ -116,7 +116,7 @@ func _run() -> void:
 	if lr["ok"]:
 		_ok(FileAccess.get_unix_permissions(String(lr["path"])) & 0x49 != 0, "linux-filen må køres")
 		DirAccess.remove_absolute(String(lr["path"]))
-	# Svar fra GitHub (som i den rigtige release v0.1.0).
+	# Answer from GitHub (as in the real release v0.1.0).
 	var body := JSON.stringify({"tag_name": "v9.0.0", "name": "Dejenol Redrawn", "body": "Notes",
 		"html_url": "https://github.com/x", "assets": [{"name": "Mordor.zip", "size": 415458121,
 		"browser_download_url": "https://github.com/a/Mordor.zip"}]}).to_utf8_buffer()
@@ -128,7 +128,7 @@ func _run() -> void:
 	_ok(got_info.size() == 1 and bool(got_info[0]["newer"]) and String(got_info[0]["url"]).ends_with("Mordor.zip"), "svar fra GitHub læses")
 	u._on_checked(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
 	_ok(not bool(got_info[1]["ok"]) and String(got_info[1]["msg"]) != "", "ingen forbindelse giver besked")
-	# Titelskærmen: Options med opdateringsgruppen og opdateringsvinduet.
+	# The title screen: Options with the update group and the update window.
 	root.size = Vector2i(1600, 900)
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -147,7 +147,7 @@ func _run() -> void:
 	_ok(t.upd_notice != null, "knap om ny version")
 	t._close()
 	await _wait(2)
-	# Live tjek mod GitHub (springes over, hvis der ikke er net).
+	# Live check against GitHub (skipped if there is no network).
 	var live = U.new()
 	root.add_child(live)
 	await _wait(1)

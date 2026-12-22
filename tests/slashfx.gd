@@ -1,5 +1,5 @@
 extends SceneTree
-## Slash-effekten: teksturen tegnes, og et hug lægges over figuren og forsvinder igen.
+## The slash effect: the texture is drawn, and a slash is laid over the figure and disappears again.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
@@ -28,11 +28,11 @@ func _run() -> void:
 	spr.position = Vector3(0, -1.0, -1.6)
 	for i in 3:
 		await process_frame
-	# Tre slag i samme øjeblik (fx et dræbende slag, hvor kampen slutter med det samme).
+	# Three strikes at the same moment (for example a killing strike where the fight ends right away).
 	fake.emit_signal("monster_hurt", 0)
 	fake.emit_signal("monster_hurt", 0)
 	fake.emit_signal("monster_hurt", 0)
-	fake.emit_signal("monster_hurt", 5)   # ukendt gruppe: intet sker
+	fake.emit_signal("monster_hurt", 5)   # unknown group: nothing happens
 	for i in 4:
 		await process_frame
 	print("slash children ", spr.get_child_count())

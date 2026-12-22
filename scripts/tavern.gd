@@ -1,10 +1,10 @@
 class_name Tavern
 extends RefCounted
-## Tavernaen fra Mordor II (0.98b): nyheder og dusører (bounties). En tilføjelse til 1'eren,
-## som kan slås fra under Game Options. Dusørerne bruger 1'erens egne monstre og genstande:
-##  - "Kill X on lev N": dræb monstret (hvem som helst i gruppen), og hent belønningen her.
-##  - "Return with X on lev N": fang monstret som ledsager og aflever det her.
-## Tilstanden ligger i Game.tavern og gemmes med verdenen.
+## The tavern from Mordor II (0.98b): news and bounties. An addition to the first game
+## that can be turned off under Game Options. The bounties use the first game's own monsters and items:
+##  - "Kill X on lev N": kill the monster (anyone in the party), and collect the reward here.
+##  - "Return with X on lev N": catch the monster as a companion and hand it in here.
+## The state is in Game.tavern and saved with the world.
 
 const MAX_BOUNTIES := 5
 const MAX_NEWS := 14
@@ -31,11 +31,11 @@ static func data() -> Dictionary:
 	return t
 
 
-## Når man kommer ind: nye dusører, hvis der er plads og tid er gået (højst én pr. dag).
+## When you come in: new bounties if there is room and time has passed (at most one per day).
 static func refresh() -> void:
 	var t := data()
 	var b: Array = t["bounties"]
-	# Ældre dusører (fra før de blev hævet) får den nye pris – også i nyhederne.
+	# Older bounties (from before they were raised) get the new price, also in the news.
 	if int(t.get("gold_v", 1)) < 2:
 		t["gold_v"] = 2
 		for ob in b:
@@ -102,7 +102,7 @@ static func _make_bounty() -> Dictionary:
 		if not used.has(int(m.get("ref", -1))):
 			break
 	var kind := "kill"
-	# Kun monstre, der kan charmes (egenskab 3), kan bringes levende tilbage.
+	# Only monsters that can be charmed (property 3) can be brought back alive.
 	if (int(m.get("pflags", 0)) & 8) == 0 and Game.rng.randf() < 0.35:
 		kind = "return"
 	var t := data()
@@ -122,9 +122,9 @@ static func _make_bounty() -> Dictionary:
 	return b
 
 
-## Dusøren skal kunne mærkes: en andel af, hvad tingene på det niveau er værd
-## (ca. 6 % af medianprisen for at dræbe, 15 % for at bringe det levende tilbage),
-## og mindst ti gange det guld, en gruppe af monstret plejer at have på sig.
+## The bounty must be noticeable: a share of what the items on that level are worth
+## (about 6 % of the median price to kill, 15 % to bring it back alive),
+## and at least ten times the gold a group of the monster usually carries.
 static func _bounty_gold(m: Dictionary, kind: String, level: int) -> int:
 	var share := 0.06 if kind == "kill" else 0.15
 	var g := maxf(_band_price(level) * share, Game._group_gold(m, 3) * 10.0)
@@ -135,7 +135,7 @@ static func _bounty_gold(m: Dictionary, kind: String, level: int) -> int:
 static var _band_cache := {}
 
 
-## Medianprisen på ting, der hører til omkring `level` (samme bånd som genstandsdusører).
+## The median price of items that belong around `level` (the same band as item bounties).
 static func _band_price(level: int) -> float:
 	if _band_cache.has(level):
 		return float(_band_cache[level])
@@ -153,7 +153,7 @@ static func _band_price(level: int) -> float:
 	return med
 
 
-## En genstand fra omtrent det niveau, ikke forbandet og ikke kun til ét alignment.
+## An item from about that level, not cursed and not for one alignment only.
 static func _reward_item(level: int) -> String:
 	var pool := []
 	for id in DB.ITEMS:
@@ -179,7 +179,7 @@ static func reward_text(b: Dictionary) -> String:
 	return "%s gold" % Game.fmt(int(b.get("gold", 0)))
 
 
-## Linjen i listen, som i Mordor II.
+## The line in the list, as in Mordor II.
 static func short_text(b: Dictionary) -> String:
 	var verb := "Kill" if String(b["kind"]) == "kill" else "Return with"
 	var s := "%s %s on lev %d, offering %s" % [verb, b["name"], int(b["level"]), reward_text(b)]
@@ -188,7 +188,7 @@ static func short_text(b: Dictionary) -> String:
 	return s
 
 
-## Den længere tekst til "Additional Information".
+## The longer text for "Additional Information".
 static func long_text(b: Dictionary) -> String:
 	var p := String(b.get("patron", "The city"))
 	var r := reward_text(b)
@@ -204,7 +204,7 @@ static func long_text(b: Dictionary) -> String:
 	return s
 
 
-## Kaldes, når et monster dør i kamp.
+## Called when a monster dies in combat.
 static func on_kill(m: Dictionary, by: Dictionary) -> Array:
 	var out := []
 	if not enabled():
@@ -217,7 +217,7 @@ static func on_kill(m: Dictionary, by: Dictionary) -> Array:
 	return out
 
 
-## Aflevér dusøren: belønningen går til den aktive karakter. Returnerer en besked.
+## Hand in the bounty: the reward goes to the active character. Returns a message.
 static func turn_in(b: Dictionary) -> String:
 	var c := Game.active_char()
 	if not c.has("name"):
@@ -226,11 +226,11 @@ static func turn_in(b: Dictionary) -> String:
 	if String(b["kind"]) == "kill":
 		if not bool(b["done"]):
 			return "The %s still lives. Come back when the deed is done." % b["name"]
-		# Er belønningen en ting, skal der være plads til den (før blev tasken overfyldt).
+		# If the reward is an item, there must be room for it (before, the bag got overfilled).
 		if item_reward and Game.pack_full(c):
 			return "%s has no free slot for the reward. Make room and come back." % c["name"]
 	else:
-		# En levende ledsager: en falden, der bæres med til Morguen (hp 0), tæller ikke.
+		# A living companion: a fallen one being carried to the Morgue (hp 0) does not count.
 		var owner: Dictionary = {}
 		var at := -1
 		for p in Game.party:
@@ -245,15 +245,15 @@ static func turn_in(b: Dictionary) -> String:
 				break
 		if at < 0:
 			return "You must bring a live %s with you to claim this bounty." % b["name"]
-		# Først når der er plads til belønningen, gives ledsageren fra sig.
+		# Only when there is room for the reward is the companion handed over.
 		if item_reward and Game.pack_full(c):
 			return "%s has no free slot for the reward. Make room and come back." % c["name"]
 		(owner["companions"] as Array).remove_at(at)
 	var got := ""
 	if item_reward:
 		var id := String(b["item"])
-		# Ladninger og identifikation skrives FØR tingen lægges i tasken (ellers fik den en
-		# standardpost, og belønningen kunne stå som uidentificeret).
+		# Charges and identification are written BEFORE the item is put in the bag (otherwise it got a
+		# default record, and the reward could show as unidentified).
 		Game.add_charges(c, id, Game.full_charges(id), 3)
 		c["bag"].append(id)
 		Game.learn_item(id, 3)

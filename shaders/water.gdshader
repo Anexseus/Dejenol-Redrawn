@@ -1,13 +1,13 @@
 shader_type spatial;
-// Vand på gulvet: mørkt blåt med bølger, der løber hen over felterne (verdenskoordinater).
-// Uigennemsigtigt, så det tegnes før tågen og ikke skinner igennem den.
+// Water on the floor: dark blue with waves running across the squares (world coordinates).
+// Opaque, so it is drawn before the fog and does not shine through it.
 render_mode cull_disabled;
 
 uniform vec3 deep : source_color = vec3(0.03, 0.14, 0.30);
 uniform vec3 shallow : source_color = vec3(0.16, 0.46, 0.68);
 varying vec2 wpos;
 
-uniform int shore = 0;   // sider mod almindeligt gulv: 1 nord, 2 øst, 4 syd, 8 vest
+uniform int shore = 0;   // sides toward ordinary floor: 1 north, 2 east, 4 south, 8 west
 uniform float cell = 2.0;
 varying vec2 lpos;
 
@@ -23,13 +23,13 @@ float vnoise(vec2 p) {
 		mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Hvor langt inde fra en kant mod tørt land kanten ligger lige nu: bølger, der går op og ned.
+// How far in from an edge toward dry land the shore lies right now: waves that go up and down.
 float shore_line(float along, float speed) {
 	return 0.07 + 0.09 * vnoise(vec2(along * 3.0, TIME * 0.25 * speed))
 		+ 0.035 * sin(along * 7.0 + TIME * 1.8 * speed);
 }
 
-// Afstand inden for vandet til den nærmeste bølgende kyst (negativ = tørt).
+// Distance within the water to the nearest wavy shore (negative = dry).
 float shore_dist(vec2 w, float speed) {
 	float d = 10.0;
 	if ((shore & 1) != 0) d = min(d, lpos.y - shore_line(w.x, speed));
@@ -52,7 +52,7 @@ float waves(vec2 p) {
 }
 
 void fragment() {
-	// Kysten mod almindeligt gulv bølger ind og ud, med lidt skum i kanten.
+	// The shore toward ordinary floor ripples in and out, with a little foam at the edge.
 	float sd = shore_dist(wpos, 1.0);
 	if (sd < 0.0) {
 		discard;

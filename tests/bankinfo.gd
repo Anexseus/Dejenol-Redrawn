@@ -1,6 +1,6 @@
 extends SceneTree
-## Banken: ikon ved hver genstand (typeikon under ID-niveau 2) og en Info-knap, der viser
-## genstandens info under Misc i karaktervinduet (som i butikken).
+## The bank: an icon by each item (type icon below ID level 2) and an Info button that shows
+## the item's info under Misc in the character window (as in the store).
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
@@ -42,7 +42,7 @@ func _run() -> void:
 			rows.append([tr, info])
 	print("rækker med Info: ", rows.size())
 	ok = ok and rows.size() == 5
-	# Bankens første genstand (Tome of Might, niveau 1) skal have typeikonet; sværdet sit eget.
+	# The bank's first item (Tome of Might, level 1) must have the type icon; the sword its own.
 	var t0: Texture2D = rows[1][0].texture
 	print("tome (niveau 1): ", t0.resource_path)
 	ok = ok and t0.resource_path.ends_with("icons/type_25.png")
@@ -62,7 +62,7 @@ func _run() -> void:
 		txt += String(l.text) + " | "
 	print("info: ", txt.substr(0, 200))
 	ok = ok and txt.contains("Steel Sword")
-	# Uidentificeret tome (niveau 1): kun det, man ved.
+	# Unidentified tome (level 1): only what is known.
 	rows[1][1].pressed.emit()
 	await process_frame
 	print("tome info_known ", scr.sheets.info_known)

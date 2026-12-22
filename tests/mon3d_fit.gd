@@ -1,5 +1,5 @@
 extends SceneTree
-## Typefiguren bruges kun, hvor den passer; venlige monstre står på gulvet.
+## The type figure is only used where it fits; friendly monsters stand on the floor.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

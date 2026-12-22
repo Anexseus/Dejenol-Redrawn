@@ -1,22 +1,22 @@
 class_name PadJoin
 extends Control
-## Join med controller (UI.pad_ui): en liste over dem, der kan komme med i gruppen. A vælger,
-## og skærmtastaturet spørger om koden (en karakter uden kode kommer med med det samme).
-##   I byen åbnes den som en bygning (town.open_popup), i dybet som sit eget lag (standalone).
-##   `on_join(navn, kode)` gør selve arbejdet; den returnerer en besked eller "".
+## Join with a controller (UI.pad_ui): a list of those who can join the party. A selects,
+## and the on-screen keyboard asks for the password (a character without a password joins right away).
+##   In town it opens like a building (town.open_popup), in the dungeon as its own layer (standalone).
+##   `on_join(name, password)` does the actual work; it returns a message or "".
 
 var names: Array = []
 var on_join: Callable
 var on_close: Callable
 var standalone := false
 var title_text := "Ask to Join"
-var action_text := "Ask to Join"   # "" = kun at se på (Character List)
+var action_text := "Ask to Join"   # "" = view only (Character List)
 var empty_text := "Der er ingen her at følges med."
 var pad: PadBuilding
 var _msg := ""
-## Byens Party-menu (Y): fanen Leave, og listen bliver stående efter Join/Leave.
-var names_fn: Callable      # henter Join-listen på ny
-var on_leave: Callable      # (indeks i gruppen) -> besked
+## The town's Party menu (Y): the Leave tab, and the list stays after Join/Leave.
+var names_fn: Callable      # loads the Join list again
+var on_leave: Callable      # (index in the party) -> message
 
 
 static func make(p_names: Array, p_join: Callable, p_close: Callable, p_standalone: bool) -> PadJoin:
@@ -163,12 +163,12 @@ func _ask(nm: String) -> void:
 
 func _do(nm: String, pw: String) -> void:
 	var res = on_join.call(nm, pw)
-	# Load Character skifter skærm med det samme: så er der intet at lukke.
+	# Load Character changes the screen right away: then there is nothing to close.
 	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
-	# Kom karakteren med (eller blev den indlæst: ""), lukker listen; ellers står beskeden
-	# (fx forkert kode) her.
-	if on_leave.is_valid():   # Party-menuen bliver stående
+	# If the character joined (or was loaded: ""), the list closes; otherwise the message
+	# (for example wrong password) stays here.
+	if on_leave.is_valid():   # the Party menu stays
 		_msg = String(res) if res != null else ""
 		refresh()
 		return

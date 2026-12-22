@@ -1,8 +1,8 @@
 class_name PadDialogShade
 extends CanvasLayer
-## Controller: hører til et lille Ja/Nej- eller beskedvindue (PadHud.style_dialog). Dæmper alt
-## bag vinduet og tager A/B fra controlleren, også når vinduet har mistet fokus (fx efter et
-## klik uden for spillet), så man aldrig er låst til musen.
+## Controller: belongs to a small Yes/No or message window (PadHud.style_dialog). Dims everything
+## behind the window and takes A/B from the controller, also when the window has lost focus (for example after a
+## click outside the game), so you are never locked to the mouse.
 
 var dlg: AcceptDialog
 var _last := ""
@@ -32,12 +32,12 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A = OK, B = Annullér (eller OK, hvis vinduet kun har én knap). true = brugt.
+## A = OK, B = Cancel (or OK if the window only has one button). true = used.
 func _on_event(event: InputEvent) -> bool:
 	var jb := event as InputEventJoypadButton
 	if jb == null or not jb.pressed or not is_instance_valid(dlg) or not dlg.visible:
 		return false
-	# Samme tryk kan komme både via vinduet og via spillet: kun én gang pr. frame og knap.
+	# The same press can come both through the window and through the game: only once per frame and button.
 	var key := "%d:%d" % [Engine.get_process_frames(), jb.button_index]
 	if key == _last:
 		return true

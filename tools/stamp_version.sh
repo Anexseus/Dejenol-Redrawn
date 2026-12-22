@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sæt versionen (fra release-tagget, fx v0.3.0) og byg-stemplet ind i koden før eksport.
-# Brug: tools/stamp_version.sh v0.3.0
+# Stamp the version (from the release tag, for example v0.3.0) and the build time into the code before export.
+# Usage: tools/stamp_version.sh v0.3.0
 set -eu
 cd "$(dirname "$0")/.."
 tag="${1:-}"

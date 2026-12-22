@@ -56,7 +56,7 @@ func _run() -> void:
 	for l in logs:
 		if ("accidently" in l or "Stoned" in l or "breathes" in l or "spits" in l or "electrocutes" in l) and shown < 12:
 			print("  ", l); shown += 1
-	# Combat Setting = besværgelse
+	# Combat Setting = spell
 	a["guild"] = "g_mage"; a["guild_levels"] = {"g_mage": 30}
 	var sp := ""
 	for sid in Gm.spells_for(a):
@@ -70,7 +70,7 @@ func _run() -> void:
 		cb.start(mons2, false, {})
 		cb._apply_defaults()
 		print("order: ", cb.orders.get(0, {}))
-	# >7 mod fredelige
+	# >7 against peaceful ones
 	var big := ""
 	for sid in DBn.SPELL_ORDER:
 		if String(DBn.SPELLS[sid]["type"]) == "dmg_one" and int(DBn.SPELLS[sid]["level"]) > 7:

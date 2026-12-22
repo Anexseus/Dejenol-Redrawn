@@ -1,12 +1,12 @@
 class_name HelpText
-## Tekster fra spillerens egen Mordor-hjælp (MORDOR.hhc + html-mappen i Mordor-mappen).
-## Bruges til korte beskrivelser af gilder og racer. Findes hjælpen ikke, gives "".
+## Texts from the player's own Mordor help (MORDOR.hhc + the html folder in the Mordor folder).
+## Used for short descriptions of guilds and races. If the help is not found, "" is returned.
 
 static var _pages := {}
 static var _toc := {}
 
 
-## Afsnittet lige under overskriften `heading` på hjælpesiden `topic` (fx "Races", "Human").
+## The section right below the heading `heading` on the help page `topic` (for example "Races", "Human").
 static func section(topic: String, heading: String) -> String:
 	var lines := _page(topic)
 	for i in lines.size():

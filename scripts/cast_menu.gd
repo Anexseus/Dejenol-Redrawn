@@ -1,9 +1,9 @@
 class_name CastMenu
 extends CenterContainer
-## Cast/Use-menuen i dybet: alle gruppens besværgelser, eliksirer og ting med en besværgelse
-## (alt, hvad gruppen kan kaste eller bruge). Lavet til controller (X åbner, D-pad vælger, A kaster,
-## B lukker), men virker også med mus (dobbeltklik) og tastatur (Enter/Esc).
-## I kamp går besværgelsen mod den valgte monstergruppe (LT skifter gruppe).
+## The Cast/Use menu in the dungeon: all the party's spells, potions and items with a spell
+## (everything the party can cast or use). Made for the controller (X opens, D-pad selects, A casts,
+## B closes), but also works with the mouse (double-click) and keyboard (Enter/Esc).
+## In combat the spell goes at the selected monster group (LT changes group).
 
 var on_pick: Callable
 var entries: Array = []
@@ -54,7 +54,7 @@ func _ready() -> void:
 	list.item_activated.connect(_pick)
 	var hint := UI.label("A / Enter / double-click: cast     B / Esc: close", 13, UI.DIM)
 	body.add_child(hint)
-	# Knapper til mus og fingre (på telefonen er der hverken Esc eller dobbeltklik at gå til).
+	# Buttons for mouse and fingers (on a phone there is neither Esc nor double-click to use).
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	body.add_child(row)
@@ -98,7 +98,7 @@ func _input(event: InputEvent) -> void:
 			_pick(int(sel[0]))
 
 
-# --- Controller (UI.pad_ui): samme stil som bygningerne og karakterarket ----------------
+# --- Controller (UI.pad_ui): same style as the buildings and the character sheet ----------------
 
 var pad: PadBuilding
 
@@ -114,7 +114,7 @@ func _build_pad() -> void:
 	pad = PadBuilding.new()
 	var vs := get_viewport().get_visible_rect().size
 	pad.custom_minimum_size = Vector2(minf(vs.x * 0.86, 1240.0), vs.y * 0.74)
-	offset_bottom = -vs.y * 0.17   # over gruppens bånd
+	offset_bottom = -vs.y * 0.17   # above the party strip
 	add_child(pad)
 	pad.setup(self, "Cast Spell / Use Item", "")
 
@@ -203,13 +203,13 @@ func pad_actions(tab: String, r: Dictionary) -> Array:
 	return [["A", "Cast" if String(entries[i]["kind"]) == "spell" else "Use", _pick.bind(i)]]
 
 
-# --- Kampvalg (Combat Setting): hvad hver karakter gør, når monstrene angriber ----------
+# --- Combat choice (Combat Setting): what each character does when the monsters attack ----------
 
-## Typer, der kan være Combat Setting (som Party Options i byen). Kastes hver runde.
+## Types that can be a Combat Setting (like Party Options in town). Cast every round.
 const SETTING_SPELL_TYPES := ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]
 
 
-## Valgene for en karakter: "none", "fight", "defend" og "spell:<sid>" for hver kampbesværgelse.
+## The choices for a character: "none", "fight", "defend" and "spell:<sid>" for each combat spell.
 static func combat_settings(c: Dictionary) -> Array:
 	var out := ["none", "fight", "defend"]
 	for sid in Game.spells_for(c):
@@ -231,7 +231,7 @@ static func setting_label(dm: String) -> String:
 	return Lang.t("Kæmp")
 
 
-## ◀▶ skifter karakterens Combat Setting (d = -1/1; m er bundet på, så den kommer sidst). Er kampen i gang, gælder det med det samme.
+## ◀▶ changes the character's Combat Setting (d = -1/1; m wraps around, so it comes last). If a fight is on, it applies right away.
 func change_setting(d: int, m: int) -> void:
 	if m < 0 or m >= Game.party.size():
 		return
@@ -239,7 +239,7 @@ func change_setting(d: int, m: int) -> void:
 	var opts := combat_settings(c)
 	var i := opts.find(String(c.get("default_mode", "fight")))
 	if i < 0:
-		i = 1   # en glemt besværgelse: start fra Fight
+		i = 1   # a forgotten spell: start from Fight
 	c["default_mode"] = String(opts[posmod(i + d, opts.size())])
 	Game.save_game()
 	var host := get_parent()

@@ -1,6 +1,6 @@
 extends SceneTree
-## Spillet kræver Mordor 1.1-data: uden dem er Create/Load/Run gråt, Options åbnes af sig selv,
-## og knappen "Use built-in data" findes ikke længere. Med data virker knapperne igen.
+## The game needs Mordor 1.1 data: without it Create/Load/Run are grey, Options opens by itself,
+## and the button "Use built-in data" no longer exists. With data the buttons work again.
 var fails := 0
 func _initialize() -> void:
 	call_deferred("_run")
@@ -24,7 +24,7 @@ func _run() -> void:
 	root.add_child(main)
 	await _wait(30)
 	db.use_base()
-	game.loaded = ""   # Create/Load står kun på menuen uden en indlæst karakter
+	game.loaded = ""   # Create/Load are only on the menu without a loaded character
 	game.goto("title", {})
 	await _wait(10)
 	var title: Node = main.find_children("*", "Control", true, false).filter(func(n): return n.get_script() != null and String(n.get_script().resource_path).ends_with("screens/title.gd"))[0]
@@ -36,7 +36,7 @@ func _run() -> void:
 		"knappen til spillets egne data findes ikke")
 	title._show_create()
 	_ok(title.dlg_name == "Options", "Create uden data viser Options i stedet")
-	# Med data (som efter en indlæsning) bliver knappen aktiv.
+	# With data (as after loading) the button becomes active.
 	db.mordor_loaded = true
 	title._update_play()
 	_ok(not cb.disabled, "Create a Character virker, når dataene er indlæst")

@@ -1,6 +1,6 @@
 extends BaseScreen
-## Confinement: køb, sælg og omjustér bundne væsner. Priser og lager som i originalen
-## (FRMCITYC.BAS via OpenDejenol): hver slags og alignment har sin egen hylde.
+## Confinement: buy, sell and realign bound creatures. Prices and stock as in the original
+## (FRMCITYC.BAS via OpenDejenol): each kind and alignment has its own shelf.
 
 var box: VBoxContainer
 
@@ -10,7 +10,7 @@ func _ready() -> void:
 	var p := UI.panel()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(p)
-	# Skærmens egen rullebjælke ruller det hele (en ekstra her gav to bjælker ved siden af hinanden).
+	# The screen's own scroll bar scrolls everything (an extra one here gave two bars side by side).
 	box = UI.vbox(4)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.add_child(box)
@@ -18,7 +18,7 @@ func _ready() -> void:
 	_refresh()
 
 
-## Væsner med mindst ét på en af de tre hylder, i tabellens rækkefølge.
+## Creatures with at least one on one of the three shelves, in table order.
 func _stock() -> Array:
 	var out := []
 	if not DB.mordor_loaded:
@@ -65,8 +65,8 @@ func _refresh() -> void:
 		var line := UI.hbox(6)
 		box.add_child(line)
 		_pic(line, c)
-		# Teksten øverst og knapperne under, så de brydes til flere linjer i stedet for at
-		# blive skåret af i højre side.
+		# The text at the top and the buttons below, so they wrap to several lines instead of
+		# being cut off on the right side.
 		var col := UI.vbox(2)
 		line.add_child(UI.expand(col))
 		var a := _align_of(c)
@@ -83,7 +83,7 @@ func _refresh() -> void:
 		var src := _src(c)
 		if not src.is_empty():
 			var sb := UI.button(Lang.t("Sælg (%s)") % Game.fmt(Game.pen_sell_price(src, a, int(c.get("idl", 0)))), _sell.bind(i))
-			# En død ledsager kan ikke sælges (originalen: "We don't have any interest in dead companions!").
+			# A dead companion cannot be sold (the original: "We don't have any interest in dead companions!").
 			sb.disabled = dead
 			if dead:
 				sb.tooltip_text = "We don't have any interest in dead companions!"
@@ -140,8 +140,8 @@ func _pic(line: HBoxContainer, m: Dictionary) -> void:
 
 
 func _buy(m: Dictionary, a: String, price: int) -> void:
-	# Først pladsen, så guldet, hver med sin egen besked som i originalen (Confinement.NoRoom og
-	# NotEnoughGold). Før stod der "Du har ikke råd", også når det var pladsen, der manglede.
+	# First the room, then the gold, each with its own message as in the original (Confinement.NoRoom and
+	# NotEnoughGold). Before, it said "You cannot afford it" also when it was the room that was missing.
 	if Game.companions.size() >= Game.MAX_COMPANIONS:
 		say("No more room for companions!", false)
 		return
@@ -162,7 +162,7 @@ func _buy(m: Dictionary, a: String, price: int) -> void:
 	Game.save_game()
 
 
-## Salg: væsnet kommer på hylden igen (medmindre det er fra byens niveau).
+## Sale: the creature goes back on the shelf (unless it is from the town's level).
 func _sell(i: int) -> void:
 	var c: Dictionary = Game.companions[i]
 	var src := _src(c)
@@ -205,7 +205,7 @@ func _release(i: int) -> void:
 	Game.save_game()
 
 
-## fn33E9: 0,13 × værdien / ((lager/2 + 1) × 0,9) / ID-trin + 1.
+## fn33E9: 0.13 × the value / ((stock/2 + 1) × 0.9) / ID step + 1.
 func _id_price(c: Dictionary, src: Dictionary) -> int:
 	var idl := int(c.get("idl", 0))
 	if idl <= 0:
@@ -228,7 +228,7 @@ func _identify(i: int) -> void:
 	Game.save_game()
 
 
-## Bind: op til 4 binding-niveauer ad gangen, højst 12 (FRMCITYC.BAS).
+## Bind: up to 4 binding levels at a time, at most 12 (FRMCITYC.BAS).
 func _bind(i: int) -> void:
 	var c: Dictionary = Game.companions[i]
 	if int(c.get("binding", 0)) < 0:
@@ -247,8 +247,8 @@ func _bind(i: int) -> void:
 
 # --- Controller (PadBuilding) -----------------------------------------------------------
 
-var _pad_align := {}   # væsnets navn -> valgt tilbøjelighed (g/n/e) under Til salg
-var _pad_to := {}      # ledsagerens plads -> ny tilbøjelighed under Realign
+var _pad_align := {}   # the creature's name -> chosen alignment (g/n/e) under For Sale
+var _pad_to := {}      # the companion's slot -> new alignment under Realign
 
 
 func pad_tabs() -> Array:

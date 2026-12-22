@@ -1,13 +1,13 @@
 class_name WinLayout
 extends RefCounted
-## Flytbare vinduer i byen og i dybet: træk i titellinjen for at flytte, træk i en kant
-## eller et hjørne for at ændre størrelsen. Placeringen gemmes pr. skærm i layout.json
-## (som brøkdele af skærmen, så den passer ved enhver opløsning).
-## Klassisk og Modern UI har hver sine placeringer: Modern gemmes under "<skærm>@modern".
-## Ved første start efter opdelingen kopieres de gamle placeringer til begge udseender.
+## Movable windows in town and in the dungeon: drag the title line to move, drag an edge
+## or a corner to resize. The placement is saved per screen in layout.json
+## (as fractions of the screen, so it fits at any resolution).
+## Classic and Modern UI each have their own placements: Modern is saved under "<screen>@modern".
+## At the first start after the split the old placements are copied to both looks.
 
 const FILE := "user://layout.json"
-## Hvor tæt på kanten (i punkter) man skal være for at ændre størrelse.
+## How close to the edge (in points) you must be to resize.
 const EDGE := 9.0
 const MIN_W := 170.0
 const MIN_H := 90.0
@@ -17,7 +17,7 @@ static var _data := {}
 static var _loaded := false
 
 static var _drag_w: Control = null
-static var _drag_mode := 0  # bit 1 venstre, 2 top, 4 højre, 8 bund; 15 = flyt
+static var _drag_mode := 0  # bit 1 left, 2 top, 4 right, 8 bottom; 15 = move
 static var _start_mouse := Vector2.ZERO
 static var _start := [0.0, 0.0, 0.0, 0.0]
 
@@ -47,7 +47,7 @@ static func _skey(screen: String) -> String:
 	return screen + "@modern" if Display.modern else screen
 
 
-## Den gemte placering for vinduet `id` i det nuværende udseende.
+## The saved placement for the window `id` in the current look.
 static func _saved(screen: String, id: String):
 	return (_data.get(_skey(screen), {}) as Dictionary).get(id)
 
@@ -63,8 +63,8 @@ static func _apply(w: Control, a: Array) -> void:
 	w.anchor_bottom = float(a[3])
 
 
-## Gør et vindue (fra UI.window, allerede placeret med UI.place) flytbart.
-## `screen` + `id` er nøglen, placeringen gemmes under.
+## Make a window (from UI.window, already placed with UI.place) movable.
+## `screen` + `id` is the key the placement is saved under.
 static func manage(w: PanelContainer, screen: String, id: String) -> void:
 	_load()
 	w.set_meta("wl_default", _anchors(w))
@@ -78,7 +78,7 @@ static func manage(w: PanelContainer, screen: String, id: String) -> void:
 		return
 	w.set_meta("wl_managed", true)
 	w.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Kanterne ligger i rammens og Body'ens margen: lad dem sende musen videre til vinduet.
+	# The edges are in the frame's and Body's margin: let them pass the mouse on to the window.
 	(w.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 	UI.window_body(w).mouse_filter = Control.MOUSE_FILTER_PASS
 	var bar: Control = w.get_child(0).get_child(0)
@@ -90,8 +90,8 @@ static func manage(w: PanelContainer, screen: String, id: String) -> void:
 	w.draw.connect(_draw_grip.bind(w))
 
 
-## Et vindue i en bygning, der som udgangspunkt står hvor `like` (byens vindue) står, men
-## husker sin egen placering for netop den bygning under nøglen `id`.
+## A window in a building that by default stands where `like` (the town's window) stands, but
+## remembers its own placement for that building under the key `id`.
 static func manage_like(w: PanelContainer, like: Control, screen: String, id: String) -> void:
 	if like == null or not like.has_meta("wl_key"):
 		return
@@ -104,7 +104,7 @@ static func manage_like(w: PanelContainer, like: Control, screen: String, id: St
 	w.set_meta("wl_default", like.get_meta("wl_default"))
 
 
-## Gem placeringen af `w` igen (fx efter et midlertidigt stort kort).
+## Save the placement of `w` again (for example after a temporary big map).
 static func restore(w: Control) -> void:
 	if not w.has_meta("wl_key"):
 		return
@@ -113,10 +113,10 @@ static func restore(w: Control) -> void:
 	_apply(w, saved if saved is Array else w.get_meta("wl_default"))
 
 
-## Alle vinduer tilbage til standardplaceringen (og glem de gemte).
+## All windows back to the default placement (and forget the saved ones).
 static func reset_all(tree: SceneTree) -> void:
 	_load()
-	# Kun det nuværende udseende; det andet beholder sine placeringer.
+	# Only the current look; the other keeps its placements.
 	for k in _data.keys():
 		if k != "split_ui" and String(k).ends_with("@modern") == Display.modern:
 			_data.erase(k)
@@ -218,7 +218,7 @@ static func _store(w: Control) -> void:
 	_save()
 
 
-## Et lille greb i nederste højre hjørne, så man kan se, at vinduet kan trækkes større.
+## A small grip in the bottom right corner, so you can see that the window can be dragged larger.
 static func _draw_grip(w: Control) -> void:
 	var c := Vector2(w.size.x - 3, w.size.y - 3)
 	var col := Color(0.35, 0.35, 0.35)

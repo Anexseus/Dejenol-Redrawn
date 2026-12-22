@@ -1,5 +1,5 @@
 extends Control
-## Tegner monstergruppen i kampvinduet. Alle figurer er tegnet med simple former.
+## Draws the monster group in the combat window. All figures are drawn with simple shapes.
 
 var monsters: Array = []
 var flash := -1
@@ -29,7 +29,7 @@ func _draw() -> void:
 			col = col.lightened(0.6)
 		var tex := MordorPics.monster_texture(m)
 		if tex != null:
-			# Originalens billede af monsteret
+			# The original's picture of the monster
 			var side := minf(slot * 0.86, size.y - 46.0)
 			var r := Rect2(Vector2(cx - side / 2.0, 6), Vector2(side, side))
 			var mod := Color(1, 1, 1, 1) if m["alive"] else Color(0.35, 0.3, 0.3, 0.5)

@@ -1,8 +1,8 @@
 class_name ManualText
-## Spillets egen manual, skrevet med vores egne ord ud fra de regler, spillet bruger.
-## Format: "# Emne" starter et emne, "## Afsnit" en underoverskrift, "- " en punktliste.
-## Pladsholdere på deres egen linje erstattes med tabeller fra spillerens egne Mordor-data:
-## {RACES}, {RACE_RES}, {GUILDS}, {GUILD_STATS}, {SPELLS} og {GUILD_SPELLS} (se ManualDialog).
+## The game's own manual, written in our own words from the rules the game uses.
+## Format: "# Topic" starts a topic, "## Section" a subheading, "- " a bullet list.
+## Placeholders on their own line are replaced with tables from the player's own Mordor data:
+## {RACES}, {RACE_RES}, {GUILDS}, {GUILD_STATS}, {SPELLS} and {GUILD_SPELLS} (see ManualDialog).
 ## Lines starting with "@key " are only shown with mouse and keyboard, and lines starting with
 ## "@pad " only in the controller layout (see source()).
 

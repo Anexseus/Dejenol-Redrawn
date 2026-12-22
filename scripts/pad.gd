@@ -1,11 +1,11 @@
 class_name Pad
 extends RefCounted
-## Controller-understøttelse (Xbox/PlayStation/Steam Deck). Når der trykkes på en controller,
-## kan alle knapper og lister vælges med D-pad/venstre pind (gul ramme), A vælger og B går
-## tilbage. I dybet styrer dungeon.gd selv knapperne (se _pad_button).
+## Controller support (Xbox/PlayStation/Steam Deck). When a controller button is pressed,
+## all buttons and lists can be selected with the D-pad/left stick (yellow frame), A selects and B goes
+## back. In the dungeon dungeon.gd handles the buttons itself (see _pad_button).
 ##
-##   Byen og bygningerne: D-pad/pind = flyt markering, A = vælg, B = Exit/tilbage,
-##                        LB/RB = forrige/næste karakter, Start = Game Options.
+##   Town and buildings: D-pad/stick = move highlight, A = select, B = Exit/back,
+##                        LB/RB = previous/next character, Start = Game Options.
 
 static var active := false:
 	set(v):
@@ -16,15 +16,15 @@ static var active := false:
 		if UI.focus_box != null:
 			UI.focus_box.border_color.a = 1.0 if v else 0.0
 
-## Hvilket layout spilleren bruger lige nu (Display.pad_layout = "auto"). Skifter til controller
-## ved første knaptryk og først tilbage ved et museklik, en tast eller en tydelig musebevægelse,
-## så et lille puf til musen ikke bygger skærmen om.
+## Which layout the player uses right now (Display.pad_layout = "auto"). Switches to controller
+## at the first button press and only back at a mouse click, a key or a clear mouse movement,
+## so a small nudge of the mouse does not rebuild the screen.
 static var layout_pad := false
 static var _mouse_run := 0.0
-const MOUSE_BACK := 120.0   # så mange pixels skal musen flyttes, før layoutet skifter tilbage
+const MOUSE_BACK := 120.0   # the mouse must move this many pixels before the layout switches back
 
 
-## Kaldes med al input, før skærmene får den (PadWatch i main.gd).
+## Called with all input before the screens get it (PadWatch in main.gd).
 static func note_input(ev: InputEvent) -> void:
 	if is_pad(ev):
 		layout_pad = true
@@ -44,7 +44,7 @@ static func note_input(ev: InputEvent) -> void:
 		layout_pad = false
 
 
-## Er det en controller-hændelse, der tæller (knap ned eller pind langt nok ud)?
+## Is it a controller event that counts (button down or stick far enough out)?
 static func is_pad(ev: InputEvent) -> bool:
 	if ev is InputEventJoypadButton:
 		return (ev as InputEventJoypadButton).pressed
@@ -53,7 +53,7 @@ static func is_pad(ev: InputEvent) -> bool:
 	return false
 
 
-## Gør alle knapper, lister osv. under `root` valgbare (kun når en controller bruges).
+## Make all buttons, lists etc. under `root` selectable (only when a controller is used).
 static func enable_focus(root: Node) -> void:
 	if not active or root == null:
 		return
@@ -77,7 +77,7 @@ static func _walk(n: Node) -> void:
 		_walk(ch)
 
 
-## Faste controller-retninger: `link(a, SIDE_TOP, b)` = op fra a går til b.
+## Fixed controller directions: `link(a, SIDE_TOP, b)` = up from a goes to b.
 static func link(a: Control, side: int, b: Control) -> void:
 	if a == null or b == null:
 		return
@@ -89,7 +89,7 @@ static func link(a: Control, side: int, b: Control) -> void:
 		SIDE_RIGHT: a.focus_neighbor_right = p
 
 
-## Op/ned-kæde gennem `list` (første op og sidste ned bliver stående).
+## Up/down chain through `list` (the first up and the last down stay put).
 static func chain(list: Array) -> void:
 	for i in list.size():
 		var c: Control = list[i]
@@ -97,7 +97,7 @@ static func chain(list: Array) -> void:
 		link(c, SIDE_BOTTOM, list[mini(i + 1, list.size() - 1)])
 
 
-## Venstre/højre-kæde gennem `list`.
+## Left/right chain through `list`.
 static func row(list: Array) -> void:
 	for i in list.size():
 		var c: Control = list[i]
@@ -110,7 +110,7 @@ static func _outline(c: Control) -> void:
 		c.draw_rect(Rect2(Vector2.ZERO, c.size).grow(-1), Color(1.0, 0.85, 0.1), false, 3.0)
 
 
-## Første synlige, valgbare kontrol under `root`, så noget altid er markeret.
+## The first visible, selectable control under `root`, so something is always highlighted.
 static func first_focusable(root: Node) -> Control:
 	if root is Control:
 		var c := root as Control
@@ -124,12 +124,12 @@ static func first_focusable(root: Node) -> Control:
 	return null
 
 
-## En dialog med controller: OK-knappen markeres, så A virker med det samme.
+## A dialog with a controller: the OK button is highlighted, so A works right away.
 static func focus_dialog(d: AcceptDialog) -> void:
 	if not active or d == null:
 		return
 	enable_focus(d)
 	if d.get_ok_button().focus_mode == Control.FOCUS_NONE and d.has_meta("pad_styled"):
-		return   # PadHud.style_dialog: A og B virker uden markering
+		return   # PadHud.style_dialog: A and B work without a highlight
 	d.get_ok_button().focus_mode = Control.FOCUS_ALL
 	d.get_ok_button().call_deferred("grab_focus")

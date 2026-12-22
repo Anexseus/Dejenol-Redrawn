@@ -1,5 +1,5 @@
 extends SceneTree
-## Join-tilbud: grøn besked med sort kant i 3D-visningen.
+## Join offer: green message with a black outline in the 3D view.
 
 func _initialize() -> void:
 	call_deferred("_run")

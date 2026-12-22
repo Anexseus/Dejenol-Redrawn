@@ -1,5 +1,5 @@
 extends Control
-## Morguen med originalens opbygning: Raise Character, Hire Rescuers, Grab Body, Exit.
+## The morgue with the original's layout: Raise Character, Hire Rescuers, Grab Body, Exit.
 
 var box: VBoxContainer
 var msg_label: Label
@@ -43,7 +43,7 @@ func _ready() -> void:
 
 
 func _exit() -> void:
-	# En død karakter, der besøgte morguen alene, sendes tilbage til hovedmenuen.
+	# A dead character who visited the morgue alone is sent back to the main menu.
 	if Game.party_dead():
 		Game.end_session()
 		Game.goto("title", {})
@@ -61,7 +61,7 @@ func _set_mode(m: String) -> void:
 	_refresh()
 
 
-## Den der betaler: den aktive karakter (er man selv død, betaler man med sit eget guld).
+## The one who pays: the active character (if you are dead yourself, you pay with your own gold).
 func _payer() -> Dictionary:
 	return Game.active_char()
 
@@ -106,7 +106,7 @@ func _refresh() -> void:
 			for c in dead:
 				var line := UI.hbox(8)
 				box.add_child(line)
-				# Egen krop: +40 og med det samme. En anden: +10, og den døde skal selv sige ja.
+				# Your own body: +40 and right away. Someone else: +10, and the dead one must say yes themselves.
 				var own := String(c["name"]) == String(payer.get("name", ""))
 				var cost := Game.morgue_fee(c) if own else Game.raise_cost(c)
 				var why := Game.raise_refusal(c, "morgue")
@@ -124,7 +124,7 @@ func _refresh() -> void:
 				line.add_child(b)
 		"rescue":
 			box.add_child(UI.wrap_label(Lang.t("Vi skal have rigtige koordinater (X,Y,niveau), før vi kan sende redningsfolk af sted! De står øverst i vinduet i dybet."), 13))
-			# FIND CHARACTER: alle undtagen den, der spørger (FRMMORG.BAS:110-113).
+			# FIND CHARACTER: everyone except the one asking (FRMMORG.BAS:110-113).
 			var row0 := UI.hbox(6)
 			box.add_child(row0)
 			row0.add_child(UI.label("Character's Name?", 14))
@@ -209,7 +209,7 @@ func _grab(nm: String) -> void:
 		say(Lang.t("En død kan ikke bære nogen."))
 		return
 	var res := Game.pick_up(nm)
-	# Gem med det samme: liget er flyttet fra morguen til den, der bærer det.
+	# Save right away: the body has moved from the morgue to the one carrying it.
 	Game.save_game()
 	_refresh()
 	say(res)

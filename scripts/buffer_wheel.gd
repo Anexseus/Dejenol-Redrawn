@@ -1,14 +1,14 @@
 class_name BufferWheel
 extends Control
-## Controller: hjulet med den valgte karakters ti buffers (venstre pind i dybet). Pinden peger
-## på et felt, D-pad venstre/højre går et felt, og når pinden slippes, bruges bufferen.
-## Felt 0 (buffer 1) står øverst, og resten følger med uret. Billeder: own_art/ui/pad/wheel*.png.
+## Controller: the wheel with the selected character's ten buffers (left stick in the dungeon). The stick points
+## at a slot, D-pad left/right moves one slot, and when the stick is released the buffer is used.
+## Slot 0 (buffer 1) is at the top, and the rest follow clockwise. Pictures: own_art/ui/pad/wheel*.png.
 
 const SLICES := 10
-var entries: Array = []   # Game.hotkeys(): {} eller {"label": ...}
+var entries: Array = []   # Game.hotkeys(): {} or {"label": ...}
 var who := ""
 var sel := -1
-# Holdes her: en tekstur, der kun lever i _draw, frigives, før den tegnes (så bliver den hvid).
+# Kept here: a texture that only lives in _draw is freed before it is drawn (then it turns white).
 var _wheel_tex := PadHud.tex("wheel")
 var _lit_tex := PadHud.tex("wheel_slice_lit")
 var _gem := PadHud.tex("gem_blue")
@@ -26,11 +26,11 @@ func setup(c: Dictionary, list: Array) -> void:
 	queue_redraw()
 
 
-## Pinden peger: vælg feltet i den retning (en lille bevægelse ændrer ikke valget).
+## The stick points: pick the slot in that direction (a small movement does not change the choice).
 func set_dir(v: Vector2) -> void:
 	if v.length() < 0.5:
 		return
-	var a := atan2(v.y, v.x) + PI / 2.0   # 0 = op, med uret
+	var a := atan2(v.y, v.x) + PI / 2.0   # 0 = up, clockwise
 	var i := posmod(int(round(a / (TAU / SLICES))), SLICES)
 	if i != sel:
 		sel = i
@@ -42,7 +42,7 @@ func step(d: int) -> void:
 	queue_redraw()
 
 
-## Bufferen, der skal bruges, eller -1 (intet valgt eller tomt felt).
+## The buffer to use, or -1 (nothing selected or an empty slot).
 func chosen() -> int:
 	if sel < 0 or sel >= entries.size() or (entries[sel] as Dictionary).is_empty():
 		return -1
@@ -85,7 +85,7 @@ func _draw() -> void:
 		_text(font, c + dir * d * 0.405, num, fs, numcol)
 		if e.is_empty():
 			continue
-		# Et ikon i feltet (tingens billede; en besværgelse får en blå sten med forbogstaverne).
+		# An icon in the slot (the item's picture; a spell gets a blue stone with its initials).
 		var ic := c + dir * d * 0.27
 		var r2 := Rect2(ic - Vector2(isz, isz) / 2.0, Vector2(isz, isz))
 		var tex: Texture2D = _icon(e)
@@ -97,7 +97,7 @@ func _draw() -> void:
 			else:
 				draw_circle(ic, isz / 2.0, Color(0.18, 0.44, 0.75))
 			_text(font, ic, _initials(String(e.get("label", ""))), int(isz * 0.36), Color.WHITE)
-	# Under hjulet: hvem og hvad.
+	# Below the wheel: who and what.
 	var line := Lang.t("%s: peg med pinden, slip den for at bruge (B fortryder)") % who
 	var ch := chosen()
 	if ch >= 0:
@@ -112,7 +112,7 @@ func _text(font: Font, at: Vector2, t: String, fs: int, col: Color) -> void:
 	draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-## Tingens ikon (holdes i _icons, så det lever, til det er tegnet). null for besværgelser.
+## The item's icon (kept in _icons so it lives until it is drawn). null for spells.
 func _icon(e: Dictionary) -> Texture2D:
 	var id := String(e.get("id", ""))
 	if String(e.get("kind", "")) == "spell":

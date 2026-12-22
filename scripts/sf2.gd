@@ -1,11 +1,11 @@
 class_name SoundFont2
 extends RefCounted
-## En SoundFont 2 (.sf2) læst ind: presets, instrumenter, zoner og samples.
-## Bruges af Sf2Render til at spille originalens MIDI-numre (fra spillerens egen Mordor-kopi)
-## med en rigtig SoundFont i stedet for den lille indbyggede synth.
-## Formatet: SoundFont 2.04-specifikationen (RIFF "sfbk" med LIST INFO/sdta/pdta).
+## A SoundFont 2 (.sf2) read in: presets, instruments, zones and samples.
+## Used by Sf2Render to play the original's MIDI tracks (from the player's own Mordor copy)
+## with a real SoundFont instead of the small built-in synth.
+## The format: the SoundFont 2.04 specification (RIFF "sfbk" with LIST INFO/sdta/pdta).
 
-## Generatornumre fra specifikationen (afsnit 8.1.2).
+## Generator numbers from the specification (section 8.1.2).
 const G_START_OFS := 0
 const G_END_OFS := 1
 const G_LOOP_START_OFS := 2
@@ -46,7 +46,7 @@ const G_SCALE_TUNING := 56
 const G_EXCLUSIVE := 57
 const G_ROOT_KEY := 58
 
-## Standardværdier for de generatorer, vi bruger (resten er 0).
+## Default values for the generators we use (the rest are 0).
 const DEFAULTS := {
 	G_FILTER_FC: 13500, G_MODENV_DELAY: -12000, G_MODENV_ATTACK: -12000,
 	G_MODENV_HOLD: -12000, G_MODENV_DECAY: -12000, G_MODENV_RELEASE: -12000,
@@ -55,29 +55,29 @@ const DEFAULTS := {
 	G_ROOT_KEY: -1, G_KEYNUM: -1, G_VELOCITY: -1,
 }
 
-## Generatorer, der ikke lægges sammen mellem preset og instrument (områder og
-## instrumentets egne valg).
+## Generators that are not added between preset and instrument (ranges and
+## the instrument's own choices).
 const NOT_ADDITIVE := [G_KEY_RANGE, G_VEL_RANGE, G_INSTRUMENT, G_SAMPLE_ID, G_SAMPLE_MODES,
 	G_EXCLUSIVE, G_ROOT_KEY, G_KEYNUM, G_VELOCITY, G_START_OFS, G_END_OFS, G_LOOP_START_OFS,
 	G_LOOP_END_OFS, G_START_COARSE, G_END_COARSE, G_LOOP_START_COARSE, G_LOOP_END_COARSE]
 
-## Standard-modulatorerne fra spec 8.4, som afhænger af tonen selv (styrke). Kanalens
-## volumen, expression og panorering regnes i Sf2Render for hele kanalen.
+## The default modulators from spec 8.4, which depend on the note itself (velocity). The channel's
+## volume, expression and panning are calculated in Sf2Render for the whole channel.
 const DEFAULT_MODS := [
-	[0x0502, G_ATTENUATION, 960, 0, 0],  # anslag -> dæmpning (konkav)
-	[0x0102, G_FILTER_FC, -2400, 0, 0],  # anslag -> filter
+	[0x0502, G_ATTENUATION, 960, 0, 0],  # velocity -> attenuation (concave)
+	[0x0102, G_FILTER_FC, -2400, 0, 0],  # velocity -> filter
 ]
 
 var ok := false
-## 16-bit samples som rå bytes (smpl-chunken).
+## 16-bit samples as raw bytes (the smpl chunk).
 var _smpl := PackedByteArray()
-## Presets efter bank * 128 + program: [ {lo, hi, vlo, vhi, gens: {}} for hver zone ]
+## Presets by bank * 128 + program: [ {lo, hi, vlo, vhi, gens: {}} for each zone ]
 var _presets := {}
-## Instrumenter: [ [zone, ...], ... ] hvor zone = {lo, hi, vlo, vhi, gens: {}}
+## Instruments: [ [zone, ...], ... ] where zone = {lo, hi, vlo, vhi, gens: {}}
 var _instruments: Array = []
 ## Samples: {start, end, loop_start, loop_end, rate, root, corr}
 var _samples: Array = []
-## Samples omsat til float, efter sample-nummer.
+## Samples converted to float, by sample number.
 var _floats := {}
 
 
@@ -116,7 +116,7 @@ func parse(b: PackedByteArray) -> void:
 	var sm: Array = chunks["sdta/smpl"]
 	_smpl = b.slice(int(sm[0]), int(sm[0]) + int(sm[1]))
 
-	# Samples (46 bytes pr. post, den sidste er "EOS").
+	# Samples (46 bytes per record, the last one is "EOS").
 	var sh: Array = chunks["pdta/shdr"]
 	var count := int(sh[1]) / 46 - 1
 	for i in count:
@@ -127,7 +127,7 @@ func parse(b: PackedByteArray) -> void:
 			"rate": b.decode_u32(q + 36), "root": b[q + 40], "corr": b.decode_s8(q + 41),
 		})
 
-	# Instrumenter: inst -> ibag -> igen.
+	# Instruments: inst -> ibag -> igen.
 	var ibags := _bags(b, chunks["pdta/ibag"])
 	var igens := _gens(b, chunks["pdta/igen"])
 	var imods := _mods(b, chunks["pdta/imod"]) if chunks.has("pdta/imod") else []
@@ -162,7 +162,7 @@ static func _bags(b: PackedByteArray, c: Array) -> Array:
 	return out
 
 
-## Modulatorer (10 bytes): [kilde, mål, mængde, mængde-kilde, transform].
+## Modulators (10 bytes): [source, destination, amount, amount source, transform].
 static func _mods(b: PackedByteArray, c: Array) -> Array:
 	var out := []
 	for i in int(c[1]) / 10:
@@ -177,7 +177,7 @@ static func _gens(b: PackedByteArray, c: Array) -> Array:
 	for i in int(c[1]) / 4:
 		var q := int(c[0]) + i * 4
 		var oper := b.decode_u16(q)
-		# Områder er to bytes (lo, hi); alt andet er et 16-bit tal med fortegn.
+		# Ranges are two bytes (lo, hi); everything else is a signed 16-bit number.
 		if oper == G_KEY_RANGE or oper == G_VEL_RANGE:
 			out.append([oper, b[q + 2], b[q + 3]])
 		else:
@@ -185,8 +185,8 @@ static func _gens(b: PackedByteArray, c: Array) -> Array:
 	return out
 
 
-## Zonerne mellem to bags. En første zone uden terminal-generator (instrument eller sample)
-## er global, og dens værdier gælder for de andre zoner, der ikke selv sætter dem.
+## The zones between two bags. A first zone without a terminal generator (instrument or sample)
+## is global, and its values apply to the other zones that do not set them themselves.
 static func _zones(bags: Array, gens: Array, mods: Array, bag0: int, bag1: int, terminal: int) -> Array:
 	var zones := []
 	var global := {}
@@ -238,7 +238,7 @@ static func _zones(bags: Array, gens: Array, mods: Array, bag0: int, bag1: int, 
 		merged.erase("_hi")
 		merged.erase("_vlo")
 		merged.erase("_vhi")
-		# Zonens modulatorer erstatter den globale zones med samme kilde, mål og mængde-kilde.
+		# The zone's modulators replace the global zone's with the same source, destination and amount source.
 		var mm := []
 		for gm in global_mods:
 			var same := false
@@ -258,7 +258,7 @@ static func _same_mod(a: Array, b: Array) -> bool:
 		and int(a[4]) == int(b[4])
 
 
-## Konkav kurve fra spec 8.2.1 (som FluidSynth): 0..1 -> 0..1.
+## Concave curve from spec 8.2.1 (like FluidSynth): 0..1 -> 0..1.
 static func concave(x: float) -> float:
 	if x >= 1.0:
 		return 1.0
@@ -267,8 +267,8 @@ static func concave(x: float) -> float:
 	return clampf(-(400.0 / 960.0) * log(pow(1.0 - x, 2.0)) / log(10.0), 0.0, 1.0)
 
 
-## En modulatorkilde (spec 8.2) ud fra tonens anslag og tonehøjde. CC-kilder og andre
-## controllere giver null (de bruges ikke her).
+## A modulator source (spec 8.2) from the note's velocity and pitch. CC sources and other
+## controllers give null (they are not used here).
 static func mod_source(src: int, vel: int, key: int) -> Variant:
 	var idx := src & 127
 	if src & 0x80:
@@ -306,7 +306,7 @@ static func mod_source(src: int, vel: int, key: int) -> Variant:
 	return y
 
 
-## Modulatorernes bidrag til generatorerne for én tone: {generator: tillæg}.
+## The modulators' contribution to the generators for one note: {generator: addition}.
 static func mod_values(mods: Array, vel: int, key: int) -> Dictionary:
 	var out := {}
 	for m in mods:
@@ -330,12 +330,12 @@ func has_preset(bank: int, program: int) -> bool:
 	return _presets.has(bank * 128 + program)
 
 
-## De zoner, der skal spille for en tone: én pr. instrumentzone, der passer på tone og styrke.
-## Hver post: {gens: samlede generatorer, sample: nummer, id: fast nøgle til cache}.
+## The zones that should play for a note: one per instrument zone that matches the note and velocity.
+## Each record: {gens: combined generators, sample: number, id: fixed key for the cache}.
 func voices(bank: int, program: int, key: int, vel: int) -> Array:
 	var pk := bank * 128 + program
 	if not _presets.has(pk):
-		# Ukendt program: prøv bank 0 (eller trommesættet 0 i bank 128).
+		# Unknown program: try bank 0 (or drum kit 0 in bank 128).
 		pk = (bank * 128) if bank == 128 else program
 		if not _presets.has(pk):
 			pk = 0
@@ -365,12 +365,12 @@ func voices(bank: int, program: int, key: int, vel: int) -> Array:
 				g[k] = DEFAULTS[k]
 			for k in ig:
 				g[k] = ig[k]
-			# Presetets generatorer lægges til instrumentets (spec 9.4).
+			# The preset's generators are added to the instrument's (spec 9.4).
 			for k in pg:
 				if k in NOT_ADDITIVE:
 					continue
 				g[k] = int(g.get(k, 0)) + int(pg[k])
-			# Modulatorer (spec 9.5): standard, erstattet af instrumentets, plus presetets.
+			# Modulators (spec 9.5): default, replaced by the instrument's, plus the preset's.
 			var mods := []
 			for dm in DEFAULT_MODS:
 				var same := false
@@ -390,7 +390,7 @@ func sample_info(sid: int) -> Dictionary:
 	return _samples[sid]
 
 
-## Samplets data som float (-1..1), fra start til slut i smpl-chunken.
+## The sample's data as float (-1..1), from start to end in the smpl chunk.
 func sample_data(sid: int) -> PackedFloat32Array:
 	if _floats.has(sid):
 		return _floats[sid]

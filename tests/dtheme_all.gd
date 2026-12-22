@@ -1,5 +1,5 @@
 extends SceneTree
-## Egne dungeon-teksturer: varianter og døre i 3D.
+## Our own dungeon textures: variants and doors in 3D.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:

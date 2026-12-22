@@ -1,11 +1,14 @@
 # Dejenol Redrawn
 
+[![Latest release](https://img.shields.io/github/v/release/Anexseus/Dejenol-Redrawn)](https://github.com/Anexseus/Dejenol-Redrawn/releases/latest)
+[![Tests](https://github.com/Anexseus/Dejenol-Redrawn/actions/workflows/tests.yml/badge.svg)](https://github.com/Anexseus/Dejenol-Redrawn/actions/workflows/tests.yml)
+
 A fan remake of **Mordor: The Depths of Dejenol** (1995), made in Godot 4.8.
 
 The game follows the original rules closely: races, guilds, spells, quests, the Seer,
 companions and the 15 dungeon levels. On top of that it adds a modern look with new art,
-animated monster figures in the 3D view, movable windows, controller support (beta), an in-game
-manual and a Danish translation. The classic look is always one key away (**F8**).
+animated monster figures in the 3D view, movable windows, a full controller layout, an in-game
+manual and an optional Danish translation. The classic look is always one key away (**F8**).
 
 ![Title screen](docs/screenshots/title.jpg)
 
@@ -18,6 +21,16 @@ manual and a Danish translation. The classic look is always one key away (**F8**
 No content from the original game is included. The game reads the data from your own copy
 of Mordor 1.1 (or from its installer).
 
+**In short:** download `Mordor.zip` from the [latest release](https://github.com/Anexseus/Dejenol-Redrawn/releases/latest),
+unzip it, run `Mordor.exe` and point it to your own Mordor 1.1 files under **Options**.
+
+## Language
+
+The game, this page and the release notes are in English. The game can also be switched to
+Danish under Options. The code comments are in English too. The developer is Danish, so some
+older commit messages are in Danish, and the game's built-in texts are written in Danish in the
+code and translated to English at runtime (`scripts/lang.gd`).
+
 ## Download and install (Windows)
 
 1. Go to [Releases](https://github.com/Anexseus/Dejenol-Redrawn/releases) and download
@@ -29,7 +42,11 @@ of Mordor 1.1 (or from its installer).
    files (see below). The game cannot be played without them.
 
 There is no installer and nothing is written outside the game folder, except settings and
-saved characters in `%APPDATA%\Mordor`.
+saved characters in `%APPDATA%\Mordor`. When a new version is out, **Update Now** in the game
+downloads and installs it for you.
+
+**Linux:** download `Mordor-linux.zip` from the same release, unzip it and run `Mordor.x86_64`.
+The Linux build is made automatically and is less tested than the Windows build.
 
 ## Getting the original data
 
@@ -69,8 +86,14 @@ uses its own pictures.
 - Dungeon: arrows or W/A/S/D to move, Q/E to step sideways, F to fight, Space for stairs,
   O to open a chest.
 - Character tabs: F2, F3, F4, F6, F7 and F9.
-- **Gamepad support is in beta** and does not work properly yet. Keyboard and mouse are
-  recommended for now.
+
+### Controller
+
+Pick up a gamepad and the whole game switches to a layout made for it; touch the mouse and
+it switches back. Town, the buildings, the character sheet, Cast/Use, the dungeon, combat and
+the automap all have their own controller screens, and button prompts show what each button
+does. Text fields open an on-screen keyboard. In the dungeon the D-pad walks, LB/RB step
+sideways, A acts (stairs, chests, fight), X opens Cast/Use and View opens the big map.
 
 ### Differences from the original
 
@@ -106,7 +129,7 @@ Windows), and they are played instead. These are not included.
 2. Clone this repository, import `project.godot` and press **F5**.
 3. Export for Windows with the *Windows Desktop* preset. This gives one big exe with everything in it.
 
-`scripts/` holds the game code (comments are in Danish), `scenes/` the scenes and `own_art/`
+`scripts/` holds the game code, `scenes/` the scenes and `own_art/`
 all the new pictures.
 
 ## Tests

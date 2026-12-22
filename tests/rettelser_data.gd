@@ -1,9 +1,9 @@
 extends SceneTree
-## Rettelserne fra kodegennemgangen, afprøvet med originalens data (kører derfor ikke i CI):
-## at tage udstyr på identificerer det ikke, Combat Setting som besværgelse, kisten og felternes
-## virkning ved skridt under kamp, anti-magi læst fra kortet, forbandede quest-ting, lammelse,
-## Uncurse og kopien af datafilerne. Mordor v1.1's DATA-mappe skal ligge i
-## /mnt/user-data/uploads/Mordor/mordor. De data-frie dele står i tests/rettelser.gd.
+## The fixes from the code review, tested with the original data (so they do not run in CI):
+## putting equipment on does not identify it, Combat Setting as a spell, the chest and the squares'
+## effect on steps during combat, anti-magic read from the map, cursed quest items, paralysis,
+## Uncurse and the copy of the data files. Mordor v1.1's DATA folder must be in
+## /mnt/user-data/uploads/Mordor/mordor. The data-free parts are in tests/rettelser.gd.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -59,7 +59,7 @@ func _run() -> void:
 		if t in ["dmg_one", "dmg_all"] and int(DBn.SPELLS[sid].get("level", 1)) <= 7 and dmg == "": dmg = sid
 	print("gilde ", guild, " heal ", heal, " dmg ", dmg)
 
-	# ---------- A: tag på + tag af identificerer ----------
+	# ---------- A: putting on + taking off identifies ----------
 	print("--- A: udstyr på og af")
 	var wid := ""
 	for id in DBn.ITEMS:
@@ -87,9 +87,9 @@ func _run() -> void:
 	_check(Gm.id_level_at(a, k1) == 0, "tingen er stadig uidentificeret efter på + af")
 	a["bag"].clear(); a.erase("chg"); a.erase("idl")
 
-	# ---------- F: forbandede ting som quest-ting ----------
+	# ---------- F: cursed items as quest items ----------
 	print("--- F: quest-ting")
-	# Spillets eget valg af quest-ting, mange gange: ingen forbandet ting må komme ud.
+	# The game's own choice of quest item, many times: no cursed item may come out.
 	var cursed_seen := []
 	var picked := 0
 	for i9 in 4000:
@@ -109,7 +109,7 @@ func _run() -> void:
 	_check(cursed_in_band > 0, "kontrol: der findes forbandede ting, der ellers kunne vælges")
 	_check(picked > 0 and cursed_seen.is_empty(), "ingen forbandede ting kan blive quest-ting")
 
-	# ---------- Dybet ----------
+	# ---------- The dungeon ----------
 	Gm.depth = 1
 	var L: Dictionary = Levels.get_level(1, DBn.MAPS, Gm.level_seed(1), DBn.MAX_DEPTH)
 	var w := int(L["w"]); var h := int(L["h"])
@@ -134,7 +134,7 @@ func _run() -> void:
 	print("i kamp ved start: ", d.in_combat, "  cells-type: ", typeof(d.level["cells"]))
 	d.current_area = Levels.area(d.level, Gm.pos)
 
-	# ---------- B: Combat Setting = besværgelse ----------
+	# ---------- B: Combat Setting = spell ----------
 	print("--- B: Combat Setting = besværgelse")
 	a["default_mode"] = "spell:" + dmg
 	b["default_mode"] = "fight"
@@ -150,7 +150,7 @@ func _run() -> void:
 	cb._resolve_round(false)
 	print("efter en runde: Anns MP ", mp0, " -> ", int(a["mp"]), "  ordrer: ", cb.orders)
 	_check(int(a["mp"]) < mp0, "Ann kaster sin besværgelse i første runde")
-	# afslut kampen
+	# end the fight
 	for m in cb.monsters:
 		m["alive"] = false; m["hp"] = 0
 	cb._end("flee")
@@ -158,7 +158,7 @@ func _run() -> void:
 	for c0 in [a, b]:
 		c0["hp"] = int(c0["max_hp"]); c0["alive"] = true
 	a["mp"] = 999
-	# Kontrol: fredelig start, derefter angreb
+	# Check: peaceful start, then attack
 	d.current_area = Levels.area(d.level, Gm.pos)
 	d._start_combat(_mons(DBn, false), false)
 	cb = d.combat
@@ -176,7 +176,7 @@ func _run() -> void:
 	for c0 in [a, b]:
 		c0["hp"] = int(c0["max_hp"]); c0["alive"] = true
 
-	# ---------- C + D: kiste og felter, når man går i rummet under kamp ----------
+	# ---------- C + D: chest and squares when walking in the room during combat ----------
 	print("--- C/D: skridt i rummet under kamp")
 	var mons: Array = _mons(DBn, true)
 	var ch := {}
@@ -185,7 +185,7 @@ func _run() -> void:
 		if not ch.is_empty(): break
 	print("kiste: ", ch.get("kind", "?"), " guld ", ch.get("gold", "?"), " ting ", ch.get("items", []))
 	Gm.place_chest(Gm.depth, Gm.pos, ch)
-	# Nabofeltet gøres til anti-magi + grube (som et felt i originalens kort).
+	# The neighbour square is made anti-magic + pit (like a square in the original's map).
 	var qi: int = q0.y * int(d.level["w"]) + q0.x
 	d.level["cells"][qi] = int(d.level["cells"][qi]) | Levels.ANTI_MAGIC | Levels.PIT
 	print("nabofeltets flag: ", Levels.flags(d.level, q0))
@@ -218,7 +218,7 @@ func _run() -> void:
 	print("guld før sejr ", gold0, " efter ", gold1, "  kiste på startfeltet: ", not left.is_empty(), " (guld i kisten ", left.get("gold", 0), ")  kiste her: ", not Gm.chest_at(Gm.depth, Gm.pos).is_empty())
 	_check(not (gold1 > gold0 and not left.is_empty()), "gruppen får ikke både guld uden kiste og en kiste, der står tilbage")
 	_check(gold1 == gold0 and is_same(Gm.chest_at(Gm.depth, Gm.pos), ch), "sejren giver kisten, hvor gruppen står, og ikke guld ved siden af")
-	# Kan Ann kaste på anti-magi-feltet lige nu?
+	# Can Ann cast on the anti-magic square right now?
 	b["hp"] = 1
 	a["mp"] = 150
 	print("gruppen: ", Gm.party.map(func(x): return x["name"]))
@@ -226,12 +226,12 @@ func _run() -> void:
 	print("kast på anti-magi-feltet efter kampen: ", r1)
 	_check(r1.find("Anti-Magic") >= 0, "besværgelser afvises på anti-magi-feltet efter kampen")
 
-	# ---------- E: flaget hænger ved ----------
+	# ---------- E: the flag sticks ----------
 	print("--- E: anti-magi-flaget")
 	Gm.remove_chest(Gm.depth, p0)
 	for c0 in [a, b]:
 		c0["hp"] = int(c0["max_hp"]); c0["alive"] = true
-	# Almindeligt skridt tilbage og frem igen: nu skal feltet virke.
+	# An ordinary step back and forward again: now the square must take effect.
 	Gm.facing = (dir0 + 2) % 4
 	d.current_area = Levels.area(d.level, Gm.pos)
 	d._step(0)
@@ -259,7 +259,7 @@ func _run() -> void:
 			m["alive"] = false; m["hp"] = 0
 		d.combat._end("flee")
 		await _wait(5)
-	# Tilbage til byen (som efter et gruppedød eller Exit to menu på feltet).
+	# Back to town (as after a party death or Exit to menu on the square).
 	for c0 in [a, b]:
 		c0["hp"] = int(c0["max_hp"]); c0["alive"] = true
 	Gm.depth = 0
@@ -271,7 +271,7 @@ func _run() -> void:
 	print("i byen: anti_magic=", Gm.anti_magic, "  kast af helbredelse: ", r2)
 	_check(not Gm.anti_magic, "anti-magi er slået fra, når gruppen står i byen")
 
-	# ---------- G: en lammet karakter kan ikke røre sine ting ----------
+	# ---------- G: a paralyzed character cannot touch their items ----------
 	print("--- G: lammelse")
 	var town = main.current
 	for c0 in [a, b]:
@@ -309,7 +309,7 @@ func _run() -> void:
 	_check(worn_row >= 0 and town.sheets.item_list.get_item_text(worn_row).find(String(DBn.ITEMS[wid]["name"])) < 0,
 		"også på kroppen vises dolken som uidentificeret")
 
-	# ---------- H: Uncurse giver tingen tilbage med sine ladninger, fuldt identificeret ----------
+	# ---------- H: Uncurse gives the item back with its charges, fully identified ----------
 	print("--- H: Uncurse")
 	var cid := ""
 	for id in DBn.ITEMS:
@@ -336,7 +336,7 @@ func _run() -> void:
 	_check(Gm.charges_at(a, ck) == 1, "den har stadig sin ene ladning (%d)" % Gm.charges_at(a, ck))
 	_check(Gm.id_level_at(a, ck) == 3, "og er fuldt identificeret")
 
-	# ---------- I: kopien af datafilerne i brugermappen ----------
+	# ---------- I: the copy of the data files in the user folder ----------
 	print("--- I: kopi af datafilerne")
 	MordorImport.keep_copy("/mnt/user-data/uploads/Mordor/mordor")
 	var kept := 0

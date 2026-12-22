@@ -1,14 +1,14 @@
 class_name PadBar
 extends Control
-## Kortets bjælker (HP, MP, XP) med ChatGPT's messingramme og læderrende (card_bar_*.png).
-## Rammen tegnes i tre dele, skaleret efter højden, så enderne ikke bliver klemt, når bjælken
-## strækkes i bredden. Fyldet lægges i rendens åbning og skæres af ved `frac`.
+## The card's bars (HP, MP, XP) with ChatGPT's brass frame and leather groove (card_bar_*.png).
+## The frame is drawn in three parts, scaled by height, so the ends are not squeezed when the bar
+## is stretched in width. The fill is put in the groove's opening and cut off at `frac`.
 
 var frame: Texture2D
 var fill: Texture2D
 var frac := 0.0
 var fill_mod := Color.WHITE
-## Rammens kant i billedets pixels: enderne (der ikke strækkes) og rendens åbning.
+## The frame's edge in the picture's pixels: the ends (that are not stretched) and the groove's opening.
 var end_px := 24.0
 var open_l := 12.0
 var open_r := 12.0
@@ -16,7 +16,7 @@ var open_t := 8.0
 var open_b := 8.0
 
 
-## Stor bjælke (HP/MP) eller lav (XP). null, hvis billederne mangler.
+## Big bar (HP/MP) or low (XP). null if the pictures are missing.
 static func make(kind: String, f: float, xp: bool = false) -> PadBar:
 	var fr := PadHud.tex("card_bar_xp_frame" if xp else "card_bar_frame")
 	var fl := PadHud.tex("card_fill_" + kind)
@@ -45,11 +45,11 @@ func _draw() -> void:
 	var s := size.y / th
 	var e := minf(end_px * s, size.x * 0.5)
 	var ew := e / s
-	# Rammen: venstre ende, midten (strækkes), højre ende.
+	# The frame: left end, middle (stretched), right end.
 	draw_texture_rect_region(frame, Rect2(0, 0, e, size.y), Rect2(0, 0, ew, th))
 	draw_texture_rect_region(frame, Rect2(e, 0, size.x - 2.0 * e, size.y), Rect2(ew, 0, tw - 2.0 * ew, th))
 	draw_texture_rect_region(frame, Rect2(size.x - e, 0, e, size.y), Rect2(tw - ew, 0, ew, th))
-	# Fyldet i åbningen, skåret af ved frac.
+	# The fill in the opening, cut off at frac.
 	if frac <= 0.0:
 		return
 	var x0 := open_l * s

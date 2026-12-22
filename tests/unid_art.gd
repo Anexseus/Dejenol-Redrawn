@@ -1,5 +1,5 @@
 extends SceneTree
-## Ikke-genkendte monstre viser typens figur, genkendte deres egen.
+## Unrecognised monsters show the type's figure, recognised ones their own.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:

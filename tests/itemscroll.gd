@@ -1,5 +1,5 @@
 extends SceneTree
-## Items-listen hopper ikke til toppen ved opdatering, og en brugt eliksir mister en ladning.
+## The Items list does not jump to the top on update, and a used potion loses a charge.
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -49,7 +49,7 @@ func _run() -> void:
 	await _wait(4)
 	var v1: float = sh.item_list.get_v_scroll_bar().value
 	print("scroll before ", v0, " after refreshes ", v1)
-	# Brug eliksiren (sidste række) som med Use-knappen.
+	# Use the potion (last row) as with the Use button.
 	var row: int = sh.item_rows.size() - 1
 	sh.item_list.select(row)
 	sh._item_use()

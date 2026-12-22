@@ -1,6 +1,6 @@
 extends SceneTree
-## Runde 8-9: salgspris med ladninger, Make Level, alder, realign, stat-pulje, trapper op,
-## genopfyldning, redning, tåge og perception fremad.
+## Round 8-9: sale price with charges, Make Level, age, realign, stat pool, stairs up,
+## refilling, rescue, fog and perception ahead.
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
@@ -14,7 +14,7 @@ func _run() -> void:
 	var a: Dictionary = Gm.create_character("Ann", race, Gm.start_guild(), stats)
 	var b: Dictionary = Gm.create_character("Bob", race, Gm.start_guild(), stats)
 	Gm.party = [a]; Gm.roster = {"Ann": a, "Bob": b}
-	# 1. salgspris med ladninger
+	# 1. sale price with charges
 	var pot := ""
 	for id in DBn.ITEMS:
 		if DBn.ITEMS[id].get("mordor", false) and Gm.sold_by_charge(id) and int(DBn.ITEMS[id]["charges"]) >= 3 and not String(id).contains("@"):
@@ -24,7 +24,7 @@ func _run() -> void:
 	print("drik: ", DBn.ITEMS[pot]["name"], " fulde ", full)
 	print("pris fuld ", Gm.store_sell_price(pot, 3, full), " halv ", Gm.store_sell_price(pot, 3, full / 2),
 		" dobbelt ", Gm.store_sell_price(pot, 3, full * 2), " tom ", Gm.store_sell_price(pot, 3, 0))
-	# 2. Make Level: for lidt guld beholder quest-tingen
+	# 2. Make Level: too little gold keeps the quest item
 	a["quest"] = {"type": "item", "id": pot}
 	a["bag"] = [pot]
 	a["gold"] = 0; a["bank_gold"] = 0
@@ -34,14 +34,14 @@ func _run() -> void:
 	a["gold"] = 100000000
 	t = Gm.train(a)
 	print("train med guld: ", t.left(40), " | taske: ", a["bag"].size(), " quest: ", not a["quest"].is_empty())
-	# 3. alder: 365 dage = 1 år
+	# 3. age: 365 days = 1 year
 	var age0 := int(a["age"])
 	a["weeks"] = 0; a["days"] = 0
 	Gm._age_days(a, 364)
 	print("364 dage: år +", int(a["age"]) - age0, " uger ", a["weeks"], " dage ", a["days"])
 	Gm._age_days(a, 1)
 	print("365 dage: år +", int(a["age"]) - age0, " uger ", a["weeks"], " dage ", a["days"], " i dage ", Gm.age_in_days(a) - age0 * 365)
-	# 4. realign fra Unaligned
+	# 4. realign from Unaligned
 	var multi := ""
 	for id in DBn.ITEMS:
 		var it: Dictionary = DBn.ITEMS[id]
@@ -50,7 +50,7 @@ func _run() -> void:
 			break
 	print("realign u->e: ", multi, " ", Gm.can_realign(multi, "e"), " pris ", Gm.realign_cost(multi, "e"), " (0,72x2=", roundi(0.72 * float(DBn.ITEMS[multi]["price"]) * 2), ")",
 		" u->g pris ", Gm.realign_cost(multi, "g"))
-	# 5. stat-pulje
+	# 5. stat pool
 	for r in DBn.RACE_ORDER:
 		var lim: Dictionary = Gm.race_limits(r)
 		var base := {}
@@ -60,7 +60,7 @@ func _run() -> void:
 			if int(lim["max"][k]) < int(lim["min"][k]) + 5:
 				capped += 1
 		print("pulje ", r, ": bonus ", lim["points"], " pulje ", Gm.creation_pool(lim, base), " (stats under +5: ", capped, ")")
-	# 6. trapper op kun fra kortet
+	# 6. stairs up only from the map
 	for d in [1, 2, 5]:
 		var L := Levels.get_level(d, DBn.MAPS, Gm.level_seed(d), DBn.MAX_DEPTH)
 		var real := 0
@@ -68,14 +68,14 @@ func _run() -> void:
 			if int(L["cells"][i]) & Levels.STAIRS_UP:
 				real += 1
 		print("niveau ", d, ": trapper op ", (L["up"] as Array).size(), " i kortet ", real)
-	# 7. genopfyldning: tælling
+	# 7. refilling: count
 	print("rum i niveau 3: ", Gm.header_areas(3), " tælling ", Gm.room_tally_of(3))
 	Gm.rooms["3:5"] = {"state": "alive", "groups": []}
 	Gm.room_cleared("3:5")
 	Gm.rooms["3:6"] = {"state": "alive", "groups": []}
 	Gm.room_cleared("3:6")
 	print("efter 2 vundne: ", Gm.room_tally_of(3))
-	# 8. redning: kun den navngivne
+	# 8. rescue: only the named one
 	b["alive"] = false
 	b["loc"] = [2, 5, 5, 0]
 	var L2 := Levels.get_level(2, DBn.MAPS, Gm.level_seed(2), DBn.MAX_DEPTH)

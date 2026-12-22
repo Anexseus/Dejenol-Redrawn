@@ -1,5 +1,5 @@
 extends SceneTree
-## Udvendige væghjørner: ingen fremstående kant (skærmbilleder).
+## Outer wall corners: no protruding edge (screenshots).
 func _initialize() -> void:
 	call_deferred("_run")
 func _wait(n: int) -> void:
@@ -26,7 +26,7 @@ func _run() -> void:
 			for f in 4:
 				var a: Vector2i = p + Gm.DIRS[f]
 				if Levels.edge(L, p, f) != Levels.Edge.OPEN: continue
-				# celle foran med åben side til venstre og væg på egen venstre side
+				# cell ahead with an open side on the left and a wall on its own left side
 				var lf := (f + 3) % 4
 				var pl: Vector2i = p + Gm.DIRS[lf]
 				var q: Vector2i = a + Gm.DIRS[lf]

@@ -1,19 +1,19 @@
 class_name OptionTabs
 extends VBoxContainer
-## Faner til Options-vinduerne med mus og tastatur, med de samme faner som controllerens
-## PadOptions (Lyd, Skærm, Spil, Original Bugs, Andet). Siderne bygges alle på én gang, så
-## felterne beholder deres værdier, og kun den valgte vises. Området er lige så stort som den
-## største side, så vinduet ikke hopper, når man skifter fane.
-## Ctrl+Tab / Ctrl+Shift+Tab (og Ctrl+PgDn / Ctrl+PgUp) skifter fane med tastaturet.
+## Tabs for the Options windows with mouse and keyboard, with the same tabs as the controller's
+## PadOptions (Sound, Display, Game, Original Bugs, Other). The pages are all built at once, so
+## the fields keep their values, and only the selected one is shown. The area is as large as the
+## largest page, so the window does not jump when you change tab.
+## Ctrl+Tab / Ctrl+Shift+Tab (and Ctrl+PgDn / Ctrl+PgUp) change tab with the keyboard.
 
-## Sidste valgte fane pr. vindue (fx "title" og "game"), så vinduet åbner, hvor man slap.
+## The last selected tab per window (for example "title" and "game"), so the window opens where you left off.
 static var last_tab := {}
 
 var key := ""
 var current := ""
 var bar: HBoxContainer
 var holder: VBoxContainer
-var _pages: Array = []   # [id, titel, side]
+var _pages: Array = []   # [id, title, page]
 
 
 static func make(window_key: String) -> OptionTabs:
@@ -31,7 +31,7 @@ func _init() -> void:
 	add_child(holder)
 
 
-## Tilføj en fane og giv dens side tilbage (en VBoxContainer, som indholdet lægges i).
+## Add a tab and return its page (a VBoxContainer that the content goes in).
 func add_page(id: String, title: String) -> VBoxContainer:
 	var pg := UI.vbox(8)
 	pg.name = "Page_" + id
@@ -57,7 +57,7 @@ func ids() -> Array:
 
 
 func _ready() -> void:
-	# Siderne er endnu alle synlige: mål dem, før de skjules (kører inden næste billede tegnes).
+	# The pages are still all visible: measure them before they are hidden (runs before the next frame is drawn).
 	_fit.call_deferred()
 
 
@@ -69,7 +69,7 @@ func _fit() -> void:
 		var m := page_node.get_combined_minimum_size()
 		big = Vector2(maxf(big.x, m.x), maxf(big.y, m.y))
 	holder.custom_minimum_size = big
-	# Sidens sidste gruppe strækkes til bunden, så alle faner har lige store sider.
+	# The page's last group is stretched to the bottom, so all tabs have pages of the same size.
 	for p in _pages:
 		var kids := (p[2] as Node).get_children()
 		if kids.is_empty():
@@ -87,7 +87,7 @@ func _fit() -> void:
 	select(want)
 
 
-## Vis fanen `id`. Kan kaldes før vinduet er vist (fx for at åbne på Mordor Data).
+## Show the tab `id`. Can be called before the window is shown (for example to open on Mordor Data).
 func select(id: String) -> void:
 	if page(id) == null:
 		return

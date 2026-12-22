@@ -1,5 +1,5 @@
 extends SceneTree
-## To dialoger på én gang: den anden venter, til den første er lukket (ingen
+## Two dialogs at once: the second waits until the first is closed (no
 ## "parent window already has another exclusive child").
 var fails := 0
 func _initialize() -> void:
