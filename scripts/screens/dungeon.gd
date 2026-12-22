@@ -1419,6 +1419,8 @@ func _build_pad_hud() -> void:
 	automap = Automap.new()
 	automap.set("dungeon", self)
 	automap.set("pad_style", true)
+	if not immersive:
+		automap.set("view_squares", Display.minimap_view)
 	automap.set("on_double", _open_big_map)
 	UI.window_body(map_win).add_child(UI.expand(automap))
 	mini_shown = Game.depth
@@ -1604,7 +1606,7 @@ func _pad_update_prompts() -> void:
 			list.push_front(["R3", "Accept join"])
 	else:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
-			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+			["R3", "Join"], ["RS", "Map zoom ◀▶"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
 	if list != _guide_list:
 		# Something new (combat, chest, the sheet): the guide comes up right away.
 		_guide_list = list
@@ -2588,6 +2590,26 @@ func _pad_pan_big_map(delta: float) -> void:
 		return
 	big_scroll.scroll_horizontal += int(v.x * 900.0 * delta)
 	big_scroll.scroll_vertical += int(v.y * 900.0 * delta)
+
+
+var _mini_held := false
+
+
+## Right stick left/right zooms the minimap out/in: one step each time the stick is pushed (called every frame).
+func _pad_mini_zoom() -> void:
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_RIGHT_Y))
+	if absf(v.x) < 0.35:
+		_mini_held = false
+		return
+	if _mini_held or absf(v.x) < 0.6 or absf(v.x) < absf(v.y) * 1.5:
+		return
+	_mini_held = true
+	if not pad_mode or immersive or not Pad.active or wheel != null or _overlay() != null \
+			or (big_map != null and is_instance_valid(big_map)):
+		return
+	if Display.step_minimap(1 if v.x > 0.0 else -1):
+		automap.set("view_squares", Display.minimap_view)
+		automap.queue_redraw()
 
 
 func _open_big_map() -> void:
@@ -3923,7 +3945,7 @@ func default_mode_changed(i: int) -> void:
 ##   LB/RB: sideways          A: Fight in combat / open chest / stairs and action
 ##   B: Stop in combat / close map   X: Cast/Use menu   Y: Defend in combat / pick up body
 ##   LT: next monster group (in combat) / previous character   RT: next character
-##   Back/View: big map    Start: Game Options    right stick: scroll the messages
+##   Back/View: big map    Start: Game Options    right stick: up/down scrolls the messages, left/right zooms the minimap
 
 var _pad_wait := 0.0
 var _trig := {}
@@ -4052,6 +4074,7 @@ var _pad_group := -1
 func _pad_move(delta: float) -> void:
 	_wheel_tick(delta)
 	_pad_pan_big_map(delta)
+	_pad_mini_zoom()
 	if wheel != null or not Pad.active or _overlay() != null:
 		return
 	var dev := _pad_dev

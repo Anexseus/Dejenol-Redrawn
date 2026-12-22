@@ -11,6 +11,8 @@ var plotted_level := -1
 ## The big map: a given level (0 = the one you stand on) and a fixed square size (0 = fit).
 var show_depth := 0
 var cell := 0.0
+## The zoomed minimap: about this many squares across, centred on the party (0 = the whole level).
+var view_squares := 0
 ## Double-clicking the small map opens the big one (the original's frmAutoMap, large version).
 var on_double: Callable
 ## Left-click on a square (the big map): menu with Walk here, note and Seer marker.
@@ -42,6 +44,7 @@ func _level() -> Dictionary:
 
 
 func _ready() -> void:
+	clip_contents = true
 	custom_minimum_size = Vector2(270, 270)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -227,6 +230,15 @@ func _draw_map() -> void:
 		if custom_minimum_size != want:
 			custom_minimum_size = want
 		_numbers(w, h, cs, origin)
+	elif view_squares > 0 and view_squares < maxi(w, h) and not _lost():
+		# Zoomed in: the party in the middle, but no empty space outside the edge of the level.
+		# Lost: the whole level, so the map does not give away where you stand.
+		cs = maxf(cs, minf(size.x, size.y) / view_squares)
+		var whole := Vector2(w, h) * cs
+		var mid := size / 2.0 - (Vector2(Game.pos) + Vector2(0.5, 0.5)) * cs
+		for i in 2:
+			origin[i] = (size[i] - whole[i]) / 2.0 if whole[i] <= size[i] else clampf(mid[i], size[i] - whole[i], 0.0)
+		origin = origin.round()
 	_grid = {"origin": origin, "cs": cs, "w": w, "h": h}
 	if plotted_level != d0:
 		plotted = Game.explored_for(d0).duplicate()
@@ -323,7 +335,7 @@ func _draw_map() -> void:
 
 	# Lost (for example after a rotator): the original draws no arrow (medDrawCursor), so the map
 	# does not give away where you stand or which way you face.
-	if not here or (not Game.party.is_empty() and Game.is_lost(Game.lost_leader())):
+	if not here or _lost():
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 		return
 	var frame_col := Color(0.79, 0.64, 0.35) if pad_style else Color(1, 1, 1)
@@ -353,6 +365,10 @@ func _draw_map() -> void:
 		center - dv * cs * 0.3 - perp * cs * 0.32]), Color(1, 0, 1))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 
+
+
+func _lost() -> bool:
+	return not Game.party.is_empty() and Game.is_lost(Game.lost_leader())
 
 
 ## The Seer's marker (a green ring with a cross) and the player's notes (a yellow triangle in the corner).

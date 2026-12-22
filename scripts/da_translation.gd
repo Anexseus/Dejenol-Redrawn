@@ -390,6 +390,7 @@ const EXACT := {
 	"Character & bag": "Karakter og taske",
 	"Side step": "Sidetrin",
 	"Big map": "Stort kort",
+	"Map zoom ◀▶": "Zoom kort ◀▶",
 	"Clear order": "Ryd ordre",
 	"Target group": "Vælg gruppe",
 	"Other character": "Anden karakter",

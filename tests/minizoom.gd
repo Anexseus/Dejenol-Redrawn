@@ -1,0 +1,101 @@
+extends SceneTree
+## Controller layout: the right stick zooms the minimap, one step per push, and the zoomed map follows the party.
+## Screenshots in /tmp/minizoom_*.png. Does not need the original data.
+var fails := 0
+func _initialize() -> void:
+	call_deferred("_run")
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+func _ok(c: bool, what: String) -> void:
+	print(("OK   " if c else "FAIL ") + what)
+	if not c:
+		fails += 1
+func _axis(axis: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+	await _wait(3)
+func _push(x: float) -> void:
+	await _axis(JOY_AXIS_RIGHT_X, x)
+	await _axis(JOY_AXIS_RIGHT_X, 0.0)
+func _shot(nm: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/minizoom_%s.png" % nm)
+func _run() -> void:
+	var DBn = root.get_node("DB")
+	var Gm = root.get_node("Game")
+	var Dp = load("res://scripts/display.gd")
+	var PadS = load("res://scripts/pad.gd")
+	var Lv = load("res://scripts/levels.gd")
+	root.size = Vector2i(1600, 900)
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _wait(5)
+	var stats := {"str": 17, "int": 16, "wis": 16, "con": 16, "cha": 15, "dex": 17}
+	var c: Dictionary = Gm.create_character("Aldric", DBn.RACES.keys()[0], Gm.start_guild(), stats, "good")
+	Gm.party = [c]
+	Gm.roster = {"Aldric": c}
+	Gm.depth = 1
+	var L: Dictionary = Lv.get_level(1, DBn.MAPS, Gm.level_seed(1), DBn.MAX_DEPTH)
+	for y in int(L["h"]):
+		for x in int(L["w"]):
+			Gm.mark_explored(1, Vector2i(x, y))
+	Dp.pad_layout = "always"
+	Dp.minimap_view = 0
+	PadS.layout_pad = true
+	Gm.goto("dungeon", {})
+	await _wait(40)
+	var d = main.current
+	var am = d.automap
+	var whole := float(am._grid["cs"])
+	await _shot("whole")
+	await _axis(JOY_AXIS_RIGHT_X, 1.0)
+	_ok(Dp.minimap_view == Dp.MINIMAP_VIEWS[1], "right zooms in one step")
+	await _wait(20)
+	_ok(Dp.minimap_view == Dp.MINIMAP_VIEWS[1], "holding the stick does not zoom further")
+	await _axis(JOY_AXIS_RIGHT_X, 0.0)
+	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await _axis(JOY_AXIS_RIGHT_X, 0.8)
+	_ok(Dp.minimap_view == Dp.MINIMAP_VIEWS[1], "scrolling the messages up does not zoom")
+	await _axis(JOY_AXIS_RIGHT_X, 0.0)
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	for i in Dp.MINIMAP_VIEWS.size() + 1:
+		await _push(1.0)
+		await _shot("step%d" % i)
+	_ok(Dp.minimap_view == 7, "stops at the closest view")
+	_ok(float(am._grid["cs"]) > whole * 2.0, "the squares are bigger (%.1f -> %.1f)" % [whole, float(am._grid["cs"])])
+	# Everywhere on the level the party's square is inside the map, and the map has no empty edge.
+	var start: Vector2i = Gm.pos
+	var inside := true
+	for p in [Vector2i.ZERO, Vector2i(int(L["w"]) - 1, int(L["h"]) - 1), Vector2i(int(L["w"]) / 2, int(L["h"]) / 2)]:
+		Gm.pos = p
+		am.queue_redraw()
+		await _wait(2)
+		var cs := float(am._grid["cs"])
+		var o: Vector2 = am._grid["origin"]
+		inside = inside and Rect2(Vector2(-1, -1), am.size + Vector2(2, 2)).encloses(Rect2(o + Vector2(p) * cs, Vector2(cs, cs)))
+		inside = inside and o.x <= 0.5 and o.y <= 0.5
+	_ok(inside, "the party is always on the zoomed map")
+	Gm.pos = start
+	# With the big map open the right stick moves that map instead.
+	d._open_big_map()
+	await _wait(5)
+	await _push(-1.0)
+	_ok(Dp.minimap_view == 7, "the big map keeps the stick to itself")
+	d._close_big_map()
+	await _wait(5)
+	# The zoom is kept when the dungeon is built again, and in the settings file.
+	Gm.goto("dungeon", {})
+	await _wait(40)
+	_ok(int(main.current.automap.view_squares) == 7, "the zoom is kept on the next level")
+	Dp.minimap_view = 0
+	Dp._loaded = false
+	Dp.load_settings()
+	_ok(Dp.minimap_view == 7, "the zoom is saved")
+	for i in Dp.MINIMAP_VIEWS.size() + 1:
+		await _push(-1.0)
+	_ok(Dp.minimap_view == 0 and is_equal_approx(float(main.current.automap._grid["cs"]), whole), "left zooms out to the whole level")
+	print("FEJL: %d" % fails)
+	quit(1 if fails > 0 else 0)
