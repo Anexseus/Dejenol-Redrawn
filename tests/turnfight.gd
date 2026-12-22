@@ -97,6 +97,20 @@ func _run() -> void:
 			_key(KEY_G)
 		await _wait(5)
 		ok(d.combat.mode_of(0) == "defend", "%s: the Defend key still defends" % view)
+		# Without a weapon Fight does nothing, so the warning says so instead of "Press F to fight".
+		var had: bool = DBn.mordor_loaded
+		var wpn: String = c["weapon"]
+		DBn.mordor_loaded = true
+		d.combat.hostile = true
+		for w in [DBn.ITEMS.keys()[0], ""]:
+			c["weapon"] = w
+			for mode in ["fight", "none"]:
+				d.combat.set_mode(0, mode)
+				d._update_idle_warn(0.1)
+				var want: String = d.NO_WEAPON if w == "" else ("" if mode == "fight" else "You are not attacking!\nPress %s to fight." % ("A" if view == "controller" else "F"))
+				ok((d.idle_warn.text if d.idle_warn.visible else "") == want, "%s, weapon '%s', %s: right warning" % [view, w, mode])
+		c["weapon"] = wpn
+		DBn.mordor_loaded = had
 		d.combat._end("fled")
 		d.in_combat = false
 		await _wait(5)

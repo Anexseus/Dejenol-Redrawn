@@ -471,6 +471,14 @@ func _update_idle_warn(delta: float) -> void:
 			if Game.party[i]["alive"] and String(combat.call("mode_of", i)) == "fight":
 				show = false
 				break
+	var unarmed := _party_unarmed()
+	if combat.visible and bool(combat.get("hostile")) and not bool(combat.get("paused")) and unarmed:
+		show = true   # Fight does nothing without a weapon
+	if show:
+		var txt0 := NO_WEAPON if unarmed else ("You are not attacking!\nPress A to fight." if pad_mode
+			else "You are not attacking!\nPress F to fight.")
+		if idle_warn.text != txt0:
+			idle_warn.text = txt0
 	if show != idle_warn.visible:
 		idle_warn.visible = show
 		_warn_t = 0.0
@@ -488,6 +496,25 @@ func _update_idle_warn(delta: float) -> void:
 		if join_note.text != txt:
 			join_note.text = txt
 	join_note.visible = jshow
+
+
+const NO_WEAPON := "You have no weapon!\nEquip one, or buy one in the General Store."
+
+
+## Can nobody in the party hit anything? As in the original, a character without a weapon only defends
+## (Combat._do_attack). A character with a spell or an item as order is not counted as unarmed.
+func _party_unarmed() -> bool:
+	if not DB.mordor_loaded:
+		return false
+	var any := false
+	for i in Game.party.size():
+		var c: Dictionary = Game.party[i]
+		if not c["alive"]:
+			continue
+		if DB.ITEMS.has(String(c.get("weapon", ""))) or (combat.get("orders") as Dictionary).has(i):
+			return false
+		any = true
+	return any
 
 
 ## Viser 3D-billedet, når SubViewport har tegnet nogle billeder i sin endelige størrelse.
@@ -1237,6 +1264,7 @@ func _build_view(view_frame: Control) -> void:
 	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	idle_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # the 3D view may be small
 	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	idle_warn.visible = false
 	view_frame.add_child(idle_warn)
@@ -1305,7 +1333,6 @@ func _build_pad_hud() -> void:
 	view_frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	desk.add_child(view_frame)
 	_build_view(view_frame)
-	idle_warn.text = "You are not attacking!\nPress F to fight." if immersive else "You are not attacking!\nPress A to fight."
 
 	# Kampen og kisten: listen øverst på billedet, knapperne nederst i midten.
 	var mon_frame := PanelContainer.new()
