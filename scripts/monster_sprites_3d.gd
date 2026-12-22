@@ -8,6 +8,11 @@ extends Node3D
 
 const DIR := "res://own_art/monsters"
 const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms pr. billede
+## Monsters with walk pictures have more frames per animation, so each one is shown for a shorter time.
+const FULL_ANIMS := {"idle": 120, "walk_forward": 60, "walk_side": 60, "attack": 70, "hit": 80, "death": 110}
+const LAG_SPEED := 2.5        # m/s: how fast a walking monster catches up with its place
+const LAG_SIDE := 0.6         # m: how far it may trail to the side (the walls are 1 m away)
+const LAG_BACK := 0.8         # m: how far it may trail when the party steps back
 const MAX_GROUPS := 4
 const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
 const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
@@ -18,6 +23,10 @@ static var _frames := {}      # "type:anim" -> Array[Texture2D]
 
 var combat: Node             # kampvinduet (combat.gd)
 var _was_on := false
+var _rig_seen := false       # is _rig_last valid?
+var _rig_last := Transform3D()
+var _rig_moving := false     # did the party move or turn in this frame?
+var _lag := Vector3.ZERO     # how far the walking monsters are behind their place (rig space)
 var _groups := {}            # grp -> {sprite, art, anim, t, frame, hp, alive, gone}
 
 
@@ -156,7 +165,10 @@ func _process(delta: float) -> void:
 		# Ny kamp: rester fra den forrige (fx døde, der var ved at blegne) fjernes, ellers kunne
 		# en ny gruppe arve den gamle, usynlige figur.
 		_was_on = true
+		_rig_seen = false
+		_lag = Vector3.ZERO
 		clear()
+	_watch_rig(delta)
 	_sync()
 	for g in _groups:
 		_animate(_groups[g], delta)
@@ -210,6 +222,63 @@ func _hide_close() -> void:
 		var to := spr.global_position + Vector3(0, 0.7, 0) - cam.global_position
 		to.y = 0.0
 		spr.visible = to.length() > 0.9 and to.normalized().dot(Vector3(fwd.x, 0, fwd.z).normalized()) > 0.3
+
+
+## Does this figure have its own walk pictures?
+static func can_walk(art: String) -> bool:
+	return not frames(art, "walk_forward").is_empty() and not frames(art, "walk_side").is_empty()
+
+
+static func frame_ms(art: String, anim: String) -> int:
+	return int((FULL_ANIMS if can_walk(art) else ANIMS).get(anim, 150))
+
+
+## The monsters stay in front of the party, so they walk when the party does. Party forward: the
+## monster backs away (walk_forward in reverse). Party back: it follows (walk_forward). Party turns
+## or sidesteps: it walks sideways to get in front again (walk_side goes right, mirrored = left).
+## It trails a little and catches up, so the steps can be seen although the party moves quickly.
+func _watch_rig(delta: float) -> void:
+	_lag = _lag.move_toward(Vector3.ZERO, LAG_SPEED * delta)
+	_rig_moving = false
+	var rig := get_parent() as Node3D
+	if rig == null:
+		return
+	var now := rig.transform
+	var last := _rig_last
+	_rig_last = now
+	if not _rig_seen:
+		_rig_seen = true
+		return
+	var d := now.basis.inverse() * (now.origin - last.origin)
+	var turn := wrapf(now.basis.get_euler().y - last.basis.get_euler().y, -PI, PI)
+	if d.length() > 1.8 or absf(turn) > 1.4:
+		return   # teleported or spun by a square: nobody walked
+	if absf(turn) < 0.001 and d.length() < 0.001:
+		return
+	_rig_moving = true
+	if absf(turn) >= 0.001:
+		_lag = Vector3(clampf(_lag.x + 0.8 * turn, -LAG_SIDE, LAG_SIDE), 0, 0)
+		_walk_all("walk_side", false, turn > 0.0)
+	elif absf(d.x) > absf(d.z):
+		_lag = Vector3(clampf(_lag.x - d.x, -LAG_SIDE, LAG_SIDE), 0, 0)
+		_walk_all("walk_side", false, d.x < 0.0)
+	else:
+		if d.z > 0.0:
+			_lag.z = maxf(_lag.z - d.z, -LAG_BACK)
+		_walk_all("walk_forward", d.z < 0.0, false)
+
+
+func _walk_all(anim: String, reverse: bool, mirrored: bool) -> void:
+	for g in _groups:
+		var st: Dictionary = _groups[g]
+		if not bool(st.get("follow", false)) or not can_walk(String(st["art"])):
+			continue
+		var cur := String(st["anim"])
+		if cur != "idle" and not cur.begins_with("walk"):
+			continue   # an attack, a hit or a death is shown to the end
+		if cur == anim and bool(st["rev"]) == reverse and (st["sprite"] as Sprite3D).flip_h == mirrored:
+			continue
+		_play(st, anim, reverse, mirrored)
 
 
 func clear() -> void:
@@ -310,7 +379,12 @@ func _sync() -> void:
 			# fremme (en figur bag den blev skjult), og nærmere end 0,8 m skæres fødderne af
 			# billedets underkant.
 			spr.position = Vector3(float(lay[0]), FLOOR_Y, -0.8 - (0.15 if i % 2 == 1 else 0.0))
+			if follow and can_walk(String(d["art"])):
+				spr.position += _lag
 		_pin(spr, not follow)
+		st["follow"] = follow
+		if not follow and String(st["anim"]).begins_with("walk"):
+			_play(st, "idle")
 		if int(d["alive"]) == 0 and int(st["alive"]) > 0:
 			_play(st, "death")
 		elif int(d["hp"]) < int(st["hp"]) and String(st["anim"]) != "death":
@@ -371,7 +445,9 @@ func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
 	add_child(spr)
 	var shadow := _make_shadow(spr)
 	var st := {"sprite": spr, "shadow": shadow, "art": art, "anim": "idle", "t": randf() * 0.5, "frame": 0,
-		"hp": hp, "alive": alive, "gone": 0.0}
+		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "follow": false}
+	for a in FULL_ANIMS:
+		frames(art, a)   # load everything now, not in the middle of a step
 	_show(st)
 	return st
 
@@ -413,17 +489,19 @@ func _make_shadow(spr: Sprite3D) -> MeshInstance3D:
 	return mi
 
 
-func _play(st: Dictionary, anim: String) -> void:
+func _play(st: Dictionary, anim: String, reverse := false, mirrored := false) -> void:
 	if frames(String(st["art"]), anim).is_empty():
 		return
 	st["anim"] = anim
 	st["t"] = 0.0
 	st["frame"] = 0
+	st["rev"] = reverse
+	(st["sprite"] as Sprite3D).flip_h = mirrored
 	_show(st)
 
 
 func _on_acted(grp: int) -> void:
-	if _groups.has(grp) and String(_groups[grp]["anim"]) in ["idle", "hit"]:
+	if _groups.has(grp) and String(_groups[grp]["anim"]) in ["idle", "hit", "walk_forward", "walk_side"]:
 		_play(_groups[grp], "attack")
 
 
@@ -433,7 +511,7 @@ func _animate(st: Dictionary, delta: float) -> void:
 	if fr.is_empty():
 		return
 	st["t"] = float(st["t"]) + delta
-	var step := float(ANIMS.get(anim, 150)) / 1000.0
+	var step := float(frame_ms(String(st["art"]), anim)) / 1000.0
 	var f := int(float(st["t"]) / step)
 	if f >= fr.size():
 		match anim:
@@ -450,9 +528,18 @@ func _animate(st: Dictionary, delta: float) -> void:
 				if sh != null:
 					var mat: StandardMaterial3D = (sh.mesh as QuadMesh).material
 					mat.albedo_color.a = 0.55 * spr.modulate.a
+			"walk_forward", "walk_side":
+				# Whole cycles only: frame 0 is close to the idle pose.
+				if not _rig_moving and _lag.length() < 0.02:
+					_play(st, "idle")
+					return
+				st["t"] = fmod(float(st["t"]), step * fr.size())
+				f = int(float(st["t"]) / step) % fr.size()
 			_:
 				_play(st, "idle")
 				return
+	if bool(st["rev"]):
+		f = (fr.size() - f) % fr.size()
 	if f != int(st["frame"]):
 		st["frame"] = f
 		_show(st)
