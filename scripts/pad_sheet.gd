@@ -135,7 +135,7 @@ func pad_message() -> String:
 
 func pad_back() -> bool:
 	if not _pick.is_empty():
-		_pick = {}
+		_close_pick()
 		return true
 	var scr := get_parent()
 	while scr != null and not scr.has_method("_pad_toggle_sheet"):
@@ -252,6 +252,25 @@ func _item_actions(c: Dictionary, r: Dictionary) -> Array:
 	return out
 
 
+## Shows a choice in place of the list. It starts on the first answer (the harmless one when it is a
+## question), not on the row number that was marked in the list.
+var _pick_from := 0
+
+
+func _open_pick(pick: Dictionary, at := 0) -> void:
+	_pick_from = pad.sel
+	_pick = pick
+	pad.rows = []
+	pad.sel = at
+
+
+## Back to the list, with the same row marked as before.
+func _close_pick() -> void:
+	_pick = {}
+	pad.rows = []
+	pad.sel = _pick_from
+
+
 func _pick_give(c: Dictionary, r: Dictionary, others: Array) -> void:
 	var opts := []
 	for pc in others:
@@ -259,26 +278,26 @@ func _pick_give(c: Dictionary, r: Dictionary, others: Array) -> void:
 		opts.append([String(to["name"]), func():
 			_say(ItemDrag.give(ItemDrag.payload(c, int(r["k"])), to, sheets.give_check))
 			_changed()])
-	_pick = {"title": Lang.t("Giv %s til hvem?") % String(r["text"]), "options": opts}
+	_open_pick({"title": Lang.t("Giv %s til hvem?") % String(r["text"]), "options": opts})
 
 
 func _pick_drop(c: Dictionary, r: Dictionary) -> void:
-	_pick = {"title": Lang.t("Smid %s væk? Den er væk for altid.") % String(r["text"]), "options": [
+	_open_pick({"title": Lang.t("Smid %s væk? Den er væk for altid.") % String(r["text"]), "options": [
 		[Lang.t("Nej, behold den"), func(): pass],
 		[Lang.t("Ja, smid den væk"), func():
 			if Game.is_paralyzed(c):
 				_say(Lang.t("%s er lammet og kan ikke røre sine ting.") % c["name"])
 				return
-			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]}
+			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]})
 
 
 func _pick_let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
 	var title := Lang.t("Angrib %s?" if attack else "Slip %s fri?") % Game.comp_name(m)
 	if not attack and sheets.release_risky(m):
 		title += "\n" + Lang.msg(Sheets.RELEASE_WARNING)
-	_pick = {"title": title, "options": [
+	_open_pick({"title": title, "options": [
 		[Lang.t("Nej, behold den"), func(): pass],
-		[Lang.t("Ja, angrib den" if attack else "Ja, slip den fri"), func(): sheets.let_go(c, m, attack)]]}
+		[Lang.t("Ja, angrib den" if attack else "Ja, slip den fri"), func(): sheets.let_go(c, m, attack)]]})
 
 
 func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> void:
@@ -290,7 +309,7 @@ func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> voi
 			Game.set_buffer(c, n, kind, id)
 			_say(Lang.t("%s ligger nu på buffer %d hos %s.") % [label, n + 1, c["name"]])
 			_changed()])
-	_pick = {"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts}
+	_open_pick({"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts})
 
 
 # --- Besværgelser ----------------------------------------------------------------
@@ -467,8 +486,7 @@ func _pick_portrait(c: Dictionary) -> void:
 		opts.append([MordorPics.portrait_name(n), func():
 			c["portrait"] = n
 			_changed(), n])
-	_pick = {"title": Lang.t("Portræt"), "options": opts}
-	pad.sel = at
+	_open_pick({"title": Lang.t("Portræt"), "options": opts}, at)
 
 
 # --- Detaljer og knapper -----------------------------------------------------------
@@ -557,7 +575,7 @@ func pad_actions(tab: String, r: Dictionary) -> Array:
 		var opt: Array = (_pick["options"] as Array)[int(r["pick"])]
 		var cb: Callable = opt[1]
 		return [["A", "Choose", func():
-			_pick = {}
+			_close_pick()
 			cb.call()]]
 	if tab == "char" and c.has("name"):
 		return [["A", "Change portrait", _pick_portrait.bind(c)]]

@@ -49,6 +49,6 @@ func _wait() -> void:
 		if Game.roster.has(nm) and not Game.roster[nm]["alive"]:
 			var days := Game.wait_for_rescue(String(nm))
 			lines.append(Lang.t("%s blev fundet efter %d dag(e) og bragt til lighuset. %s") % [nm, days,
-				Game.roster[nm].get("last_age_msg", "")])
+				Lang.msg(String(Game.roster[nm].get("last_age_msg", "")))])
 	info.text = "\n".join(lines) + Lang.t("\nHent karakteren i hovedmenuen, og besøg lighuset.")
 	wait_btn.disabled = true

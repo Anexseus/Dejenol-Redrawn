@@ -435,6 +435,7 @@ const EN := {
 	"%s drikker %s og får %d liv.": "%s drinks %s and regains %d Hits.",
 	"%s drikker %s og får %d mana.": "%s drinks %s and regains %d SP.",
 	"%s kan kun bruges i kamp.": "%s can only be used in combat.",
+	"[color=#0000a0]%s kaster %s på %s (+%d forsvar).[/color]": "[color=#0000a0]%s casts %s on %s (+%d defense).[/color]",
 	"%s kaster %s på %s (+%d liv).": "%s casts %s on %s (+%d Hits).",
 	"%s kaster %s over gruppen.": "%s casts %s over the party.",
 	"%s kaster %s på %s.": "%s casts %s on %s.",

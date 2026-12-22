@@ -2940,7 +2940,7 @@ func refresh_names(c: Dictionary) -> void:
 ## A monster name in the plural: Danish names have their own plural, English ones get an "s".
 func monster_plural(nm: String) -> String:
 	if Lang.lang() == "da":
-		if nm == "Unseen Monster":
+		if nm in ["Unseen Monster", "Uset monster"]:
 			return "Usete monstre"
 		if DaNames.PLURALS.has(nm) or DaNames.MONSTERS.values().has(nm):
 			return DaNames.plural(nm)
@@ -5526,7 +5526,7 @@ func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
 			i += 1
 			continue
 		# fn0B6C: does it turn on the party instead of just leaving?
-		var res := companion_check(who, comp, fight, false)
+		var res := companion_check(who, comp, fight + out["turned"], false)
 		if String(res["msg"]) != "":
 			out["msgs"].append(res["msg"])
 		if res["refused"]:
@@ -5534,6 +5534,7 @@ func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
 			continue
 		if not res["foe"].is_empty():
 			comps.remove_at(i)
+			res["foe"]["grp"] = MAX_FOE_GROUPS + out["turned"].size()   # its own group; add_foes gives it a place
 			out["turned"].append(res["foe"])
 			continue
 		out["msgs"].append("%s Left!" % comp_name(comp))

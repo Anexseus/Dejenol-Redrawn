@@ -126,6 +126,19 @@ func _run() -> void:
 		pad._set_tab("items")
 		await _wait(5)
 		await _shot("%s_items" % lang)
+		# Drop on the third thing: the question starts on "No", so A twice keeps it.
+		b["bag"] = ["t_ring", "t_ring", "t_ring", "t_ring"]
+		sheet.refresh()
+		pad._select(3)
+		await _press(JOY_BUTTON_RIGHT_STICK)
+		_ok(sheet.busy() and pad.sel == 0, lang + ": the question starts on the first answer")
+		await _press(JOY_BUTTON_A)
+		_ok(not sheet.busy() and b["bag"].size() == 4 and pad.sel == 3, lang + ": No keeps the item and the marked row")
+		await _press(JOY_BUTTON_RIGHT_STICK)
+		await _press(JOY_BUTTON_DPAD_DOWN)
+		await _press(JOY_BUTTON_A)
+		_ok(b["bag"].size() == 3, lang + ": Yes drops it")
+		b["bag"] = []
 	LangS.language = was_lang
 	LangS.apply_locale()
 	D.pad_layout = was_layout

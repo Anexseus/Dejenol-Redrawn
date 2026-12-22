@@ -438,7 +438,7 @@ func _run() -> void:
 				return
 			var days := Game.wait_for_rescue(nm)
 			info.text = Lang.t("Du blev fundet efter %d dag(e)! %s Tryk Kør igen for at besøge lighuset.") % [
-				days, c.get("last_age_msg", "")]], ["Cancel", _close]])
+				days, Lang.msg(String(c.get("last_age_msg", "")))]], ["Cancel", _close]])
 	else:
 		_buttons([["Visit the Morgue", func():
 			Game.start_session(nm)

@@ -550,7 +550,7 @@ func _process(delta: float) -> void:
 ## Står kameraet inde i en trappe op (når man vender ryggen til den), skjules trinene,
 ## så man ikke ser dem indefra.
 func _hide_stairs_if_inside() -> void:
-	if _stairs_mi == null or camera == null:
+	if _stairs_mi == null or camera == null or not camera.is_inside_tree():
 		return
 	# Feltet kameraet står i lige nu (også midt i et skridt), ikke det feltet man er på vej til.
 	var cp := camera.global_position
@@ -4098,6 +4098,8 @@ func _companions_turned(foes: Array) -> void:
 	if in_combat:
 		combat.call("add_foes", foes)
 	else:
+		for i in foes.size():
+			foes[i]["grp"] = i   # not the group it had when it was bound
 		_start_combat(foes, false, false)
 
 

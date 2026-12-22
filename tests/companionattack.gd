@@ -122,6 +122,27 @@ func _run() -> void:
 	check(d.combat.monsters.size() == 2 and int(d.combat.monsters[1]["grp"]) == 1, "the second must join as a new group")
 	await _shot("fight")
 
+	# A new group takes the place of a dead one, so spells (four places) can still reach it.
+	var k = d.combat
+	for n in 2:
+		k.add_foes([mk.call(1, 5)])
+	k.monsters[1]["alive"] = false
+	k.add_foes([mk.call(1, 5)])
+	check(int(k.monsters[4]["grp"]) == 1 and int(k.monsters[1]["grp"]) >= 4, "the new group must take the free place")
+	# Two that turn at the same time are two groups.
+	k.monsters[0]["alive"] = false
+	k.monsters[2]["alive"] = false
+	k.add_foes([mk.call(1, 5), mk.call(1, 5)])
+	check(k._groups().size() == 4, "two turned companions must be two groups")
+	# In a peaceful meeting the offer to join goes away and the text changes.
+	k.hostile = false
+	k.join_offer = [3]
+	k.monsters[3]["alive"] = false
+	k._show_actions()
+	var calm: String = k.prompt.text
+	k.add_foes([mk.call(1, 5)])
+	check(k.hostile and k.join_offer.is_empty() and k.prompt.text != calm, "a turned companion must end the peace")
+
 	# --- Controller: X on the Companions tab ---
 	Dp.pad_layout = "always"
 	PadS.layout_pad = true

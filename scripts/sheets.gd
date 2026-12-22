@@ -673,6 +673,8 @@ func _restore_scroll(l: ItemList, v: float) -> void:
 
 
 func _sel_item() -> Dictionary:
+	if not is_instance_valid(item_list):   # the bag is not shown (Spells or Companions is)
+		return {}
 	var sel := item_list.get_selected_items()
 	if sel.is_empty() or sel[0] >= item_rows.size():
 		return {}

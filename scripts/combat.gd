@@ -588,7 +588,7 @@ func _id_tick(lead: Dictionary = {}) -> void:
 
 func _mn(m: Dictionary) -> String:
 	if Game.monster_invisible(m) and not Game.sees_invisible(Game.active_char()):
-		return "Unseen Monster"
+		return Lang.msg("Unseen Monster")
 	if bool(m.get("fogged", false)):
 		return Game.monster_group_name(m)
 	return String(m.get("shown", m["name"]))
@@ -1517,17 +1517,34 @@ func _drift_companions(owner: Dictionary = {}) -> void:
 func add_foes(turned: Array) -> void:
 	if turned.is_empty():
 		return
-	var g := 0
-	for m in monsters:
-		g = maxi(g, int(m.get("grp", 0)) + 1)
 	for foe in turned:
-		foe["grp"] = g
+		foe["grp"] = _free_slot()
 		monsters.append(foe)
 	hostile = true
+	join_offer = []
 	_apply_defaults()
 	view.set("monsters", monsters)
 	refresh_fn.call()
 	_refresh_view()
+	if not menu_open:
+		_show_actions()
+
+
+## The first of the four group places without living monsters. Spells only reach these four, so a
+## new group takes over the place of a dead one; the dead are moved out of the way.
+func _free_slot() -> int:
+	var g := 0
+	while g < Game.MAX_FOE_GROUPS - 1 and not _alive_in(g).is_empty():
+		g += 1
+	var spare := Game.MAX_FOE_GROUPS
+	for m in monsters:
+		spare = maxi(spare, int(m.get("grp", 0)) + 1)
+	for m in monsters:
+		if int(m.get("grp", 0)) == g and not m["alive"]:
+			m["grp"] = spare
+	if target_grp == g:
+		target_grp = -1
+	return g
 
 
 ## monCompanionAttack (MONSMOD.BAS:806-1359 via OpenDejenol Combat.CompanionTurn): hver levende
@@ -2117,7 +2134,8 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 				how = "ramte kritisk"
 			elif stab:
 				how = "stak i ryggen og ramte"
-			caption = "%d %s %s for %d!" % [hits_on_char, _mn(m), how, dealt]
+			var who := Game.monster_plural(_mn(m)) if hits_on_char > 1 else _mn(m)
+			caption = "%d %s %s for %d!" % [hits_on_char, who, how, dealt]
 		else:
 			caption = "%d %s" % [hits_on_char, _mn(m)]
 			if crit and stab:
@@ -2131,7 +2149,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 	elif cast != "":
 		caption = ("Monstrets forsøg på at kaste \"%s\" mislykkedes!" if da else "Monster's attempt to cast \"%s\" failed!") % DB.SPELLS[cast]["name"]
 	else:
-		caption = "Monsters missed." if idx.size() > 1 else "Monster missed."
+		caption = Lang.msg("Monsters missed." if idx.size() > 1 else "Monster missed.")
 	if char_targeted:
 		if dealt > 0:
 			if crit and stab:
