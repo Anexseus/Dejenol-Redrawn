@@ -30,6 +30,7 @@ var focus := -1
 var round_no := 0
 var paused := false
 var timer: Timer
+var _held := false   # is the timer set to a longer wait by hold_round?
 var menu_open := false
 var last_flee_ms := 0
 ## Monstrene angriber kun, når de er fjendtlige. Gruppen slår kun, når man har trykket Angrib (F).
@@ -245,12 +246,24 @@ func _begin_round() -> void:
 	round_no = 0
 	paused = false
 	menu_open = false
+	_held = false
 	_show_actions()
 	_refresh_view()
 	timer.start(Display.combat_round_time(ROUND_TIME))
 
 
+## A monster walks over to the party (monster_sprites_3d.gd): the next round comes in `s` seconds at
+## the earliest, so the first blows fall when it has arrived.
+func hold_round(s: float) -> void:
+	if visible and not paused and not timer.is_stopped() and timer.time_left < s:
+		timer.start(s)
+		_held = true
+
+
 func _on_tick() -> void:
+	if _held:
+		_held = false
+		timer.start(Display.combat_round_time(ROUND_TIME))
 	if not visible or paused:
 		return
 	_resolve_round(false)

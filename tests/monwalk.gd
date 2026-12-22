@@ -9,6 +9,9 @@ class FakeCombat extends Control:
 	var monsters: Array = []
 	var hostile := true
 	var fighting := true
+	var held := 0.0
+	func hold_round(s: float) -> void:
+		held = maxf(held, s)
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -128,5 +131,98 @@ func _run() -> void:
 	ok(inside, "wide bodies stay between the walls")
 	ok(sizes[0] < 0.99 and sizes[3] < 0.99 and is_equal_approx(sizes[1], 1.0) and is_equal_approx(sizes[2], 1.0),
 		"only the outer bodies get smaller %s" % [sizes])
+	_walk_over(world, rig, cb, m)
 	print("FAILED %d" % fails if fails else "OK   all")
 	quit(1 if fails else 0)
+
+## Peaceful monsters stay where they are when the party turns or steps back. When the fight begins, the
+## ones with walk pictures walk to their places in front of the party, and the others are just there.
+func _walk_over(world: Node3D, rig: Node3D, cb: FakeCombat, m) -> void:
+	var dt := 0.02
+	var place := Vector3(0, M.FLOOR_Y, -M.STAND)
+	# [name, ref, turn, step back, animation, mirrored]
+	for c in [["monster on the right", 1, PI / 2, 0.0, "walk_side", true],
+			["monster on the left", 1, -PI / 2, 0.0, "walk_side", false],
+			["monster behind", 1, PI - 0.01, 0.0, "walk_side", true],
+			["monster a square ahead", 1, 0.0, 2.0, "walk_forward", false],
+			["no walk pictures", 9999, PI / 2, 0.0, "idle", false]]:
+		m.clear()
+		m._was_on = false
+		rig.transform = Transform3D()
+		M._frames["m9999:idle"] = M.frames("m1", "idle")
+		cb.hostile = false
+		cb.fighting = false
+		cb.held = 0.0
+		cb.monsters = [{"name": "X", "ref": c[1], "mtype": 9, "msize": 1, "hp": 20, "alive": true, "grp": 0}]
+		m._process(dt)
+		var st: Dictionary = m._groups[0]
+		var spr: Sprite3D = st["sprite"]
+		var stood := spr.global_position
+		for i in 20:
+			rig.rotation.y += float(c[2]) / 20.0
+			rig.position.z += float(c[3]) / 20.0
+			m._process(dt)
+		ok(spr.get_parent() == world and spr.global_position.is_equal_approx(stood) and st["anim"] == "idle",
+			"%s: a peaceful monster stays" % c[0])
+		cb.fighting = true
+		m._process(dt)
+		var jump := spr.global_position.distance_to(stood)
+		if int(c[1]) == 9999:
+			ok(spr.position.is_equal_approx(place) and cb.held == 0.0, "%s: there at once, as before" % c[0])
+			continue
+		var good := true
+		var seen := {}
+		var t := 0.0
+		while t < 4.0 and not (st["walk"] as Dictionary).is_empty():
+			var last := spr.position
+			m._process(dt)
+			t += dt
+			jump = maxf(jump, spr.position.distance_to(last))
+			if String(st["anim"]).begins_with("walk"):
+				seen[int(st["frame"])] = true
+				good = good and st["anim"] == c[4] and spr.flip_h == c[5]
+		ok(good and seen.size() == 8 and jump < 0.06, "%s: walks over, %.2f s, longest move %.3f m" % [c[0], t, jump])
+		ok(t > 0.4 and t < 2.0 and spr.position.is_equal_approx(place) and st["anim"] == "idle" and not spr.flip_h
+			and is_equal_approx(spr.modulate.a, 1.0), "%s: arrives and stands still" % c[0])
+		ok(cb.held > 0.4, "%s: the round waits (%.2f s)" % [c[0], cb.held])
+	# Four groups: the party turns back while they walk, one attacks on the way, and one dies on the way.
+	m.clear()
+	m._was_on = false
+	rig.transform = Transform3D()
+	cb.hostile = false
+	cb.fighting = false
+	cb.monsters = []
+	for g in 4:
+		cb.monsters.append({"name": "Kobold", "ref": 1, "mtype": 9, "msize": 1, "hp": 20, "alive": true, "grp": g})
+	m._process(dt)
+	for i in 20:
+		rig.rotation.y += PI / 2 / 20.0
+		m._process(dt)
+	cb.hostile = true
+	m._process(dt)
+	var most := 0.0
+	var walls := true
+	for i in 120:
+		var was := {}
+		for g in 4:
+			was[g] = m._groups[g]["sprite"].global_position
+		if i >= 25 and i < 35:
+			rig.rotation.y -= PI / 2 / 10.0
+		if i == 8:
+			cb.monster_acted.emit(0)
+			ok(m._groups[0]["anim"] == "attack" and not m._groups[0]["walk"].is_empty(), "attacks on the way")
+		if i == 10:
+			cb.monsters[3]["alive"] = false
+			cb.monsters[3]["hp"] = 0
+		m._process(dt)
+		for g in 4:
+			var at: Vector3 = m._groups[g]["sprite"].global_position
+			most = maxf(most, at.distance_to(was[g]))
+			walls = walls and absf(at.x) < 0.96 and absf(at.z) < 0.96
+	ok(most < 0.12, "four groups, the party turns on the way: nobody jumps (%.3f m)" % most)
+	ok(walls, "nobody walks through a wall")
+	ok(m._groups[3]["anim"] == "death" and m._groups[3]["sprite"].get_parent() == world, "one that dies on the way falls there")
+	var home := true
+	for g in 3:
+		home = home and (m._groups[g]["walk"] as Dictionary).is_empty() and m._groups[g]["anim"] == "idle"
+	ok(home, "the others arrive")

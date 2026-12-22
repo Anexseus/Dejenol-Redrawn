@@ -20,6 +20,12 @@ const CAM_SPEED := 1.2        # m/s
 const LAG_SPEED := 2.5        # m/s: how fast a walking monster catches up with its place
 const LAG_SIDE := 0.6         # m: how far it may trail to the side (the walls are 1 m away)
 const LAG_BACK := 0.8         # m: how far it may trail when the party steps back
+## A peaceful monster stays where it is when the party turns or walks. When the fight begins, one with
+## walk pictures walks to its place in front of the party, around the middle of the square.
+const WALK_TURN := 1.8        # rad/s around the party
+const WALK_IN := 1.6          # m/s towards the party
+const WALK_FAR := 4.2         # m: from farther away it is just there, like monsters that cannot walk
+const WALK_HOLD := 3.0        # s: the longest time the next round waits for it
 const MAX_GROUPS := 4
 const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
 const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
@@ -193,6 +199,7 @@ func _update(delta: float) -> void:
 		_lag = Vector3.ZERO
 		clear()
 	_watch_rig(delta)
+	_walk_on(delta)
 	_sync()
 	for g in _groups:
 		_animate(_groups[g], delta)
@@ -223,6 +230,7 @@ func _after_fight(delta: float) -> void:
 			if dead and int(st["alive"]) > 0:
 				st["alive"] = 0
 				_play(st, "death")
+		_stop_walk(st)
 		_pin(st["sprite"], true)
 		if String(st["anim"]) != "death" or float(st["gone"]) >= 2.0:
 			(st["sprite"] as Node).queue_free()
@@ -240,11 +248,14 @@ func _hide_close() -> void:
 	var fwd := -cam.global_transform.basis.z
 	for g in _groups:
 		var spr: Sprite3D = _groups[g]["sprite"]
-		if spr.get_parent() == self:
-			spr.visible = true
-			continue
 		var to := spr.global_position + Vector3(0, 0.7, 0) - cam.global_position
 		to.y = 0.0
+		if spr.get_parent() == self:
+			spr.visible = true
+			if not (_groups[g]["walk"] as Dictionary).is_empty():
+				# It comes from behind, past the camera: fade in instead of popping up.
+				spr.modulate.a = clampf((to.length() - 0.7) / 0.25, 0.0, 1.0)
+			continue
 		spr.visible = to.length() > 0.9 and to.normalized().dot(Vector3(fwd.x, 0, fwd.z).normalized()) > 0.3
 
 
@@ -281,6 +292,7 @@ func _watch_rig(delta: float) -> void:
 		return
 	_rig_moving = true
 	if absf(turn) >= 0.001:
+		_turn_walks(turn)
 		_lag = Vector3(clampf(_lag.x + STAND * turn, -LAG_SIDE, LAG_SIDE), 0, 0)
 		_walk_all("walk_side", false, turn > 0.0)
 	elif absf(d.x) > absf(d.z):
@@ -297,12 +309,100 @@ func _walk_all(anim: String, reverse: bool, mirrored: bool) -> void:
 		var st: Dictionary = _groups[g]
 		if not bool(st.get("follow", false)) or not can_walk(String(st["art"])):
 			continue
+		if not (st["walk"] as Dictionary).is_empty():
+			continue   # on its way already
 		var cur := String(st["anim"])
 		if cur != "idle" and not cur.begins_with("walk"):
 			continue   # an attack, a hit or a death is shown to the end
 		if cur == anim and bool(st["rev"]) == reverse and (st["sprite"] as Sprite3D).flip_h == mirrored:
 			continue
 		_play(st, anim, reverse, mirrored)
+
+
+## Where a point in the square is, seen from the middle: the angle (0 = straight ahead, right is
+## positive) and the distance.
+static func _polar(p: Vector3) -> Vector2:
+	return Vector2(atan2(p.x, -p.z), Vector2(p.x, p.z).length())
+
+
+## The fight begins, and the monster stands at `from` instead of at its place: walk there.
+## walk = {turn, dist: what is left of the way; left: s; age: s; inside: did it start in this square?}
+func _start_walk(st: Dictionary, from: Vector3, place: Vector3) -> void:
+	var a := _polar(from)
+	var b := _polar(place)
+	var turn := wrapf(a.x - b.x, -PI, PI)
+	var dist := a.y - b.y
+	if a.y > WALK_FAR or Vector2(from.x - place.x, from.z - place.z).length() < 0.08:
+		return
+	st["walk"] = {"turn": turn, "dist": dist, "age": 0.0, "inside": a.y < 1.4,
+		"left": _walk_time(String(st["art"]), turn, dist)}
+
+
+## Whole walk cycles, so the last step ends close to the idle pose.
+static func _walk_time(art: String, turn: float, dist: float) -> float:
+	var cycle := frame_ms(art, "walk_side") * frames(art, "walk_side").size() / 1000.0
+	return maxf(1.0, roundf(maxf(absf(turn) / WALK_TURN, absf(dist) / WALK_IN) / cycle)) * cycle
+
+
+## The party turns: a monster on its way stays where it is in the corridor, so its way changes.
+func _turn_walks(turn: float) -> void:
+	for g in _groups:
+		var w: Dictionary = _groups[g]["walk"]
+		if not w.is_empty():
+			w["turn"] = wrapf(float(w["turn"]) + turn, -PI, PI)
+			w["left"] = maxf(float(w["left"]), absf(float(w["turn"])) / WALK_TURN)
+
+
+## One frame of the way. An attack or a hit is shown to the end first. The next round waits, so the
+## first blows fall when the monster has arrived.
+func _walk_on(delta: float) -> void:
+	var wait := 0.0
+	for g in _groups:
+		var st: Dictionary = _groups[g]
+		var w: Dictionary = st["walk"]
+		if w.is_empty():
+			continue
+		w["age"] = float(w["age"]) + delta
+		var cur := String(st["anim"])
+		if cur == "idle" or cur.begins_with("walk"):
+			var k := minf(delta / maxf(float(w["left"]), 0.001), 1.0)
+			var side := absf(float(w["turn"])) * STAND >= absf(float(w["dist"]))
+			var anim := "walk_side" if side else "walk_forward"
+			var reverse := not side and float(w["dist"]) < 0.0
+			var mirrored := side and float(w["turn"]) > 0.0
+			w["turn"] = float(w["turn"]) * (1.0 - k)
+			w["dist"] = float(w["dist"]) * (1.0 - k)
+			w["left"] = float(w["left"]) - delta
+			if float(w["left"]) <= 0.001 and _lag.length() < 0.02:
+				_stop_walk(st)
+				_play(st, "idle")
+				continue
+			if cur != anim or bool(st["rev"]) != reverse or (st["sprite"] as Sprite3D).flip_h != mirrored:
+				_play(st, anim, reverse, mirrored)
+		if float(w["age"]) < WALK_HOLD:
+			wait = maxf(wait, float(w["left"]) + 0.05)
+	if wait > 0.0 and combat.has_method("hold_round"):
+		combat.call("hold_round", wait)
+
+
+func _stop_walk(st: Dictionary) -> void:
+	if not (st["walk"] as Dictionary).is_empty():
+		st["walk"] = {}
+		(st["sprite"] as Sprite3D).modulate.a = 1.0
+
+
+## Where the monster is on its way to `place`.
+static func _walk_pos(w: Dictionary, place: Vector3) -> Vector3:
+	var b := _polar(place)
+	var a := b.x + float(w["turn"])
+	var r := b.y + float(w["dist"])
+	var p := Vector3(sin(a) * r, place.y, -cos(a) * r)
+	if bool(w["inside"]):
+		# The outer monsters of a wide group would cut through the walls (1 m away).
+		var room := ROOM_W / 2.0
+		p.x = clampf(p.x, -room, room)
+		p.z = clampf(p.z, -room, room)
+	return p
 
 
 func clear() -> void:
@@ -382,17 +482,33 @@ func _sync() -> void:
 			# Gruppen lever (igen): start forfra med en frisk figur.
 			(_groups[g]["sprite"] as Node).queue_free()
 			_groups.erase(g)
+		var stood: Sprite3D = null
 		if _groups.has(g) and String(_groups[g]["art"]) != String(d["art"]):
 			# Genkendt (eller ikke længere): skift til den rigtige figur.
-			(_groups[g]["sprite"] as Node).queue_free()
+			stood = _groups[g]["sprite"]
 			_groups.erase(g)
 		if not _groups.has(g):
 			_groups[g] = _make(String(d["art"]), int(d["msize"]), int(d["hp"]), int(d["alive"]))
 		var st: Dictionary = _groups[g]
 		var spr: Sprite3D = st["sprite"]
+		if stood != null:
+			if stood.get_parent() != self and can_walk(String(d["art"])):
+				# The right figure takes over where the wrong one stood, and can walk from there.
+				_pin(spr, true)
+				spr.global_position = stood.global_position
+				spr.scale = stood.scale
+			stood.queue_free()
 		# Levende monstre, der kan angribe, står foran gruppen og følger med, når man drejer.
 		# Døde og fredelige bliver stående, hvor de er, i gangen.
 		var follow := int(d["alive"]) > 0 and (bool(combat.hostile) or bool(combat.fighting))
+		var from := to_local(spr.global_position)
+		var starts := follow and spr.get_parent() != self
+		if starts:
+			_pin(spr, false)
+		if not follow and not (st["walk"] as Dictionary).is_empty():
+			# It dies on its way, or the party stops fighting: it stays where it got to.
+			_stop_walk(st)
+			_pin(spr, true)
 		if spr.get_parent() == self:
 			# Side om side på tværs af feltet; hver anden lidt længere tilbage. Placeres, før en
 			# figur evt. fastgøres i gangen, så den står på gulvet og ikke svæver i øjenhøjde.
@@ -403,7 +519,12 @@ func _sync() -> void:
 			# figur bag den blev skjult.
 			spr.position = Vector3(float(lay[0]), FLOOR_Y, -STAND - (0.15 if i % 2 == 1 else 0.0))
 			if follow and can_walk(String(d["art"])):
-				spr.position += _lag
+				if starts:
+					_start_walk(st, from, spr.position)
+				if (st["walk"] as Dictionary).is_empty():
+					spr.position += _lag
+				else:
+					spr.position = _walk_pos(st["walk"], spr.position)
 		_pin(spr, not follow)
 		st["follow"] = follow
 		if not follow and String(st["anim"]).begins_with("walk"):
@@ -468,7 +589,7 @@ func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
 	add_child(spr)
 	var shadow := _make_shadow(spr, art)
 	var st := {"sprite": spr, "shadow": shadow, "art": art, "anim": "idle", "t": randf() * 0.5, "frame": 0,
-		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "follow": false}
+		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "follow": false, "walk": {}}
 	for a in FULL_ANIMS:
 		frames(art, a)   # load everything now, not in the middle of a step
 	_show(st)
@@ -580,7 +701,7 @@ func _animate(st: Dictionary, delta: float) -> void:
 					mat.albedo_color.a = SHADOW * spr.modulate.a
 			"walk_forward", "walk_side":
 				# Whole cycles only: frame 0 is close to the idle pose.
-				if not _rig_moving and _lag.length() < 0.02:
+				if not _rig_moving and _lag.length() < 0.02 and (st["walk"] as Dictionary).is_empty():
 					_play(st, "idle")
 					return
 				st["t"] = fmod(float(st["t"]), step * fr.size())
