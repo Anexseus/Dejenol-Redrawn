@@ -408,8 +408,8 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 		"spells":
 			return _spell_detail(c, String(r["sid"]))
 		"buffers":
-			return Lang.t("Skub venstre pind i dybet for at åbne hjulet med dine buffers, og slip pinden på den, du vil bruge.") + "\n\n" \
-				+ Lang.t("Læg ting og besværgelser på en buffer med X under Bag og Spells. R3 tømmer bufferen her.")
+			return Lang.t("Skub venstre pind i dybet for at åbne hjulet med dine buffere, og slip pinden på den, du vil bruge.") + "\n\n" \
+				+ Lang.t("Læg ting og besværgelser på en buffer med X under Taske og Besværgelser. R3 tømmer bufferen her.")
 		"comp":
 			var comps: Array = c.get("companions", [])
 			var i := int(r["comp"])

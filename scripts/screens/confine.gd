@@ -71,7 +71,7 @@ func _refresh() -> void:
 		line.add_child(UI.expand(col))
 		var a := _align_of(c)
 		var dead := int(c["hp"]) <= 0
-		var info := Lang.t("%s (%s)  LP %d/%d") % [Game.comp_name(c), a, c["hp"], c["max_hp"]]
+		var info := Lang.t("%s (%s)  liv %d/%d") % [Game.comp_name(c), a, c["hp"], c["max_hp"]]
 		info += "  –  " + ("Dead" if dead else Game.bind_describe(c))
 		if int(c.get("idl", 0)) > 0:
 			info += "  (" + Game.ID_LEVEL_NAMES[3 - int(c["idl"])] + ")"
@@ -350,7 +350,7 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 	var src := _src(c)
 	var a := _align_of(c)
 	var dead := int(c["hp"]) <= 0
-	var lines := ["[b]%s[/b] (%s)" % [Game.comp_name(c), a.to_upper()], Lang.t("%s (%s)  LP %d/%d") % [Game.comp_name(c), a, c["hp"], c["max_hp"]],
+	var lines := ["[b]%s[/b] (%s)" % [Game.comp_name(c), a.to_upper()], Lang.t("%s (%s)  liv %d/%d") % [Game.comp_name(c), a, c["hp"], c["max_hp"]],
 		"Dead" if dead else Game.bind_describe(c)]
 	if int(c.get("idl", 0)) > 0:
 		lines.append(Game.ID_LEVEL_NAMES[3 - int(c["idl"])])

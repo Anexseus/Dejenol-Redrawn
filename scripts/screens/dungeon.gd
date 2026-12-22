@@ -1988,7 +1988,7 @@ func _refresh_party() -> void:
 	UI.clear(party_box)
 	var head := UI.hbox(4)
 	party_box.add_child(head)
-	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Spells", 46], ["Status", 62], ["Option", 52]]:
+	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Mana" if Lang.lang() == "da" else "Spells", 46], ["Status", 62], ["Option", 52]]:
 		var l := UI.label(h[0], 13)
 		if int(h[1]) == 0:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2210,7 +2210,7 @@ func _pad_join() -> void:
 
 func _pad_join_one(nm: String, pw: String) -> String:
 	if not Game.check_pw(Game.roster[nm], pw):
-		return Lang.t("Forkert kode!")
+		return Lang.t("Forkert adgangskode!")
 	for ch in get_children():
 		if ch is PadJoin:
 			ch.queue_free()
@@ -2339,7 +2339,7 @@ func _update_labels() -> void:
 	elif level["down"].has(p):
 		hint = Lang.t("Trapper ned. Tryk Mellemrum for at gå dybere.")
 	elif Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
-		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den (TAKE).")
+		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den.")
 	elif _chest_here():
 		hint = Lang.t("En kiste! Tryk O for at åbne den.")
 	var bodies := Game.bodies_at(Game.depth, p)
@@ -3361,7 +3361,7 @@ func _terrain(v: int) -> void:
 		Sound.play("EXTING")
 		for c in Game.alive_members():
 			Game.clear_spell_effects(c)
-		msg(Lang.t("[color=#6000a0]Et Extinguish-felt fjerner al magi fra jer.[/color]"))
+		msg(Lang.t("[color=#6000a0]Et slukkefelt fjerner al magi fra jer.[/color]"))
 	var faces := [Levels.FACE_N, Levels.FACE_E, Levels.FACE_S, Levels.FACE_W]
 	for d in 4:
 		if v & int(faces[d]):

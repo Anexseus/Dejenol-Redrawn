@@ -377,7 +377,7 @@ func uncurse_dragged(d: Dictionary) -> void:
 	cursed_opt.select(at)
 	_update_left()
 	cursed_opt.grab_focus()
-	say(Lang.t("%s er valgt. Tryk Uncurse.") % Game.label_for_level(String(d["id"]), Game.worn_id_level(c, slot)).get_slice(" (", 0))
+	say(Lang.t("%s er valgt. Tryk Fjern forbandelse.") % Game.label_for_level(String(d["id"]), Game.worn_id_level(c, slot)).get_slice(" (", 0))
 
 
 func sell_dragged(d: Dictionary) -> void:
@@ -392,7 +392,7 @@ func sell_dragged(d: Dictionary) -> void:
 	sell_opt.select(k)
 	_update_left()
 	sell_opt.grab_focus()
-	say(Lang.t("%s er valgt. Tryk Sell, ID eller Realign.") % Game.item_label(String(sell_rows[k])).get_slice(" (", 0))
+	say(Lang.t("%s er valgt. Tryk Sælg, ID eller Skift livssyn.") % Game.item_label(String(sell_rows[k])).get_slice(" (", 0))
 
 
 func _sel_sell() -> String:

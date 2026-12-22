@@ -8,7 +8,7 @@ var _quiet := false
 
 
 func _ready() -> void:
-	build("Bank", Lang.t("Guld og genstande i banken er sikre, også hvis gruppen falder i dybet."), "bank")
+	build("Bank", Lang.t("Guld og ting i banken er sikre, også hvis gruppen falder i dybet."), "bank")
 	# Som i butikken: karaktervinduet til venstre (Info vises under Misc). Tasken (Objects &
 	# Spells) er ikke med, for man indsætter direkte fra banklisten.
 	sheets = Sheets.new()
@@ -39,7 +39,7 @@ func _refresh() -> void:
 		sheets.refresh()
 	UI.clear(box)
 	box.add_child(UI.label(Lang.t("Kontostatus"), 20, UI.GOLD))
-	box.add_child(UI.label(Lang.t("Du bærer %s guld. I banken står %s guld og %d genstande.") % [
+	box.add_child(UI.label(Lang.t("Du bærer %s guld. I banken står %s guld og %d ting.") % [
 		Game.fmt(Game.gold), Game.fmt(Game.bank_gold), Game.bank_items.size()], 16))
 	var row := UI.hbox(6)
 	box.add_child(row)
@@ -69,7 +69,7 @@ func _refresh() -> void:
 		btn.disabled = alone
 		prow.add_child(btn)
 	box.add_child(HSeparator.new())
-	box.add_child(UI.label(Lang.t("Indsæt genstande fra tasken"), 18, UI.GOLD))
+	box.add_child(UI.label(Lang.t("Indsæt ting fra tasken"), 18, UI.GOLD))
 	if Game.bag.is_empty():
 		box.add_child(UI.label(Lang.t("Tasken er tom."), 14, UI.DIM))
 	for i in Game.bag.size():
@@ -77,7 +77,7 @@ func _refresh() -> void:
 		line.add_child(UI.button(Lang.t("Indsæt"), _store_item.bind(i)))
 
 	box.add_child(HSeparator.new())
-	box.add_child(UI.label(Lang.t("Genstande i banken"), 18, UI.GOLD))
+	box.add_child(UI.label(Lang.t("Ting i banken"), 18, UI.GOLD))
 	if Game.bank_items.is_empty():
 		box.add_child(UI.label(Lang.t("Ingen."), 14, UI.DIM))
 	for i in Game.bank_items.size():
@@ -172,7 +172,7 @@ func _withdraw() -> void:
 func _store_item(i: int) -> void:
 	if i < Game.bag.size():
 		Game.move_item(Game.active_char(), "bag", i, Game.active_char(), "bank_items")
-		_done(Lang.t("Genstanden er lagt i banken."))
+		_done(Lang.t("Tingen er lagt i banken."))
 
 
 func _take_item(i: int) -> void:
@@ -181,7 +181,7 @@ func _take_item(i: int) -> void:
 			say("%s has no free slots!" % Game.active_char()["name"], false)
 			return
 		Game.move_item(Game.active_char(), "bank_items", i, Game.active_char(), "bag")
-		_done(Lang.t("Du tager genstanden med."))
+		_done(Lang.t("Du tager tingen med."))
 
 
 func _done(text: String) -> void:
@@ -229,7 +229,7 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 	var c := Game.active_char()
 	match tab:
 		"gold":
-			return Lang.t("Du bærer %s guld. I banken står %s guld og %d genstande.") % [
+			return Lang.t("Du bærer %s guld. I banken står %s guld og %d ting.") % [
 				Game.fmt(Game.gold), Game.fmt(Game.bank_gold), Game.bank_items.size()]
 		"bag", "bank":
 			if r.is_empty():

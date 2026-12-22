@@ -239,7 +239,7 @@ func _tab_stats(c: Dictionary) -> void:
 	_gap()
 	_row("Age", str(c.get("age", 18)))
 	_gap()
-	_row("Spells", "%d/%d" % [c["mp"], Game.max_mp_total(c)])
+	_row("Mana" if Lang.lang() == "da" else "Spells", "%d/%d" % [c["mp"], Game.max_mp_total(c)])
 	_row("Spell Level", str(c["level"]))
 	_gap()
 	_row("Hits", "%d/%d" % [c["hp"], c["max_hp"]], UI.hp_color(c))

@@ -41,12 +41,12 @@ func _ready() -> void:
 			start_msg += ("\n" if start_msg != "" else "") + r
 	# Døde i gruppen bringes til morguen og forlader gruppen.
 	for nm in Game.drop_dead():
-		start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s ligger nu i morguen.") % nm
+		start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s ligger nu i lighuset.") % nm
 	for c in Game.party:
 		var carry := String(c.get("carrying", ""))
 		if carry != "" and from_dungeon:
 			c["carrying"] = ""
-			start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s er bragt til morguen.") % carry
+			start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s er bragt til lighuset.") % carry
 	Game.save_game()
 	pad_mode = UI.pad_ui
 	if pad_mode:
@@ -144,7 +144,7 @@ func _build_desk() -> void:
 	UI.window_body(pw).add_child(pbody)
 	var head := UI.hbox(4)
 	pbody.add_child(head)
-	for h in [["Name", 0], ["Exp", 44], ["Hits", 66], ["Spells", 50], ["Status", 62], ["Option", 56]]:
+	for h in [["Name", 0], ["Exp", 44], ["Hits", 66], ["Mana" if Lang.lang() == "da" else "Spells", 50], ["Status", 62], ["Option", 56]]:
 		var hl := UI.label(h[0], 14)
 		if int(h[1]) == 0:
 			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -472,7 +472,7 @@ func _pad_join() -> void:
 
 func _pad_leave_one(i: int) -> String:
 	if Game.party.size() <= 1 or i >= Game.party.size():
-		return Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")
+		return Lang.t("Brug Afslut for at forlade spillet med den sidste karakter.")
 	var nm := String(Game.party[i]["name"])
 	Game.leave(i)
 	Game.active = clampi(Game.active, 0, Game.party.size() - 1)
@@ -989,7 +989,7 @@ func _ask_join() -> void:
 	party_extra.add_child(UI.expand(opt))
 	var pw := LineEdit.new()
 	pw.secret = true
-	pw.placeholder_text = Lang.t("Kode")
+	pw.placeholder_text = Lang.t("Adgangskode")
 	pw.custom_minimum_size.x = 80
 	party_extra.add_child(pw)
 	party_extra.add_child(UI.button("Join", func():
@@ -1000,7 +1000,7 @@ func _ask_join() -> void:
 
 func _leave() -> void:
 	if Game.party.size() <= 1:
-		say(Lang.t("Brug Exit for at forlade spillet med den sidste karakter."))
+		say(Lang.t("Brug Afslut for at forlade spillet med den sidste karakter."))
 		return
 	var nm := String(_cur()["name"])
 	Game.leave(Game.active)
@@ -1011,12 +1011,12 @@ func _leave() -> void:
 # --- Værktøjslinje ---------------------------------------------------------------
 
 func _help() -> void:
-	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = Fight, D = Defend (i kamp), Mellemrum = stop/trapper, ")
-		+ Lang.t("O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffers, N = næste karakter, ")
+	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = kæmp, D = forsvar (i kamp), Mellemrum = stop/trapper, ")
+		+ Lang.t("O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffere, N = næste karakter, ")
 		+ Lang.t("P/L = saml lig op/læg fra, J = lad monstre slutte sig til.[/color]"))
 	say(Lang.t("[color=#000080]Taster i byen: Alt + det understregede bogstav = bygning eller knap, Alt+1-4 = vælg karakter, ")
 		+ Lang.t("N = næste karakter, A = bed om at slutte sig til, Alt+L = forlad gruppen, Alt+P = saml guldet, Q = hovedmenu, ")
-		+ Lang.t("F2/F3/F4/F6/F7/F9 eller Ctrl+L/S/R/C/G/B/M = faneblade, Ctrl+I/P/O = Items/Spells/Companions.[/color]"))
+		+ Lang.t("F2/F3/F4/F6/F7/F9 eller Ctrl+L/S/R/C/G/B/M = faneblade, Ctrl+I/P/O = Ting/Besværgelser/Ledsagere.[/color]"))
 	say("[color=#000080]Controller: D-pad/stick = move (town: select), A = Fight / open chest / stairs (town: choose), B = Stop / back, X = Cast spell / use item, Y = Defend / pick up body, LB/RB = strafe (town: switch character), LT = next monster group, RT = next character, Back/View = large map, Start = Game Options.[/color]")
 
 
@@ -1024,7 +1024,7 @@ func _exp_info() -> void:
 	var c := _cur()
 	if not c.has("name"):
 		return
-	say(Lang.t("%s: %s experience. Næste niveau i %s kræver %s experience og %s guld.%s") % [c["name"],
+	say(Lang.t("%s: %s erfaring. Næste niveau i %s kræver %s erfaring og %s guld.%s") % [c["name"],
 		Game.fmt(int(c["xp"])), DB.GUILDS[c["guild"]]["name"], Game.fmt(Game.xp_needed(c)), Game.fmt(Game.level_fee(c)),
 		(" Quest: " + Game.quest_text(c)) if Game.quest_text(c) != "" else ""])
 
@@ -1036,7 +1036,7 @@ func _save() -> void:
 
 func _enter_dungeon() -> void:
 	if Game.party_dead():
-		say(Lang.t("[color=#a00000]Ingen i gruppen er i live. Besøg morguen.[/color]"))
+		say(Lang.t("[color=#a00000]Ingen i gruppen er i live. Besøg lighuset.[/color]"))
 		return
 	Game.depth = 1
 	Game.pos = Vector2i(1, 1)

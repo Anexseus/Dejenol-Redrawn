@@ -89,7 +89,7 @@ func _loading(text: String) -> void:
 		_load_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 		_load_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cc.add_child(_load_lbl)
-	_load_lbl.text = "Dejenol Redrawn\n\n" + text
+	_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg(text)
 	# To billeder, så beskeden faktisk når skærmen, før det tunge arbejde går i gang.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -119,14 +119,14 @@ func _import_bundled() -> void:
 	var folder := DB.data_root()
 	if folder == "":
 		if _load_lbl != null:
-			_load_lbl.text = "Dejenol Redrawn\n\nCould not unpack the game files."
+			_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg("Could not unpack the game files.")
 			await get_tree().create_timer(4.0).timeout
 			_load_lbl.get_parent().queue_free()
 		return
 	await _loading(("First start: " if first else "Updating: ") + "reading the game data...\n(2 of 4)")
 	var result := MordorImport.import_folder(folder)
 	if not result["ok"]:
-		_load_lbl.text = "Dejenol Redrawn\n\nCould not read the game data."
+		_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg("Could not read the game data.")
 		await get_tree().create_timer(4.0).timeout
 		_load_lbl.get_parent().queue_free()
 		return

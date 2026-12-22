@@ -300,11 +300,11 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	sl.clip_text = true
 	col.add_child(sl)
 	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17),
-		"HP %d / %d" % [int(c["hp"]), int(c["max_hp"])]))
+		Lang.t("Liv %d / %d") % [int(c["hp"]), int(c["max_hp"])]))
 	var mmax := Game.max_mp_total(c)
 	if mmax > 0:
 		col.add_child(bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84),
-			"MP %d / %d" % [int(c["mp"]), mmax]))
+			Lang.t("Mana %d / %d") % [int(c["mp"]), mmax]))
 	if c["alive"]:
 		col.add_child(xp_bar(float(lv[1]), lv[2]))
 	return card
@@ -315,7 +315,7 @@ static func level_state(c: Dictionary) -> Array:
 	if not c.get("alive", true):
 		return ["", 0.0, DIM]
 	if Game.is_pinned(c):
-		return [Lang.t("Pinned"), 1.0, Color(0.85, 0.5, 1.0)]
+		return [Lang.t("Låst fast"), 1.0, Color(0.85, 0.5, 1.0)]
 	if Game.can_train(c):
 		return [Lang.t("Kan stige"), 1.0, Color(0.45, 0.95, 0.4)]
 	var l := int(c["level"])
@@ -519,7 +519,7 @@ static func center_cards(cards: HBoxContainer) -> void:
 ## Kortets linje uden for kamp: livspoint og magi.
 static func hp_line(c: Dictionary) -> String:
 	var mmax := Game.max_mp_total(c)
-	return "HP %d/%d" % [c["hp"], c["max_hp"]] + (" · MP %d/%d" % [c["mp"], mmax] if mmax > 0 else "")
+	return Lang.t("Liv %d/%d") % [c["hp"], c["max_hp"]] + (Lang.t(" · mana %d/%d") % [c["mp"], mmax] if mmax > 0 else "")
 
 
 static var _cut_cache := {}

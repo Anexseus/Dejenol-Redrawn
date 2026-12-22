@@ -708,7 +708,7 @@ func _show_actions() -> void:
 	_add("Defend (D)", func(): set_mode(Game.active, "defend"))
 	_add(Lang.t("Stop (Mellemrum)"), func(): set_mode(Game.active, "none"))
 	if Game.party.size() > 1:
-		_add(Lang.t("Alle: Fight"), all_fight)
+		_add(Lang.t("Alle: Kæmp"), all_fight)
 	if not join_offer.is_empty():
 		_add("Join (J)", accept_join)
 	for i in Game.party.size():
@@ -750,7 +750,7 @@ func _member_menu(i: int) -> void:
 	menu_open = true
 	UI.clear(buttons)
 	var c: Dictionary = Game.party[i]
-	prompt.text = Lang.t("%s (LP %d/%d, MP %d):") % [c["name"], c["hp"], c["max_hp"], c["mp"]]
+	prompt.text = Lang.t("%s (liv %d/%d, mana %d):") % [c["name"], c["hp"], c["max_hp"], c["mp"]]
 	if not _combat_spells(c).is_empty():
 		_add(Lang.t("Trylle"), _show_spells)
 	if _drinkables().size() > 0:
@@ -782,7 +782,7 @@ func _choose_member(cb: Callable) -> void:
 	for i in Game.party.size():
 		var c: Dictionary = Game.party[i]
 		if c["alive"]:
-			_add(Lang.t("%s (LP %d/%d)") % [c["name"], c["hp"], c["max_hp"]], cb.bind(i))
+			_add(Lang.t("%s (liv %d/%d)") % [c["name"], c["hp"], c["max_hp"]], cb.bind(i))
 	_add(Lang.t("Tilbage"), _show_actions)
 
 
@@ -803,11 +803,11 @@ func _choose_dead(cb: Callable) -> void:
 func _show_spells() -> void:
 	UI.clear(buttons)
 	var c: Dictionary = Game.party[actor]
-	prompt.text = Lang.t("%s har %d MP. Vælg besværgelse:") % [c["name"], c["mp"]]
+	prompt.text = Lang.t("%s har %d mana. Vælg besværgelse:") % [c["name"], c["mp"]]
 	for sid in _combat_spells(c):
 		var sp: Dictionary = DB.SPELLS[sid]
 		var ok := int(c["mp"]) >= Game.spell_cost(c, sp)
-		_add(Lang.t("%s (%d MP)") % [sp["name"], Game.spell_cost(c, sp)], _pick_spell.bind(sid), ok)
+		_add(Lang.t("%s (%d mana)") % [sp["name"], Game.spell_cost(c, sp)], _pick_spell.bind(sid), ok)
 	_add(Lang.t("Tilbage"), _show_actions)
 
 
@@ -904,7 +904,7 @@ func queue_entry(e: Dictionary) -> void:
 		# Anti-magi stopper også en ting med en besværgelse (MAINMOD2.BAS:512-526 springes ikke
 		# over for ting; OpenDejenol Combat.RoundCheckCast). Ingen ladning bruges.
 		if isid != "" and Game.anti_magic:
-			log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+			log_fn.call(Lang.t("Antimagisk område! Her kan der ikke kastes besværgelser."))
 			return
 		if isid != "" and not ity in ["dmg_one", "dmg_all", "banish", "charm", "cure_par", "heal_one", "heal_all", "protect"]:
 			log_fn.call("%s cannot be used in combat." % DB.ITEMS[iid]["name"])
@@ -927,7 +927,7 @@ func queue_entry(e: Dictionary) -> void:
 	var sid := String(e["id"])
 	var stype := String(DB.SPELLS[sid]["type"])
 	if Game.anti_magic:
-		log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+		log_fn.call(Lang.t("Antimagisk område! Her kan der ikke kastes besværgelser."))
 		return
 	if stype == "teleport" and teleport_fn.is_valid():
 		teleport_fn.call(e)
@@ -935,7 +935,7 @@ func queue_entry(e: Dictionary) -> void:
 	if (hostile and not stype in COMBAT_TYPES) or stype in ["teleport", "displace", "passwall", "detect_rock",
 			"depth", "direction", "resist", "cure", "set_sanctuary", "sanctuary", "soul_search", "retrieve_soul", "bind", "bind_life",
 				"invisible", "see_invisible", "invisible_all", "fate"]:
-		log_fn.call(Lang.t("%s er en NON-COMBAT besværgelse – den kan ikke bruges mod fjendtlige monstre.") % DB.SPELLS[sid]["name"])
+		log_fn.call(Lang.t("%s er ikke en kampbesværgelse – den kan ikke bruges mod fjendtlige monstre.") % DB.SPELLS[sid]["name"])
 		return
 	if stype == "revive":
 		log_fn.call(Lang.t("Genoplivning kan ikke ske under kamp."))
@@ -1152,7 +1152,7 @@ func _hurt_monster(i: int, dmg: int, who: String, how: String, by: Dictionary = 
 	var m: Dictionary = monsters[i]
 	var before := int(m["hp"])
 	m["hp"] = int(m["hp"]) - dmg
-	var txt := Lang.t("%s %s %s for %d skade.") % [who, how, _mn(m), dmg]
+	var txt := Lang.t("%s %s %s for %d skade.") % [who, Lang.msg(how), _mn(m), dmg]
 	if dmg > 0:
 		monster_hurt.emit(int(m.get("grp", 0)), kind)
 	# Erfaring til den der rammer (efter hvor meget skade) og den der dræber.
@@ -1241,7 +1241,7 @@ func _swing(c: Dictionary, t: int) -> void:
 	var dmg := Game.character_damage(c, m, crit, stab)
 	if dmg <= 0:
 		Sound.play("SWING")
-		log_fn.call(Lang.t("%s misser %s.") % [c["name"], _mn(m)])
+		log_fn.call(Lang.t("%s rammer ikke %s.") % [c["name"], _mn(m)])
 		return
 	var how := Lang.t("rammer")
 	if crit:
@@ -1264,11 +1264,11 @@ func _do_spell(c: Dictionary, sid: String, target: int) -> bool:
 	# Anti-magi afgøres ved hvert kast af feltet, gruppen står på lige nu (MAINMOD2.BAS:520-526),
 	# også for en stående ordre og for en ting (ingen ladning bruges).
 	if Game.anti_magic:
-		log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+		log_fn.call(Lang.t("Antimagisk område! Her kan der ikke kastes besværgelser."))
 		_refused = true
 		return false
 	if int(c["mp"]) < Game.spell_cost(c, sp):
-		log_fn.call(Lang.t("%s har ikke nok magi.") % c["name"])
+		log_fn.call(Lang.t("%s har ikke nok mana.") % c["name"])
 		_refused = true
 		return false
 	c["mp"] = int(c["mp"]) - Game.spell_cost(c, sp)
@@ -1464,7 +1464,7 @@ func _do_potion(c: Dictionary, id: String, target: int) -> void:
 	else:
 		var amt := Game.roll_arr(it["mana"])
 		who["mp"] = mini(Game.max_mp_total(who), int(who["mp"]) + amt)
-		log_fn.call(Lang.t("%s får %d MP.") % [who["name"], amt])
+		log_fn.call(Lang.t("%s får %d mana.") % [who["name"], amt])
 
 
 func _heal(who: Dictionary, amt: int, txt: String) -> void:
@@ -1472,7 +1472,7 @@ func _heal(who: Dictionary, amt: int, txt: String) -> void:
 		return
 	var before := int(who["hp"])
 	who["hp"] = mini(int(who["max_hp"]), before + amt)
-	log_fn.call(Lang.t("[color=#006000]%s %s (+%d LP).[/color]") % [txt, who["name"], int(who["hp"]) - before])
+	log_fn.call(Lang.t("[color=#006000]%s %s (+%d liv).[/color]") % [txt, who["name"], int(who["hp"]) - before])
 
 
 ## Bundne ledsagere fra Confinement slår også.
@@ -1490,7 +1490,7 @@ func _do_item(i: int, c: Dictionary, a: Dictionary) -> void:
 	# Står gruppen nu i et anti-magisk felt, afvises tingen, og ordren bliver til Fight, som for
 	# en besværgelse (Combat.RoundCheckCast). Ingen ladning bruges.
 	if Game.anti_magic:
-		log_fn.call(Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser."))
+		log_fn.call(Lang.t("Antimagisk område! Her kan der ikke kastes besværgelser."))
 		modes[i] = "fight"
 		_update_fighting()
 		return
@@ -1870,7 +1870,7 @@ func _comp_strike(owner: Dictionary, comp: Dictionary, st: Dictionary, victim: i
 	var dmg := Game.fn0dee(int(comp.get("matk", 10)), t_def, cg, int(comp.get("str", 10)), dm)
 	if dmg < 1:
 		if hurt.is_empty():
-			log_fn.call(Lang.t("%s misser %s.") % [Game.comp_name(comp), _mn(m)])
+			log_fn.call(Lang.t("%s rammer ikke %s.") % [Game.comp_name(comp), _mn(m)])
 		return true
 	if hurt.is_empty():
 		# Erfaringen går til ejeren (Combat.cs:1455).
@@ -2226,7 +2226,7 @@ func _victory() -> void:
 	log_fn.call(txt)
 	for c in alive:
 		if Game.can_train(c):
-			log_fn.call(Lang.t("%s kan stige i niveau i Gildehuset.") % c["name"])
+			log_fn.call(Lang.t("%s kan stige et niveau i sit laug.") % c["name"])
 	refresh_fn.call()
 	_end("boss" if is_boss else "win")
 
