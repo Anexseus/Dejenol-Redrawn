@@ -36,6 +36,31 @@ func _run() -> void:
 		ok = false
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_dungeon.png")
+	# The button guide: gone while the party walks, back again after a little calm; "off" = never, "always" = always.
+	Dp.pad_guide = "auto"
+	d.moving = true
+	await _wait(30)
+	if d.pad_prompts.modulate.a > 0.05:
+		print("FEJL: knapguiden toner ikke ud, mens man går (%.2f)" % d.pad_prompts.modulate.a)
+		ok = false
+	d.moving = false
+	await create_timer(d.GUIDE_WAIT + 0.8).timeout
+	if d.pad_prompts.modulate.a < 0.95:
+		print("FEJL: knapguiden kommer ikke frem igen (%.2f)" % d.pad_prompts.modulate.a)
+		ok = false
+	Dp.pad_guide = "off"
+	await create_timer(0.5).timeout
+	if d.pad_prompts.modulate.a > 0.05:
+		print("FEJL: knapguiden er ikke slået fra")
+		ok = false
+	Dp.pad_guide = "always"
+	d.moving = true
+	await create_timer(0.8).timeout
+	if d.pad_prompts.modulate.a < 0.95:
+		print("FEJL: knapguiden er ikke altid fremme")
+		ok = false
+	d.moving = false
+	Dp.pad_guide = "auto"
 	# Character sheet (L3), with a few items in the bag.
 	for id in DBn.ITEMS.keys().slice(0, 4):
 		Gm.party[0]["bag"].append(String(id))
@@ -56,22 +81,6 @@ func _run() -> void:
 	if Gm.party[0]["bag"].size() != nbag - 1:
 		print("FEJL: A tog ikke tingen på (%d -> %d)" % [nbag, Gm.party[0]["bag"].size()])
 		ok = false
-	# A state (Poisoned) is in its own section on Stats, not after a stat.
-	var ail: Dictionary = Gm.party[0].get("ail", {})
-	ail["poison"] = 1
-	Gm.party[0]["ail"] = ail
-	var srows: Array = d.pad_sheet_ui._info_rows("stats", Gm.party[0])
-	var glued := false
-	var own := false
-	for r in srows:
-		if String(r.get("sub", "")).contains("Poison"):
-			glued = true
-		if String(r.get("text", "")).begins_with("Poison"):
-			own = true
-	if glued or not own:
-		print("FEJL: tilstanden står ikke for sig selv på Stats")
-		ok = false
-	ail.erase("poison")
 	for t in d.pad_sheet_ui.TABS.size():
 		d.pad_sheet_ui.step_tab(1)
 		await _wait(3)
@@ -263,19 +272,55 @@ func _run() -> void:
 	for c in Gm.party:
 		c["max_hp"] = 99999
 		c["hp"] = 99999
+	# A chest on the square gives the hint "A: open the chest"; when the fight starts, the chip must go,
+	# otherwise an empty box stays below the monsters.
+	Gm.place_chest(Gm.depth, Gm.pos, {"kind": 1, "cls": 1, "trap": 2, "traps": 4, "guess": -1, "inspected": [], "locked": true, "gold": 50, "level": 1, "glvl": 1, "mdex": 10, "drops": [], "droplvl": 1, "itemch": 0, "box3": 0, "depth": 1, "from": "Orc"})
+	d._update_labels()
+	if not d.pad_hint.visible:
+		print("FEJL: kistens hint blev ikke vist")
+		ok = false
+	# No mouse buttons at the chest; A casts Charm of Opening when it is locked and somebody can.
+	d._show_chest()
+	await _wait(2)
+	if not d.chest_panel.visible or d.chest_btns.get_child_count() > 0:
+		print("FEJL: the mouse buttons are shown at the chest")
+		ok = false
+	var can: bool = d._pad_can_unlock()
+	if can != (d._pad_hint_text() == load("res://scripts/lang.gd").t("A: kast Åbningsformular")):
+		print("FEJL: the hint at a locked chest is wrong")
+		ok = false
+	Gm.chest_at(Gm.depth, Gm.pos)["locked"] = false
+	if d._pad_can_unlock() or d._pad_hint_text() != load("res://scripts/lang.gd").t("A: åbn kisten"):
+		print("FEJL: an open chest has the wrong hint")
+		ok = false
+	await _wait(2)
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_chest.png")
 	d._start_combat(mons, false)
 	await _wait(10)
+	if d.pad_hint.visible:
+		print("FEJL: tom hint-boks under monstrene i kamp")
+		ok = false
 	d.combat.set_mode(0, "fight")
 	d.combat.set_mode(1, "defend")
 	await _wait(10)
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/padlayout_combat.png")
+	# No help line in the controller layout (the guide has the buttons), but with mouse and keyboard.
+	d.combat._show_actions()
+	if String(d.combat.prompt.text) != "":
+		print("FEJL: help line in the controller layout: " + d.combat.prompt.text)
+		ok = false
 	var mref: Array = d.combat.monsters
 	PadS.note_input(mm)
 	await _wait(90)
 	var d2 = main.current
 	if d2 == d or not d2.in_combat or not is_same(d2.combat.monsters, mref) or UIs.pad_ui:
 		print("FEJL: kampen fulgte ikke med over i mus-layoutet")
+		ok = false
+	d2.combat._show_actions()
+	if not String(d2.combat.prompt.text).contains("1-4"):
+		print("FEJL: no help line in the mouse layout: " + d2.combat.prompt.text)
 		ok = false
 	PadS.note_input(jb)
 	await _wait(90)
@@ -326,5 +371,20 @@ func _run() -> void:
 	if UIs.pad_ui:
 		print("FEJL: Never blev ikke fulgt")
 		ok = false
+	# All controller buttons have their own picture (btn_*.png), and LB is wider than A.
+	var PadH = load("res://scripts/pad_hud.gd")
+	for k in PadH.BTN:
+		var g = PadH.glyph(k, 16)
+		if not (g is TextureRect) or not String(g.texture.resource_path).contains(PadH.BTN[k]):
+			print("FEJL: knappen ", k, " har ikke sit billede")
+			ok = false
+		g.free()
+	var ga = PadH.glyph("A", 16)
+	var gl = PadH.glyph("LB", 16)
+	if gl.custom_minimum_size.x <= ga.custom_minimum_size.x * 1.5:
+		print("FEJL: LB er ikke bred: ", gl.custom_minimum_size)
+		ok = false
+	ga.free()
+	gl.free()
 	print("OK padlayout" if ok else "FAIL padlayout")
 	quit(0 if ok else 1)

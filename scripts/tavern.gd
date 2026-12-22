@@ -52,6 +52,11 @@ static func refresh() -> void:
 				var e = news[i]
 				if e is Dictionary and String(e.get("text", "")).contains(String(ob["name"])):
 					e["text"] = String(e["text"]).replace(old, nw)
+	# Bounty names follow the current language.
+	for ob in b:
+		var bm := _monster_by_ref(int(ob.get("ref", -1)))
+		if not bm.is_empty():
+			ob["name"] = String(bm["name"])
 	var want := 2 if b.size() < 2 else (1 if b.size() < MAX_BOUNTIES and Game.day - int(t["last_day"]) >= 2 else 0)
 	for i in want:
 		var nb := _make_bounty()

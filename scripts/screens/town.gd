@@ -41,12 +41,12 @@ func _ready() -> void:
 			start_msg += ("\n" if start_msg != "" else "") + r
 	# The dead in the party are brought to the morgue and leave the party.
 	for nm in Game.drop_dead():
-		start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s ligger nu i morguen.") % nm
+		start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s ligger nu i lighuset.") % nm
 	for c in Game.party:
 		var carry := String(c.get("carrying", ""))
 		if carry != "" and from_dungeon:
 			c["carrying"] = ""
-			start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s er bragt til morguen.") % carry
+			start_msg += ("\n" if start_msg != "" else "") + Lang.t("%s er bragt til lighuset.") % carry
 	Game.save_game()
 	pad_mode = UI.pad_ui
 	if pad_mode:
@@ -144,7 +144,7 @@ func _build_desk() -> void:
 	UI.window_body(pw).add_child(pbody)
 	var head := UI.hbox(4)
 	pbody.add_child(head)
-	for h in [["Name", 0], ["Exp", 44], ["Hits", 66], ["Spells", 50], ["Status", 62], ["Option", 56]]:
+	for h in [["Name", 0], ["Exp", 44], ["Hits", 66], ["Mana" if Lang.lang() == "da" else "Spells", 50], ["Status", 62], ["Option", 56]]:
 		var hl := UI.label(h[0], 14)
 		if int(h[1]) == 0:
 			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -301,7 +301,7 @@ func _build_pad_town() -> void:
 		pb.modulate = Color(0.68, 0.68, 0.68)
 		btn.focus_entered.connect(func():
 			if pad_desc != null:
-				pad_desc.text = nm + "\n" + tr(String(PAD_DESC.get(nm, "")))
+				pad_desc.text = Lang.msg(nm) + "\n" + Lang.msg(String(PAD_DESC.get(nm, "")))
 			glow.visible = true
 			edge.visible = true
 			pb.modulate = Color.WHITE
@@ -359,7 +359,7 @@ func _build_pad_town() -> void:
 	party_box = UI.vbox(0)
 	party_extra = UI.hbox(0)
 
-	# Character sheet and bag (L3): the same windows as in the normal layout.
+	# Character sheet and bag (X): the same windows as in the normal layout.
 	sheets = Sheets.new()
 	sheets.say_fn = say
 	sheets.changed_fn = _refresh_rest
@@ -378,11 +378,13 @@ func _pad_prompts() -> void:
 	if pad_sheet:
 		PadHud.fill_prompts(pad_prompts, [["B", "Close"], ["LT RT", "Other character"]])
 	else:
-		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["L3", "Character & bag"], ["Y", "Party"],
+		PadHud.fill_prompts(pad_prompts, [["A", "Enter"], ["X", "Character & bag"], ["Y", "Party"],
 			["MENU", "Game Options"], ["B", "Quit to title"]])
 
 
 func _refresh_pad_party() -> void:
+	if pad_party == null or not is_instance_valid(pad_party):
+		return
 	UI.clear(pad_party)
 	for i in Game.party.size():
 		var c: Dictionary = Game.party[i]
@@ -390,7 +392,7 @@ func _refresh_pad_party() -> void:
 	PadHud.center_cards(pad_party)
 
 
-## L3: character sheet and bag in/out.
+## X: character sheet and bag in (B closes).
 func _pad_toggle_sheet() -> void:
 	pad_sheet = not pad_sheet
 	city_grid.get_parent().visible = not pad_sheet
@@ -405,7 +407,7 @@ func _pad_toggle_sheet() -> void:
 	_pad_prompts()
 
 
-## The controller's buttons that main.gd does not take: L3 (sheet), B (close sheet / exit), LT/RT (character).
+## The controller's buttons that main.gd does not take: X (sheet), B (close sheet / exit), LT/RT (character).
 var _trig := {}
 
 
@@ -415,25 +417,15 @@ func _pad_town_input(event: InputEvent) -> bool:
 		if absf(mo.axis_value) < 0.5:
 			_trig[mo.axis] = false
 			return false
-		if bool(_trig.get(mo.axis, false)) or Game.party.size() < 2:
+		if bool(_trig.get(mo.axis, false)):
 			return true
 		_trig[mo.axis] = true
 		var step := -1 if mo.axis == JOY_AXIS_TRIGGER_LEFT else 1
-		_switch_to(posmod(Game.active + step, Game.party.size()))
-		if has_popup():
-			if _popup.has_meta("pad_building"):
-				if _popup.has_method("_refresh"):
-					_popup.call("_refresh")
-				(_popup.get_meta("pad_building") as PadBuilding).refresh()
-				return true
-			if _popup.has_method("_refresh"):
-				_popup.call("_refresh")
-			elif _popup.has_method("_draw"):
-				_popup.call("_draw")
+		# A building with categories (the store's Buy tab) uses LT/RT for them.
+		if has_popup() and _popup.has_meta("pad_building") \
+				and (_popup.get_meta("pad_building") as PadBuilding).step_cat(step):
 			return true
-		if pad_sheet:
-			pad_sheet_ui.refresh()
-			pad_sheet_ui.focus_first()
+		pad_step_char(step)
 		return true
 	var b := event as InputEventJoypadButton
 	if b != null and b.pressed and has_popup() and b.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] \
@@ -444,7 +436,8 @@ func _pad_town_input(event: InputEvent) -> bool:
 		return false
 	if pad_sheet and pad_sheet_ui.busy():
 		return false
-	if b.button_index == JOY_BUTTON_LEFT_STICK or (pad_sheet and b.button_index == JOY_BUTTON_B):
+	# X opens the sheet (in the sheet X is buffer, so it is closed with B).
+	if (pad_sheet and b.button_index == JOY_BUTTON_B) or (not pad_sheet and b.button_index == JOY_BUTTON_X):
 		_pad_toggle_sheet()
 		return true
 	if pad_sheet and pad_sheet_ui.handle(event):
@@ -458,6 +451,35 @@ func _pad_town_input(event: InputEvent) -> bool:
 	return false
 
 
+## "LT Prev" and "RT Next" at the ends of the party strip (hidden while LT/RT do something else).
+func pad_strip_sides(on: bool) -> void:
+	if pad_party == null or not is_instance_valid(pad_party):
+		return
+	for c in pad_party.get_parent().get_children():
+		if c != pad_party:
+			(c as Control).modulate.a = 1.0 if on else 0.0
+
+
+## The next/previous character, also inside a building or the character sheet.
+func pad_step_char(step: int) -> void:
+	if Game.party.size() < 2:
+		return
+	_switch_to(posmod(Game.active + step, Game.party.size()))
+	if has_popup():
+		if _popup.has_meta("pad_building"):
+			if _popup.has_method("_refresh"):
+				_popup.call("_refresh")
+			(_popup.get_meta("pad_building") as PadBuilding).refresh()
+		elif _popup.has_method("_refresh"):
+			_popup.call("_refresh")
+		elif _popup.has_method("_draw"):
+			_popup.call("_draw")
+		return
+	if pad_sheet:
+		pad_sheet_ui.refresh()
+		pad_sheet_ui.focus_first()
+
+
 ## Y: the Party menu with a controller: Join (characters in town, the password on the on-screen keyboard) and Leave.
 func _pad_join() -> void:
 	var pj := PadJoin.make(Game.joinable(), _pad_join_one, close_popup.bind(""), false)
@@ -469,7 +491,7 @@ func _pad_join() -> void:
 
 func _pad_leave_one(i: int) -> String:
 	if Game.party.size() <= 1 or i >= Game.party.size():
-		return Lang.t("Brug Exit for at forlade spillet med den sidste karakter.")
+		return Lang.t("Brug Afslut for at forlade spillet med den sidste karakter.")
 	var nm := String(Game.party[i]["name"])
 	Game.leave(i)
 	Game.active = clampi(Game.active, 0, Game.party.size() - 1)
@@ -552,6 +574,7 @@ func close_popup(msg: String = "") -> void:
 		_popup_holder.queue_free()
 	if pad_mode and pad_prompts != null:
 		pad_prompts.visible = not pad_sheet
+	pad_strip_sides(true)
 	_popup_holder = null
 	_popup = null
 	_lock_town_focus(false)
@@ -955,17 +978,14 @@ func _party_options() -> void:
 	if not c.has("name"):
 		return
 	party_extra.add_child(UI.label("Default:", 13))
-	var modes := ["none", "fight", "defend"]
+	# Combat Setting can also be a spell, which is then cast every round (the same choice as the combat choice under X).
+	var modes := CastMenu.combat_settings(c)
 	var opt := OptionButton.new()
 	opt.focus_mode = Control.FOCUS_NONE
 	for m in ["Nothing", "Fight", "Defend"]:
 		opt.add_item(m)
-	# Combat Setting can also be a spell, which is then cast every round.
-	for sid in Game.spells_for(c):
-		var t := String(DB.SPELLS[sid].get("type", ""))
-		if t in ["dmg_one", "dmg_all", "banish", "charm", "heal_one", "heal_all", "protect", "cure_par"]:
-			modes.append("spell:" + String(sid))
-			opt.add_item("Spell - %s" % DB.SPELLS[sid]["name"])
+	for dm in modes.slice(3):
+		opt.add_item("Spell - %s" % DB.SPELLS[String(dm).substr(6)]["name"])
 	opt.select(maxi(0, modes.find(String(c.get("default_mode", "fight")))))
 	opt.item_selected.connect(func(i: int):
 		c["default_mode"] = modes[i]
@@ -989,7 +1009,7 @@ func _ask_join() -> void:
 	party_extra.add_child(UI.expand(opt))
 	var pw := LineEdit.new()
 	pw.secret = true
-	pw.placeholder_text = Lang.t("Kode")
+	pw.placeholder_text = Lang.t("Adgangskode")
 	pw.custom_minimum_size.x = 80
 	party_extra.add_child(pw)
 	party_extra.add_child(UI.button("Join", func():
@@ -1000,7 +1020,7 @@ func _ask_join() -> void:
 
 func _leave() -> void:
 	if Game.party.size() <= 1:
-		say(Lang.t("Brug Exit for at forlade spillet med den sidste karakter."))
+		say(Lang.t("Brug Afslut for at forlade spillet med den sidste karakter."))
 		return
 	var nm := String(_cur()["name"])
 	Game.leave(Game.active)
@@ -1011,12 +1031,12 @@ func _leave() -> void:
 # --- Toolbar ---------------------------------------------------------------
 
 func _help() -> void:
-	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = Fight, D = Defend (i kamp), Mellemrum = stop/trapper, ")
-		+ Lang.t("O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffers, N = næste karakter, ")
+	say(Lang.t("[color=#000080]Taster i dybet: pile = gå, F = kæmp, G = forsvar (i kamp), Mellemrum = stop/trapper, ")
+		+ Lang.t("O = åbn kiste, 1-4/klik på monster = monstergruppe, Shift+1-0 = buffere, N = næste karakter, ")
 		+ Lang.t("P/L = saml lig op/læg fra, J = lad monstre slutte sig til.[/color]"))
 	say(Lang.t("[color=#000080]Taster i byen: Alt + det understregede bogstav = bygning eller knap, Alt+1-4 = vælg karakter, ")
 		+ Lang.t("N = næste karakter, A = bed om at slutte sig til, Alt+L = forlad gruppen, Alt+P = saml guldet, Q = hovedmenu, ")
-		+ Lang.t("F2/F3/F4/F6/F7/F9 eller Ctrl+L/S/R/C/G/B/M = faneblade, Ctrl+I/P/O = Items/Spells/Companions.[/color]"))
+		+ Lang.t("F2/F3/F4/F6/F7/F9 eller Ctrl+L/S/R/C/G/B/M = faneblade, Ctrl+I/P/O = Ting/Besværgelser/Ledsagere.[/color]"))
 	say("[color=#000080]Controller: D-pad/stick = move (town: select), A = Fight / open chest / stairs (town: choose), B = Stop / back, X = Cast spell / use item, Y = Defend / pick up body, LB/RB = strafe (town: switch character), LT = next monster group, RT = next character, Back/View = large map, Start = Game Options.[/color]")
 
 
@@ -1024,7 +1044,7 @@ func _exp_info() -> void:
 	var c := _cur()
 	if not c.has("name"):
 		return
-	say(Lang.t("%s: %s experience. Næste niveau i %s kræver %s experience og %s guld.%s") % [c["name"],
+	say(Lang.t("%s: %s erfaring. Næste niveau i %s kræver %s erfaring og %s guld.%s") % [c["name"],
 		Game.fmt(int(c["xp"])), DB.GUILDS[c["guild"]]["name"], Game.fmt(Game.xp_needed(c)), Game.fmt(Game.level_fee(c)),
 		(" Quest: " + Game.quest_text(c)) if Game.quest_text(c) != "" else ""])
 
@@ -1036,8 +1056,34 @@ func _save() -> void:
 
 func _enter_dungeon() -> void:
 	if Game.party_dead():
-		say(Lang.t("[color=#a00000]Ingen i gruppen er i live. Besøg morguen.[/color]"))
+		say(Lang.t("[color=#a00000]Ingen i gruppen er i live. Besøg lighuset.[/color]"))
 		return
+	if Game.party_unarmed():
+		_ask_unarmed()
+		return
+	_go_to_dungeon()
+
+
+var _unarmed_dlg: ConfirmationDialog
+
+
+## Nobody has a weapon equipped: ask first, for without one the characters cannot fight.
+func _ask_unarmed() -> void:
+	if is_instance_valid(_unarmed_dlg):
+		return
+	var d := ConfirmationDialog.new()
+	_unarmed_dlg = d
+	d.title = Lang.t("Intet våben")
+	d.dialog_text = Lang.t("Ingen i gruppen har et våben på sig.\nEr I sikre på, at I vil gå ned i dybet?")
+	d.ok_button_text = Lang.t("Ja")
+	d.cancel_button_text = Lang.t("Nej")
+	d.confirmed.connect(_go_to_dungeon)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	UI.popup_dialog(d)
+
+
+func _go_to_dungeon() -> void:
 	Game.depth = 1
 	Game.pos = Vector2i(1, 1)
 	Game.facing = 1

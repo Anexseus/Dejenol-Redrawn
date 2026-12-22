@@ -321,8 +321,20 @@ const ITEM_DESC_NAMES := ["Weapon", "Armor", "Shield", "Head Protection", "Hand 
 	"Foot Protection", "Wrist Protection", "Garment", "Ornament", "Liquid", "Particles", "Parchment",
 	"Book", "Stick", "Neck Ornament", "Round Object", "Square Object", "Waist Protection", "Old Object",
 	"Element", "Glittering Object", "Crest", "Miscellaneous Object"]
+## Danish names for unidentified items (the same order as the English ones above).
+const ITEM_TYPE_NAMES_DA := ["Kamphænder", "Dolk", "Kors", "Sværd", "Stav", "Stridskølle", "Økse", "Hammer",
+	"Læderrustning", "Ringbrynje", "Pladerustning", "Skjold", "Hue", "Hjelm", "Handsker", "Panserhandsker",
+	"Kappe", "Armskinner", "Skærf", "Bælte", "Støvler", "Ring", "Amulet", "Eliksir", "Skriftrulle", "Bog", "Støv",
+	"Krystal", "Stav (magisk)", "Sten", "Kugle", "Terning", "Artefakt", "Diverse ting", "Laugsmærke"]
+const ITEM_DESC_NAMES_DA := ["Våben", "Rustning", "Skjold", "Hovedbeskyttelse", "Håndbeskyttelse", "Klæde",
+	"Fodbeskyttelse", "Håndledsbeskyttelse", "Klædning", "Smykke", "Væske", "Støvkorn", "Pergament",
+	"Bog", "Pind", "Halssmykke", "Rund ting", "Firkantet ting", "Taljebeskyttelse", "Gammel ting",
+	"Element", "Glitrende ting", "Mærke", "Diverse ting"]
 const MONSTER_GROUP_NAMES := ["Humanoid", "Slime", "Demon", "Devil", "Elemental", "Reptile", "Dragon",
 	"Animal", "Insect", "Undead", "Water-Dweller", "Giant", "Mythical", "Lycanthrope", "Humanoid",
+	"Humanoid", "Humanoid", "Indigini"]
+const MONSTER_GROUP_NAMES_DA := ["Humanoid", "Slim", "Dæmon", "Djævel", "Elementar", "Krybdyr", "Drage",
+	"Dyr", "Insekt", "Udød", "Vandvæsen", "Kæmpe", "Fabeldyr", "Lykantrop", "Humanoid",
 	"Humanoid", "Humanoid", "Indigini"]
 
 
@@ -362,10 +374,11 @@ func item_label(item_id: String) -> String:
 		return String(it["name"])
 	var t := int(it.get("itype", -1))
 	if t < 0 or t >= ITEM_TYPE_NAMES.size():
-		return Lang.t("Ukendt %s") % String(it.get("kind", "genstand")).to_lower()
+		return Lang.t("Ukendt %s") % String(it.get("kind", "ting")).to_lower()
+	var da := Lang.lang() == "da"
 	if lvl == 1:
-		return ITEM_TYPE_NAMES[t]
-	return ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
+		return ITEM_TYPE_NAMES_DA[t] if da else ITEM_TYPE_NAMES[t]
+	return ITEM_DESC_NAMES_DA[ITEM_TYPE_DESC[t]] if da else ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
 
 
 func role(c: Dictionary) -> String:
@@ -622,6 +635,23 @@ func _stat_raw(c: Dictionary, k: String, skip_slot: String = "") -> int:
 		else:
 			v += int(floorf(raw / 2.0))
 	return v
+
+
+## What worn equipment adds to (or takes from) a stat.
+func gear_bonus(c: Dictionary, k: String) -> int:
+	return _stat_raw(c, k) - int(c.get(k, 10))
+
+
+## The natural stat with the equipment's share next to it: "18 (+2)", or just "18" without one.
+func stat_text(c: Dictionary, k: String) -> String:
+	var bonus := gear_bonus(c, k)
+	return "%d (%+d)" % [int(c.get(k, 10)), bonus] if bonus != 0 else str(int(c.get(k, 10)))
+
+
+## The same spelled out, one part per line, for the tooltip and the controller sheet's detail pane.
+func stat_detail(c: Dictionary, k: String) -> String:
+	return "%s: %d\n%s: %+d\n%s: %d" % [Lang.t("Naturlig evne"), int(c.get(k, 10)),
+		Lang.t("Fra udstyr"), gear_bonus(c, k), Lang.t("I alt"), _stat_raw(c, k)]
 
 
 ## Stats A/D (mdrcharSetAD): Str and Dex ±2 per point outside 8-12, Int and Wis ±1 outside 8-14.
@@ -905,7 +935,7 @@ func _hurt_char(c: Dictionary, dmg: int, cause: String) -> String:
 		c["hp"] = 0
 		c["alive"] = false
 		c["killed_by"] = cause
-		return " [color=#c00000]%s falder![/color]" % c["name"]
+		return Lang.t(" [color=#c00000]%s falder![/color]") % c["name"]
 	return ""
 
 
@@ -1672,15 +1702,15 @@ func level_tag(c: Dictionary) -> Array:
 		return ["", Color(0.27, 0.27, 0.27), ""]
 	if is_pinned(c):
 		return ["Pin", Color(0.55, 0.0, 0.55),
-			Lang.t("Pinned: samler ikke mere erfaring, før du stiger et niveau i dit guild.")]
+			Lang.t("Låst fast: du får ikke mere erfaring, før du stiger et niveau i dit laug.")]
 	if can_train(c):
-		return ["Level", Color(0.0, 0.45, 0.0), Lang.t("Kan stige et niveau i dit guild.")]
+		return ["Level", Color(0.0, 0.45, 0.0), Lang.t("Kan stige et niveau i dit laug.")]
 	var lv := int(c["level"])
 	var lo := xp_for(c, lv - 1) if lv > 1 else 0
 	var hi := xp_for(c, lv)
 	var pct := clampi(int(floor(100.0 * float(int(c["xp"]) - lo) / float(maxi(1, hi - lo)))), 0, 99)
 	return ["%d%%" % pct, Color(0.27, 0.27, 0.27),
-		Lang.t("%d%% af vejen til næste niveau (%d af %d exp).") % [pct, int(c["xp"]), hi]]
+		Lang.t("%d%% af vejen til næste niveau (%d af %d erfaring).") % [pct, int(c["xp"]), hi]]
 
 
 ## "Pinned": has enough experience for the next level and lacks 1 point for the level after.
@@ -1785,7 +1815,7 @@ func _maybe_quest(c: Dictionary) -> String:
 		if m.is_empty():
 			return ""
 		c["quest"] = {"type": "monster", "name": String(m["name"]), "id": def_id(m), "guild": c["guild"]}
-	return Lang.t(" Gildet giver en quest: %s.") % quest_text(c)
+	return Lang.t(" Lauget giver en opgave: %s.") % quest_text(c)
 
 
 ## The monster for a "kill" quest: a random monster class, and within it, 40 % of the time, an
@@ -1857,9 +1887,11 @@ func quest_kill(m: Dictionary) -> Array:
 	var msgs := []
 	for c in party:
 		var q: Dictionary = c.get("quest", {})
-		if not q.is_empty() and String(q["type"]) == "monster" and String(q["name"]) == String(m["name"]):
+		if q.is_empty() or String(q["type"]) != "monster":
+			continue
+		if (String(q["id"]) == def_id(m)) if q.has("id") else (String(q["name"]) == String(m["name"])):
 			c["quest"] = {}
-			msgs.append(Lang.t("%s har fuldført sin quest (%s)!") % [c["name"], m["name"]])
+			msgs.append(Lang.t("%s har løst sin opgave (%s)!") % [c["name"], m["name"]])
 	return msgs
 
 
@@ -1867,7 +1899,7 @@ func quest_kill(m: Dictionary) -> Array:
 ## (FRMCTYG.BAS:285-296, sub29BD via OpenDejenol Character.ForfeitQuest).
 func forfeit_quest(c: Dictionary) -> String:
 	if c.get("quest", {}).is_empty() or not is_pinned(c):
-		return Lang.t("Man kan kun opgive en quest, når man er pinned.")
+		return Lang.t("Man kan kun opgive en opgave, når man er låst fast.")
 	# Worn cursed equipment stops it completely (FRMCTYG.BAS:845-850; the spelling mistake is the original's).
 	for slot in c.get("cursed", {}):
 		if c["cursed"][slot] and String(c.get(slot, "")) != "":
@@ -1914,7 +1946,7 @@ func forfeit_quest(c: Dictionary) -> String:
 			unequip_slot(c, slot)
 			off.append(String(DB.ITEMS[id]["name"]))
 	c["mp"] = mini(int(c["mp"]), max_mp_total(c))
-	var txt := Lang.t("%s opgiver sin quest og bliver degraderet %d niveau(er).") % [c["name"], drop]
+	var txt := Lang.t("%s opgiver sin opgave og mister %d niveau(er).") % [c["name"], drop]
 	if not off.is_empty():
 		txt += " " + Lang.t("Taget af: %s.") % ", ".join(off)
 	return txt
@@ -1932,11 +1964,11 @@ func train(c: Dictionary) -> String:
 					qi = k
 					break
 		if qi < 0:
-			return Lang.t("%s skal først fuldføre sin quest: %s.") % [c["name"], quest_text(c)]
+			return Lang.t("%s skal først løse sin opgave: %s.") % [c["name"], quest_text(c)]
 	# The gold is checked before the quest item is taken (otherwise it is lost with too little gold).
 	var fee := level_fee(c)
 	if int(c["gold"]) + int(c["bank_gold"]) < fee:
-		return Lang.t("Gildet kræver %s guld for næste niveau.") % fmt(fee)
+		return Lang.t("Lauget kræver %s guld for næste niveau.") % fmt(fee)
 	if not q.is_empty():
 		if String(q["type"]) == "item":
 			for k in c["bag"].size():
@@ -1963,11 +1995,11 @@ func train(c: Dictionary) -> String:
 	if not DB.mordor_loaded:
 		stat = DB.STATS[rng.randi_range(0, DB.STATS.size() - 1)]
 		c[stat] = mini(25, int(c[stat]) + 1)
-	var txt := Lang.t("%s når niveau %d! +%d LP") % [c["name"], c["level"], hp_gain]
+	var txt := Lang.t("%s når niveau %d! +%d liv") % [c["name"], c["level"], hp_gain]
 	if hp_gain == 0:
-		txt = Lang.t("%s når niveau %d (ingen hits – en anden guild er højere).") % [c["name"], c["level"]]
+		txt = Lang.t("%s når niveau %d (ingen liv – et andet laug er højere).") % [c["name"], c["level"]]
 	if mp_up > 0:
-		txt += Lang.t(", +%d MP") % mp_up
+		txt += Lang.t(", +%d mana") % mp_up
 	if stat != "":
 		txt += ", +1 %s." % Lang.t(DB.STAT_NAMES[stat])
 	var new_spells := []
@@ -2158,7 +2190,7 @@ func item_desc(item_id: String) -> String:
 		"potion":
 			parts.append(Lang.t("helbreder"))
 		"mana":
-			parts.append(Lang.t("giver MP"))
+			parts.append(Lang.t("giver mana"))
 		"stat":
 			parts.append("+1 %s" % Lang.t(DB.STAT_NAMES[it["stat"]]))
 		"misc":
@@ -2168,7 +2200,7 @@ func item_desc(item_id: String) -> String:
 	if int(it.get("hit", 0)) != 0:
 		parts.append(Lang.t("%+d træf") % int(it["hit"]))
 	if it.has("mp_bonus"):
-		parts.append(Lang.t("+%d MP") % int(it["mp_bonus"]))
+		parts.append(Lang.t("+%d mana") % int(it["mp_bonus"]))
 	if it.has("kind"):
 		parts.push_front(String(it["kind"]))
 	return "%s (%s)" % [it["name"], ", ".join(parts)]
@@ -2213,6 +2245,22 @@ func alive_members() -> Array:
 
 func party_dead() -> bool:
 	return alive_members().is_empty()
+
+
+## Can nobody in the party hit anything? As in the original, a character without a weapon only defends
+## (Combat._do_attack). Members in `busy` (party number -> order) cast or use something instead.
+func party_unarmed(busy: Dictionary = {}) -> bool:
+	if not DB.mordor_loaded:
+		return false
+	var any := false
+	for i in party.size():
+		var c: Dictionary = party[i]
+		if not c["alive"]:
+			continue
+		if DB.ITEMS.has(String(c.get("weapon", ""))) or busy.has(i):
+			return false
+		any = true
+	return any
 
 
 func has_guild_alive(guild: String) -> bool:
@@ -2674,7 +2722,7 @@ func note_feature(d: int, p: Vector2i, mask: int) -> void:
 
 
 ## mdrmazPerceiveSquare (Perception.PerceiveSquare): bit is the bit number (0-22) for the square you
-## stand on. Returns the line or "". If it is worked out, it goes on the automap.
+## stands on. Returns the line or "". If it is worked out, it goes on the automap.
 func perceive_square(bit: int) -> String:
 	var c := best_perceiver()
 	if c.is_empty():
@@ -2882,7 +2930,43 @@ func normalize_char(c: Dictionary) -> Dictionary:
 	c["guild_levels"] = fixed
 	if not DB.RACES.has(String(c.get("race", ""))):
 		c["race"] = "human"
+	refresh_names(c)
 	return c
+
+
+## Names stored in a character (quest, companions) follow the current language's data.
+func refresh_names(c: Dictionary) -> void:
+	var q: Dictionary = c.get("quest", {})
+	if not q.is_empty() and q.has("id"):
+		if String(q.get("type", "")) == "item":
+			if DB.ITEMS.has(String(q["id"])):
+				q["name"] = String(DB.ITEMS[String(q["id"])]["name"])
+		else:
+			var d := _def_from_id(String(q["id"]))
+			if not d.is_empty():
+				q["name"] = String(d["name"])
+	for m in c.get("companions", []):
+		if typeof(m) == TYPE_DICTIONARY and m.has("mid") and DB.MONSTER_BY_ID.has(int(m["mid"])):
+			var d2: Dictionary = DB.MONSTER_BY_ID[int(m["mid"])]
+			m["name"] = String(d2["name"])
+			if d2.has("name_en"):
+				m["name_en"] = String(d2["name_en"])
+
+
+## A monster name in the plural: Danish names have their own plural, English ones get an "s".
+func monster_plural(nm: String) -> String:
+	if Lang.lang() == "da":
+		if nm in ["Unseen Monster", "Uset monster"]:
+			return "Usete monstre"
+		if DaNames.PLURALS.has(nm) or DaNames.MONSTERS.values().has(nm):
+			return DaNames.plural(nm)
+	return nm if nm.ends_with("s") else nm + "s"
+
+
+## After a change of language: rename what the loaded characters carry.
+func refresh_all_names() -> void:
+	for nm in roster:
+		refresh_names(roster[nm])
 
 
 func load_roster() -> void:
@@ -3126,7 +3210,7 @@ func where_text(c: Dictionary) -> String:
 	if not c["alive"]:
 		if int(loc[0]) > 0:
 			return Lang.t("Død – tabt på niveau %d") % int(loc[0])
-		return Lang.t("Død – i morguen")
+		return Lang.t("Død – i lighuset")
 	if int(loc[0]) > 0:
 		return Lang.t("I dybet, niveau %d") % int(loc[0])
 	return Lang.t("I byen")
@@ -3214,7 +3298,7 @@ func join(nm: String, pw: String) -> String:
 	if c.is_empty():
 		return Lang.t("Ukendt karakter.")
 	if not check_pw(c, pw):
-		return Lang.t("Forkert kode!")
+		return Lang.t("Forkert adgangskode!")
 	var al := String(c["align"])
 	for m in party:
 		var ma := String(m["align"])
@@ -3614,7 +3698,7 @@ func resolve_raise(c: Dictionary, kind: String, chance: int) -> String:
 		if cause != "rock" and rng.randi_range(0, 99) >= complication_chance(c):
 			_age_days(c, 54)
 			lines.append(age_text(54))
-			return " ".join(lines)
+			return join_msgs(lines)
 		lines.append(_apply_complications(c))
 	else:
 		lines.append("Success!")
@@ -3634,7 +3718,7 @@ func resolve_raise(c: Dictionary, kind: String, chance: int) -> String:
 	c.erase("stoned")
 	c.erase("raise")
 	c["hp"] = int(c["max_hp"]) if kind in ["resurrect", "morgue"] else 1
-	return " ".join(lines)
+	return join_msgs(lines)
 
 
 ## A resurrection waiting for the dead one to say yes (PendingRaise / sub0A7C).
@@ -3903,15 +3987,14 @@ func place_chest(d: int, p: Vector2i, ch: Dictionary) -> void:
 
 
 func chest_name(ch: Dictionary) -> String:
-	return CONTAINERS[int(ch["kind"])]
+	var k := int(ch["kind"])
+	return CONTAINER_DA[k].capitalize() if Lang.lang() == "da" else CONTAINERS[k]
 
 
 func trap_name(t: int) -> String:
 	if t < 0:
 		return "?"
-	if Lang.lang() != "da":
-		return TRAPS[t]
-	return "%s (%s)" % [TRAPS[t], TRAPS_DA[t]]
+	return TRAPS_DA[t] if Lang.lang() == "da" else TRAPS[t]
 
 
 ## Thieving (fn122A, skill 0): Wis/4 + Dex/2 + guild term, against the guard's level and the depth; 5-98 %.
@@ -3978,14 +4061,14 @@ func guess_for(c: Dictionary, ch: Dictionary) -> Array:
 
 func trap_display(c: Dictionary, ch: Dictionary) -> String:
 	if bool(ch["locked"]):
-		return "Magically Locked"
+		return Lang.t("Magisk låst")
 	var key := String(c["name"])
 	if not ch.has("guesses"):
 		ch["guesses"] = {}
 	if not ch["guesses"].has(key):
 		ch["guesses"][key] = guess_for(c, ch)
 	var gg: Array = ch["guesses"][key]
-	return "%s   %s  %s" % [TRAPS[int(gg[0])], "•".repeat(int(gg[1])), gg[2]]
+	return "%s   %s  %s" % [trap_name(int(gg[0])), "•".repeat(int(gg[1])), gg[2]]
 
 
 ## Number of combat rounds it takes to open: CInt(10 - Log(chance - 10) × 2), at least 2.
@@ -4008,14 +4091,14 @@ func chest_exp(disarm: float, guard_glvl: int) -> int:
 func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var out := {"text": "", "opened": false, "teleport": false}
 	if bool(ch["locked"]):
-		out["text"] = Lang.t("Kisten er Magically Locked – den kan kun åbnes med Charm of Opening.")
+		out["text"] = Lang.t("Kisten er magisk låst – den kan kun åbnes med Åbningsformular.")
 		return out
 	Sound.play("OPEN")
 	var actual := int(ch["trap"])
 	if actual > 0:
 		var chance := thieving_chance(c, int(ch.get("glvl", 1)))
 		if rng.randi_range(1, 100) <= chance:
-			out["text"] = "[color=#006000]Trap Disarmed[/color]"
+			out["text"] = "[color=#006000]%s[/color]" % Lang.t("Fælden er desarmeret")
 			var pin := give_xp(c, chest_exp(chance, int(ch.get("glvl", 1))))
 			if pin != "":
 				out["text"] += " " + pin
@@ -4028,7 +4111,7 @@ func open_attempt(c: Dictionary, ch: Dictionary) -> Dictionary:
 				out["teleport"] = true
 				return out
 	else:
-		out["text"] = "[color=#006000]Not Trapped[/color]"
+		out["text"] = "[color=#006000]%s[/color]" % trap_name(0)
 	out["opened"] = true
 	return out
 
@@ -4064,7 +4147,7 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 	var t := int(ch["trap"])
 	var dl := maxi(1, depth)
 	var out := {"text": "", "teleport": false}
-	var lines := ["[color=#b00000]%s[/color]" % TRAPS[t]]
+	var lines := ["[color=#b00000]%s[/color]" % trap_name(t)]
 	match t:
 		1, 2:
 			Sound.play("POISON" if t == 1 else "DISEASE")
@@ -4123,7 +4206,7 @@ func spring_trap(c: Dictionary, ch: Dictionary) -> Dictionary:
 	for v in party:
 		if int(v["hp"]) < 1 and v["alive"]:
 			v["hp"] = 0
-	out["text"] = " ".join(lines)
+	out["text"] = join_msgs(lines)
 	return out
 
 
@@ -4452,7 +4535,7 @@ func all_actions() -> Array:
 			if String(DB.SPELLS[sid].get("type", "")) == "unlock":
 				continue
 			out.append({"m": i, "kind": "spell", "id": sid,
-				"label": Lang.t("%s: %s (%d MP)") % [c["name"], DB.SPELLS[sid]["name"], spell_cost(c, DB.SPELLS[sid])]})
+				"label": Lang.t("%s: %s (%d mana)") % [c["name"], DB.SPELLS[sid]["name"], spell_cost(c, DB.SPELLS[sid])]})
 	var seen := []
 	for id in bag:
 		if is_drinkable(id) and not seen.has(id):
@@ -4531,7 +4614,7 @@ func buffer_text(c: Dictionary, n: int) -> String:
 	var id := String(e.get("id", ""))
 	if kind == "spell" and DB.SPELLS.has(id):
 		var sp: Dictionary = DB.SPELLS[id]
-		return "%s (%d MP)" % [sp["name"], spell_cost(c, sp)]
+		return Lang.t("%s (%d mana)") % [sp["name"], spell_cost(c, sp)]
 	if kind == "item" and DB.ITEMS.has(id):
 		var cnt := (c["bag"] as Array).count(id)
 		if is_drinkable(id) and cnt > 0:
@@ -4631,21 +4714,21 @@ func cast_outside(e: Dictionary) -> String:
 		if it["type"] == "potion":
 			var amt := roll_arr(it["heal"])
 			who["hp"] = mini(int(who["max_hp"]), int(who["hp"]) + amt)
-			return Lang.t("%s drikker %s og får %d LP.") % [who["name"], it["name"], amt]
+			return Lang.t("%s drikker %s og får %d liv.") % [who["name"], it["name"], amt]
 		var mp := roll_arr(it["mana"])
 		who["mp"] = mini(max_mp_total(who), int(who["mp"]) + mp)
-		return Lang.t("%s drikker %s og får %d MP.") % [who["name"], it["name"], mp]
+		return Lang.t("%s drikker %s og får %d mana.") % [who["name"], it["name"], mp]
 	var sp: Dictionary = DB.SPELLS[String(e["id"])]
 	var kind := String(sp["type"])
 	if anti_magic:
-		return Lang.t("Anti-Magic area! Her kan der ikke kastes besværgelser.")
+		return Lang.t("Antimagisk område! Her kan der ikke kastes besværgelser.")
 	if not kind in ["heal_one", "heal_all", "revive", "cure_poison", "cure_disease", "levitate",
 			"levitate_all", "protect", "set_sanctuary", "sanctuary", "cure_par", "cure", "resist",
 			"passwall", "detect_rock", "depth", "direction", "invisible", "see_invisible", "invisible_all",
 			"fate", "bind", "bind_life", "unlock"]:
 		return Lang.t("%s kan kun bruges i kamp.") % sp["name"]
 	if int(c["mp"]) < spell_cost(c, sp):
-		return Lang.t("%s har ikke nok magi.") % c["name"]
+		return Lang.t("%s har ikke nok mana.") % c["name"]
 	var power := maxi(0, mod(int(c[caster_stat(c)])))
 	match kind:
 		"unlock":
@@ -4665,7 +4748,7 @@ func cast_outside(e: Dictionary) -> String:
 			var amt := spell_amount(c, String(e["id"]))
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			who["hp"] = mini(int(who["max_hp"]), int(who["hp"]) + amt)
-			return Lang.t("%s kaster %s på %s (+%d LP).") % [c["name"], sp["name"], who["name"], amt]
+			return Lang.t("%s kaster %s på %s (+%d liv).") % [c["name"], sp["name"], who["name"], amt]
 		"heal_all":
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			for who in alive_members():
@@ -4743,7 +4826,7 @@ func cast_outside(e: Dictionary) -> String:
 				who2["ail"].erase(k)
 			var amt2 := spell_amount(c, String(e["id"]))
 			who2["hp"] = mini(int(who2["max_hp"]), int(who2["hp"]) + amt2)
-			return Lang.t("%s kaster %s på %s (+%d LP).") % [c["name"], sp["name"], who2["name"], amt2]
+			return Lang.t("%s kaster %s på %s (+%d liv).") % [c["name"], sp["name"], who2["name"], amt2]
 		"resist":
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			var k3 := "res%d" % (int(sp.get("eff", 50)) - 50)
@@ -4782,11 +4865,11 @@ func cast_outside(e: Dictionary) -> String:
 		"set_sanctuary":
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			c["sanctuary"] = [depth, pos.x, pos.y]
-			return Lang.t("%s kaster %s. Her er nu %ss Sanctuary.") % [c["name"], sp["name"], c["name"]]
+			return Lang.t("%s kaster %s. Her er nu %ss helligdom.") % [c["name"], sp["name"], c["name"]]
 		"sanctuary":
 			var s = c.get("sanctuary", [])
 			if typeof(s) != TYPE_ARRAY or s.size() < 3:
-				return Lang.t("%s kaster %s, men intet sker (Set Sanctuary er ikke kastet).") % [
+				return Lang.t("%s kaster %s, men intet sker (Sæt helligdom er ikke kastet).") % [
 					c["name"], sp["name"]]
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 			# The manual: the spell is very draining and ages the caster about a year.
@@ -4794,7 +4877,7 @@ func cast_outside(e: Dictionary) -> String:
 			depth = int(s[0])
 			pos = Vector2i(int(s[1]), int(s[2]))
 			pending_warp = true
-			return Lang.t("%s kaster %s, og gruppen føres tilbage til sit Sanctuary. %s er blevet et år ældre.") % [
+			return Lang.t("%s kaster %s, og gruppen føres tilbage til sin helligdom. %s er blevet et år ældre.") % [
 				c["name"], sp["name"], c["name"]]
 		"revive":
 			var bodies := carried_bodies()
@@ -4805,10 +4888,10 @@ func cast_outside(e: Dictionary) -> String:
 				ccomp.erase("carried")
 				if rng.randi_range(0, 99) > mini(98, 85 + int(ccomp.get("con", 10))):
 					c["companions"].erase(ccomp)
-					return Lang.t("%s kaster %s. Raise Failed!") % [c["name"], sp["name"]]
+					return Lang.t("%s kaster %s. Genoplivningen mislykkedes!") % [c["name"], sp["name"]]
 				ccomp.erase("fell")
 				ccomp["hp"] = ccomp["max_hp"] if int(sp.get("eff", 20)) == 22 else 1
-				return Lang.t("%s kaster %s. Raise Was Successful!") % [c["name"], sp["name"]]
+				return Lang.t("%s kaster %s. Genoplivningen lykkedes!") % [c["name"], sp["name"]]
 			if bodies.is_empty():
 				return Lang.t("I bærer ikke på nogen døde. Saml liget op først (P).")
 			c["mp"] = int(c["mp"]) - spell_cost(c, sp)
@@ -5030,7 +5113,9 @@ func recognise_chance(c: Dictionary) -> int:
 
 func monster_group_name(m: Dictionary) -> String:
 	var t := int(m.get("mtype", 0))
-	return MONSTER_GROUP_NAMES[t] if t >= 0 and t < MONSTER_GROUP_NAMES.size() else "Monster"
+	if t < 0 or t >= MONSTER_GROUP_NAMES.size():
+		return "Monster"
+	return MONSTER_GROUP_NAMES_DA[t] if Lang.lang() == "da" else MONSTER_GROUP_NAMES[t]
 
 
 ## fn33A6: what a creature is basically worth. Matches all seven prices from the original
@@ -5252,7 +5337,7 @@ func cast_teleport(e: Dictionary, right: int, fwd: int, down: int) -> String:
 	var c: Dictionary = party[int(e["m"])]
 	var sp: Dictionary = DB.SPELLS[String(e["id"])]
 	if int(c["mp"]) < spell_cost(c, sp):
-		return Lang.t("%s har ikke nok magi.") % c["name"]
+		return Lang.t("%s har ikke nok mana.") % c["name"]
 	if String(sp["type"]) != "teleport":
 		down = 0
 	var L := Levels.get_level(depth, DB.MAPS, level_seed(depth), DB.MAX_DEPTH)
@@ -5311,6 +5396,7 @@ func make_companion(m: Dictionary, binding: int, idl: int) -> Dictionary:
 	comp.erase("color")
 	comp.erase("shown")
 	comp.erase("fogged")
+	comp.erase("was_comp")
 	comp["alive"] = true
 	comp["binding"] = binding
 	comp["idl"] = idl
@@ -5367,6 +5453,63 @@ func leave_chance(comp: Dictionary, owner: Dictionary = {}) -> float:
 	return clampf(x, 0.0, 90.0)
 
 
+## The original has room for four groups of monsters on a square; a companion that turns needs one.
+const MAX_FOE_GROUPS := 4
+
+
+## The creature's own alignment (0 good, 1 neutral, 2 evil), not the companion's, which can be
+## changed in Confinement.
+func _creature_align(comp: Dictionary) -> int:
+	var ref := int(comp.get("ref", -1))
+	if ref >= 0:
+		for d in DB.MONSTER_LIST:
+			if int(d.get("ref", -1)) == ref:
+				return clampi(int(d.get("align", 1)), 0, 2)
+	return clampi(int(comp.get("align", 1)), 0, 2)
+
+
+## monCheckCompAttack (fn0B6C, MONSMOD.BAS:524-600 via OpenDejenol CompanionTurn.Check): does a
+## companion that is let go turn on the party? forced = the player attacks it, so it always does.
+## fight = the monsters on the square. Returns {"foe", "refused", "msg"}: foe is the companion as a
+## hostile monster (empty = it did not turn), refused = it will not join these monsters and stays.
+## The caller takes the companion off its owner.
+func companion_check(who: Dictionary, comp: Dictionary, fight: Array, forced: bool) -> Dictionary:
+	var out := {"foe": {}, "refused": false, "msg": ""}
+	if int(comp["hp"]) <= 0 or (int(comp.get("binding", 0)) <= 0 and not forced):
+		return out
+	var mine := int(ALIGN_INDEX.get(String(who.get("align", "neutral")), 1))
+	var theirs := _creature_align(comp)
+	var turns := forced or absi(theirs - mine) > 1
+	if theirs == 2 and rng.randf() * 100.0 < 75.0:
+		turns = true
+	if theirs == 1 and rng.randf() * 100.0 < 15.0:
+		turns = true
+	var groups := {}
+	for fm in fight:
+		if not fm["alive"]:
+			continue
+		if groups.is_empty() and absi(clampi(int(fm.get("align", 1)), 0, 2) - theirs) > 1:
+			out["refused"] = true
+			out["msg"] = "Your companion refuses to join the current monsters!"
+			return out
+		groups[int(fm.get("grp", 0))] = true
+	if not turns:
+		return out
+	if groups.size() >= MAX_FOE_GROUPS:
+		if forced:
+			out["refused"] = true
+			out["msg"] = "There are too many monsters here already!"
+		return out
+	var foe := comp.duplicate(true)
+	foe["alive"] = true
+	foe["shown"] = comp_name(comp)
+	foe["engaged"] = true
+	foe["was_comp"] = true   # you know what it is: not identified anew when the fight starts
+	out["foe"] = foe
+	out["msg"] = "[color=#b00000]%s[/color]" % (("You've attacked %s!" if forced else "%s has turned on you!") % comp_name(comp))
+	return out
+
+
 ## sub0C00: every tick the binding may slip, and the companion may leave, or turn on you.
 ## fight = the monsters on the square (empty without combat). Returns {"msgs", "turned"}.
 func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
@@ -5398,35 +5541,18 @@ func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
 		if not leaving:
 			i += 1
 			continue
-		# fn0B6C: does it turn on you?
-		if b > 0:
-			var mine := int(ALIGN_INDEX.get(String(who.get("align", "neutral")), 1))
-			var theirs := clampi(int(comp.get("align", 1)), 0, 2)
-			var turns := absi(theirs - mine) > 1
-			var r1 := rng.randf() * 100.0
-			if theirs == 2 and r1 < 75.0:
-				turns = true
-			var r2 := rng.randf() * 100.0
-			if theirs == 1 and r2 < 15.0:
-				turns = true
-			var refused := false
-			for fm in fight:
-				if fm["alive"]:
-					if absi(clampi(int(fm.get("align", 1)), 0, 2) - theirs) > 1:
-						refused = true
-					break
-			if refused:
-				out["msgs"].append("Your companion refuses to join the current monsters!")
-				i += 1
-				continue
-			if turns:
-				out["msgs"].append("[color=#b00000]%s has turned on you![/color]" % comp_name(comp))
-				comps.remove_at(i)
-				var foe := comp.duplicate(true)
-				foe["alive"] = true
-				foe["shown"] = comp_name(comp)
-				out["turned"].append(foe)
-				continue
+		# fn0B6C: does it turn on the party instead of just leaving?
+		var res := companion_check(who, comp, fight + out["turned"], false)
+		if String(res["msg"]) != "":
+			out["msgs"].append(res["msg"])
+		if res["refused"]:
+			i += 1
+			continue
+		if not res["foe"].is_empty():
+			comps.remove_at(i)
+			res["foe"]["grp"] = MAX_FOE_GROUPS + out["turned"].size()   # its own group; add_foes gives it a place
+			out["turned"].append(res["foe"])
+			continue
 		out["msgs"].append("%s Left!" % comp_name(comp))
 		comps.remove_at(i)
 	return out
@@ -5453,7 +5579,7 @@ func soul_search(e: Dictionary, nm: String) -> String:
 	var c: Dictionary = party[int(e["m"])]
 	var sp: Dictionary = DB.SPELLS[String(e["id"])]
 	if int(c["mp"]) < spell_cost(c, sp):
-		return Lang.t("%s har ikke nok magi.") % c["name"]
+		return Lang.t("%s har ikke nok mana.") % c["name"]
 	c["mp"] = int(c["mp"]) - spell_cost(c, sp)
 	var tl: Array = roster[nm]["loc"]
 	var td := int(tl[0])
@@ -5619,10 +5745,11 @@ func label_for_level(item_id: String, lvl: int) -> String:
 		return String(it["name"])
 	var t := int(it.get("itype", -1))
 	if t < 0 or t >= ITEM_TYPE_NAMES.size():
-		return Lang.t("Ukendt %s") % String(it.get("kind", "genstand")).to_lower()
+		return Lang.t("Ukendt %s") % String(it.get("kind", "ting")).to_lower()
+	var da := Lang.lang() == "da"
 	if lvl == 1:
-		return ITEM_TYPE_NAMES[t]
-	return ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
+		return ITEM_TYPE_NAMES_DA[t] if da else ITEM_TYPE_NAMES[t]
+	return ITEM_DESC_NAMES_DA[ITEM_TYPE_DESC[t]] if da else ITEM_DESC_NAMES[ITEM_TYPE_DESC[t]]
 
 
 var _last_taken_idl := 3
@@ -5742,7 +5869,7 @@ func spend_charge(c: Dictionary, id: String, slot: String, k: int = -1) -> Strin
 	set_charges_at(c, i, left)
 	if left <= 0 and consumed_when_empty(id):
 		remove_item_at(c, i)
-		return " The %s is used up." % DB.ITEMS[id]["name"]
+		return " " + Lang.msg("The %s is used up." % DB.ITEMS[id]["name"])
 	return ""
 
 
@@ -5766,6 +5893,16 @@ func item_cast(e: Dictionary, f: Callable) -> String:
 	if spent and e.has("item"):
 		t += spend_charge(c, String(e["item"]), String(e.get("slot", "")), int(e.get("k", -1)))
 	return t
+
+
+## Several messages on one line: each sentence is translated separately before they are put together
+## (otherwise the Danish translation cannot recognise them).
+func join_msgs(lines: Array) -> String:
+	var out := []
+	for l in lines:
+		if String(l) != "":
+			out.append(Lang.msg(String(l)))
+	return " ".join(out)
 
 
 ## Special items without a spell: 1 stats, 11 +50 SP, 12 +200 SP, 13/14 younger.
@@ -5819,7 +5956,7 @@ func use_special(c: Dictionary, id: String, slot: String, k: int = -1) -> String
 			_age_days(c, 28)
 			lines.append(age_text(28))
 	lines.append(spend_charge(c, id, slot, k).strip_edges())
-	return " ".join(lines).strip_edges()
+	return join_msgs(lines).strip_edges()
 
 
 ## Combine Items (FRMCTYS.BAS:647-678): all copies of the same item are poured together into the first.
@@ -6666,7 +6803,7 @@ func guild_requirements(g: String) -> Dictionary:
 ## stats in that order. Returns [text, refused].
 func guild_greeting(c: Dictionary, g: String) -> Array:
 	if c.get("guild_levels", {}).has(g):
-		return ["Welcome, Sister." if String(c.get("gender", "m")) == "f" else "Welcome, Brother.", false]
+		return [Lang.msg("Welcome, Sister." if String(c.get("gender", "m")) == "f" else "Welcome, Brother."), false]
 	var said := ""
 	var refused := false
 	if not guild_allows_race(g, String(c["race"])):
@@ -6681,7 +6818,7 @@ func guild_greeting(c: Dictionary, g: String) -> Array:
 			said += "Your natural stats are too low to join!"
 			refused = true
 			break
-	return [said.strip_edges() if refused else "Welcome, Visitor.", refused]
+	return [Lang.msg(said.strip_edges() if refused else "Welcome, Visitor."), refused]
 
 
 ## Exp. Info (FRMCTYG.BAS:45-81).
@@ -6693,7 +6830,7 @@ func guild_info_text(c: Dictionary) -> String:
 	var q := quest_text(c)
 	if q != "":
 		t += "\n\nYou have also been assigned a Quest to complete.\n" + q
-	return t
+	return Lang.msg(t)
 
 
 ## The guild's log: who has joined and reached which levels.
@@ -6809,8 +6946,34 @@ func lib_item(item_id: String) -> Dictionary:
 func _lib_ago(last: int) -> String:
 	var n := absi(lib_today() - last)
 	if n == 0:
-		return "just Today."
-	return "just 1 day ago." if n == 1 else "%d days ago." % n
+		return _lt("just Today.", "i dag.")
+	if n == 1:
+		return _lt("just 1 day ago.", "for blot 1 dag siden.")
+	return _lt("%d days ago.", "for %d dage siden.") % n
+
+
+## English or Danish text by the chosen language (the library's pages are built from many pieces).
+func _lt(en: String, da: String) -> String:
+	return da if Lang.lang() == "da" else en
+
+
+## The monster's size as text (Danish in plural, as it is used in the library).
+func lib_size(m: Dictionary) -> String:
+	var i := clampi(int(m.get("msize", 2)), 0, 5)
+	return LIB_SIZES_DA[i] if Lang.lang() == "da" else LIB_SIZES[i]
+
+
+const LIB_SIZES_DA := ["meget små", "små", "normale", "store", "meget store", "kæmpestore"]
+const LIB_PROPS_DA := ["Se usynligt", "Usynlighed", "Modstand mod al magi", "Modstand mod charme",
+	"Våbenmodstand", "Fuld våbenmodstand"]
+const LIB_ATTACKS_DA := ["Gift", "Sygdom", "Lammelse", "Ildånde", "Kuldeånde", "Syre", "Elektrisk stød",
+	"Dræning", "Forstening", "Ældning", "Kritisk hug", "Rygstik", "Ødelæg ting", "Tyveri"]
+const LIB_GROUPS_DA := {"Humanoid": "menneskelignende", "Slim": "slim", "Dæmon": "dæmon", "Djævel": "djævel",
+	"Elementar": "elementar", "Krybdyr": "krybdyr", "Drage": "drage", "Dyr": "dyr", "Insekt": "insekt",
+	"Udød": "udød", "Vandvæsen": "vandvæsen", "Kæmpe": "kæmpe", "Fabeldyr": "fabeldyr",
+	"Lykantrop": "varulv", "Indigini": "indigini", "Monster": "monster"}
+const LIB_STATS_DA := {"str": "Styrke", "int": "Intelligens", "wis": "Visdom", "con": "Udholdenhed",
+	"cha": "Karisma", "dex": "Smidighed"}
 
 
 ## The library's page about a monster, in four grades (MODULE11.BAS:97-231).
@@ -6820,96 +6983,139 @@ func lib_monster_text(m: Dictionary) -> String:
 		if int(t.get("ref", -2)) == int(m.get("ref", -1)):
 			m = t
 			break
+	var da := Lang.lang() == "da"
 	var r := lib_monster(int(m.get("ref", -1)))
 	var k := int(r.get("k", 0))
 	var nm := String(m["name"])
-	var plural := nm if nm.ends_with("s") else nm + "s"
-	var size: String = LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]
+	var plural := monster_plural(nm)
+	var size := lib_size(m)
 	var cls := monster_group_name(m)
+	if da:
+		cls = String(LIB_GROUPS_DA.get(cls, cls))
 	var t := "MONSTER: %s\n\n" % nm
 	if k <= 1:
-		t += "All that is known about %s is that they are %s in Size." % [plural, size]
+		t += _lt("All that is known about %s is that they are %s in Size.",
+			"Alt, hvad man ved om %s, er at de er %s af størrelse.") % [plural, size]
 	elif k == 2:
-		t += "All that is known about %s is that they are %s sized %ss." % [plural, size, cls]
+		t += _lt("All that is known about %s is that they are %s sized %ss.",
+			"Alt, hvad man ved om %s, er at de er %s væsner af typen %s.") % [plural, size, cls]
 	else:
-		var al: String = ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]
-		t += "%s are %s sized %ss who are generally %s in nature.\n" % [plural, size, cls, al]
-		t += "With an average A/D of %d/%d, and average hits of %d and " % [int(m.get("matk", 0)), int(m.get("mdef", 0)), int(m.get("hp_avg", 0))]
+		var al_i := clampi(int(m.get("align", 1)), 0, 2)
+		var al: String = (["gode", "neutrale", "onde"] if da else ["Good", "Neutral", "Evil"])[al_i]
+		t += _lt("%s are %s sized %ss who are generally %s in nature.\n",
+			"%s er %s væsner af typen %s, som generelt er %s af natur.\n") % [plural, size, cls, al]
+		t += _lt("With an average A/D of %d/%d, and average hits of %d and ",
+			"De har en gennemsnitlig Ang/For på %d/%d, et gennemsnitligt liv på %d og ") % [
+			int(m.get("matk", 0)), int(m.get("mdef", 0)), int(m.get("hp_avg", 0))]
 		var st := []
 		for pair in [["str", "Strength"], ["int", "Intelligence"], ["wis", "Wisdom"], ["con", "Constitution"], ["cha", "Charisma"], ["dex", "Dexterity"]]:
 			if int(m.get(pair[0], 0)) > 0:
-				st.append("%d %s" % [int(m[pair[0]]), pair[1]])
+				st.append("%d %s" % [int(m[pair[0]]), LIB_STATS_DA[pair[0]] if da else pair[1]])
 		t += ", ".join(st) + ", "
 	if k == 3:
-		t += "it is not yet known if or what special abilities this creature has."
+		t += _lt("it is not yet known if or what special abilities this creature has.",
+			"det vides endnu ikke, om dette væsen har særlige evner, eller hvilke.")
 	elif k >= 4:
 		var told := []
 		var attacks := 0
 		for i in LIB_PROPS.size():
 			if int(m.get("pflags", 0)) & (1 << i):
-				told.append(LIB_PROPS[i])
+				told.append(LIB_PROPS_DA[i] if da else LIB_PROPS[i])
 		for i in LIB_ATTACKS.size():
 			if int(m.get("aflags", 0)) & (1 << i):
 				attacks += 1
-				told.append(LIB_ATTACKS[i])
+				told.append(LIB_ATTACKS_DA[i] if da else LIB_ATTACKS[i])
 		for i in Sheets.SPELL_CLASSES.size():
 			if int(m.get("sflags", 0)) & (1 << i):
-				told.append("\"%s\" Spells" % Sheets.SPELL_CLASSES[i])
-		t += "it is also known that these creatures"
+				told.append(_lt("\"%s\" Spells", "%s-besværgelser") % Sheets.school_name(i))
+		t += _lt("it is also known that these creatures", "det vides også, at disse væsner")
 		if told.is_empty():
-			t += " have no special attacks or abilities."
+			t += _lt(" have no special attacks or abilities.", " ikke har særlige angreb eller evner.")
 		else:
-			t += (" abilities include: " if attacks == 0 else " abilities and attacks include: ") + ", ".join(told) + "."
+			if attacks == 0:
+				t += _lt(" abilities include: ", " har disse evner: ")
+			else:
+				t += _lt(" abilities and attacks include: ", " har disse evner og angreb: ")
+			t += ", ".join(told) + "."
 		var res := []
 		var rs: Array = m.get("resist", [])
 		for i in mini(rs.size(), Sheets.RESIST_NAMES.size()):
 			if int(rs[i]) > 0:
-				res.append("%d%% %s" % [int(rs[i]), Sheets.RESIST_NAMES[i]])
-		t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
-	t += "\n\n" + ["It is estimated that very little is known about this creature.",
-		"It is estimated that very little is known about this creature.",
-		"It is estimated that there is a good amount more to learn about this creature.",
-		"It is estimated that almost everything is known about this creature.",
-		"It is estimated that all is known about this creature."][clampi(k, 0, 4)]
+				res.append("%d%% %s" % [int(rs[i]), Sheets.resist_name(i)])
+		if da:
+			t += "\n%s %s" % [plural, "har ingen modstand." if res.is_empty() else "har modstand: " + ", ".join(res) + "."]
+		else:
+			t += "\n%s are %s" % [plural, "not resistant to anything." if res.is_empty() else ", ".join(res) + " resistant."]
+	if da:
+		t += "\n\n" + ["Man ved meget lidt om dette væsen.",
+			"Man ved meget lidt om dette væsen.",
+			"Der er en hel del mere at lære om dette væsen.",
+			"Man ved næsten alt om dette væsen.",
+			"Man ved alt om dette væsen."][clampi(k, 0, 4)]
+	else:
+		t += "\n\n" + ["It is estimated that very little is known about this creature.",
+			"It is estimated that very little is known about this creature.",
+			"It is estimated that there is a good amount more to learn about this creature.",
+			"It is estimated that almost everything is known about this creature.",
+			"It is estimated that all is known about this creature."][clampi(k, 0, 4)]
 	var d := int(r.get("deaths", 0))
-	t += "\n\n" + ("There are no known deaths associated with this monster." if d == 0 else
-		"Records have it that Explorers have been killed by this creature %d %s" % [d, "time." if d == 1 else "times."])
+	if d == 0:
+		t += "\n\n" + _lt("There are no known deaths associated with this monster.",
+			"Der kendes ingen dødsfald forårsaget af dette monster.")
+	elif da:
+		t += "\n\nIfølge optegnelserne har dette væsen dræbt eventyrere %d %s" % [d, "gang." if d == 1 else "gange."]
+	else:
+		t += "\n\nRecords have it that Explorers have been killed by this creature %d %s" % [d, "time." if d == 1 else "times."]
 	if int(r.get("seen", 0)) > 0:
-		t += "\nA total of %d of these creatures have been seen." % int(r["seen"])
+		t += _lt("\nA total of %d of these creatures have been seen.", "\nI alt er %d af disse væsner blevet set.") % int(r["seen"])
 	var who := String(r.get("who", ""))
-	t += "\n" + ("It is not known who first recorded this Creature." if who == "" else "\"%s\" was the first to record this Creature." % who)
+	if who == "":
+		t += "\n" + _lt("It is not known who first recorded this Creature.", "Det vides ikke, hvem der først beskrev dette væsen.")
+	else:
+		t += "\n" + _lt("\"%s\" was the first to record this Creature.", "\"%s\" var den første, der beskrev dette væsen.") % who
 	var loc := String(r.get("loc", ""))
 	if int(r.get("last", 0)) > 0:
-		t += "\n" + ("This creature was last seen by a lost character, " if loc == "" or loc == "?" else "This creature was last seen at %s, " % loc) + _lib_ago(int(r["last"]))
+		if loc == "" or loc == "?":
+			t += "\n" + _lt("This creature was last seen by a lost character, ", "Dette væsen blev sidst set af en forsvundet karakter ")
+		else:
+			t += "\n" + _lt("This creature was last seen at %s, ", "Dette væsen blev sidst set ved %s ") % loc
+		t += _lib_ago(int(r["last"]))
 	return t
 
 
 ## The library's page about an item, in two grades (MODULE11.BAS:232-400).
 func lib_item_text(item_id: String) -> String:
 	var it: Dictionary = DB.ITEMS[item_id]
+	var da := Lang.lang() == "da"
 	var r := lib_item(item_id)
 	var all := int(r.get("k", 0)) >= 4
-	var t := "ITEM: %s\n\n" % String(it["name"])
-	t += "This item is a member of the %s class.\n" % String(it.get("kind", it.get("type", "")))
-	t += "Offering an A/D of %d/%d" % [int(it.get("raw_atk", 0)), int(it.get("raw_def", 0))]
+	var t := _lt("ITEM: %s\n\n", "TING: %s\n\n") % String(it["name"])
+	var kind := String(it.get("kind", it.get("type", "")))
+	if da and not it.has("kind"):
+		kind = String({"weapon": "våben", "armor": "rustning", "potion": "eliksir", "mana": "eliksir", "misc": "diverse"}.get(kind, kind))
+	t += _lt("This item is a member of the %s class.\n", "Denne ting hører til klassen %s.\n") % Lang.msg(kind)
+	t += _lt("Offering an A/D of %d/%d", "Den giver Ang/For på %d/%d") % [int(it.get("raw_atk", 0)), int(it.get("raw_def", 0))]
 	if all and String(it.get("type", "")) == "weapon" and float(it.get("mult", 1.0)) != 1.0:
-		t += " and a damage modifier of %s" % str(snappedf(float(it.get("mult", 1.0)), 0.1))
-	t += " to a properly aligned character, this item "
+		t += _lt(" and a damage modifier of %s", " og en skadesfaktor på %s") % str(snappedf(float(it.get("mult", 1.0)), 0.1))
+	t += _lt(" to a properly aligned character, this item ", " til en karakter med det rette livssyn. Tingen ")
 	if all and is_cursed(item_id):
-		t += "is CURSED, "
+		t += _lt("is CURSED, ", "er FORBANDET, ")
 	var hands := int(it.get("hands", 0))
 	if hands > 0:
 		var sw := int(it.get("swings", 0))
 		if sw == 1:
-			t += "offers 1 swing and "
+			t += _lt("offers 1 swing and ", "giver 1 slag og ")
 		elif sw > 1:
-			t += "offers %d swings and " % sw
-		t += "is a %s-handed Item" % ["Zero", "One", "Two", "Three", "Four"][clampi(hands, 0, 4)]
+			t += _lt("offers %d swings and ", "giver %d slag og ") % sw
+		if da:
+			t += "bruger %s" % ["ingen hænder", "én hånd", "to hænder", "tre hænder", "fire hænder"][clampi(hands, 0, 4)]
+		else:
+			t += "is a %s-handed Item" % ["Zero", "One", "Two", "Three", "Four"][clampi(hands, 0, 4)]
 	else:
-		t += "requires no hands"
+		t += _lt("requires no hands", "bruger ingen hænder")
 	var sid := item_spell(item_id)
 	if all and sid != "" and DB.SPELLS.has(sid):
-		t += " and Casts \"%s\" up to %d times." % [DB.SPELLS[sid]["name"], full_charges(item_id)]
+		t += _lt(" and Casts \"%s\" up to %d times.", " og kaster \"%s\" op til %d gange.") % [DB.SPELLS[sid]["name"], full_charges(item_id)]
 	else:
 		t += "."
 	t += "\n"
@@ -6917,19 +7123,28 @@ func lib_item_text(item_id: String) -> String:
 		var told := []
 		for i in 6:
 			if int(it.get("iabil", 0)) & (1 << i):
-				told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
+				if da:
+					told.append(["Svæv", "Usynlighed", "Beskyttelse", "Se usynligt", "Kritisk hug", "Rygstik"][i])
+				else:
+					told.append("%s Ability" % ["Levitate", "Invisible", "Protect", "See Invisible", "Critical Hit", "Backstab"][i])
 		for i in Sheets.RESIST_NAMES.size():
 			if int(it.get("resfl", 0)) & (1 << i):
-				told.append("%s Resistance" % Sheets.RESIST_NAMES[i])
-		t += "This item " + ("also offers the following when equipped: " + ", ".join(told) + "." if not told.is_empty() else "offers no special abilities or resistances.") + "\n"
-	var names := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
+				told.append(_lt("%s Resistance", "Modstand mod %s") % (Sheets.resist_name(i).to_lower() if da else Sheets.resist_name(i)))
+		if told.is_empty():
+			t += _lt("This item offers no special abilities or resistances.", "Tingen giver ingen særlige evner eller modstand.") + "\n"
+		else:
+			t += _lt("This item also offers the following when equipped: ", "Tingen giver også følgende, når den bæres: ") + ", ".join(told) + ".\n"
+	var names := LIB_STATS_DA if da else {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution", "cha": "Charisma", "dex": "Dexterity"}
 	var need := []
 	var req: Dictionary = it.get("req", {})
 	var mods: Dictionary = it.get("mods", {})
 	for k in DB.STATS:
 		if int(req.get(k, 0)) != 0:
 			need.append("%d %s" % [int(req[k]), names.get(k, k)])
-	t += "Requiring " + (", ".join(need) + " to equip or use," if not need.is_empty() else "no stats to equip or use,")
+	if need.is_empty():
+		t += _lt("Requiring no stats to equip or use,", "Den kræver ingen bestemte evner for at blive båret eller brugt,")
+	else:
+		t += _lt("Requiring %s to equip or use,", "Den kræver %s for at blive båret eller brugt,") % ", ".join(need)
 	var md := []
 	for k in DB.STATS:
 		if int(mods.get(k, 0)) != 0:
@@ -6938,31 +7153,44 @@ func lib_item_text(item_id: String) -> String:
 	var gl := item_guild_levels(item_id)
 	var gnames := []
 	for pair in gl:
-		gnames.append("%s (%s)" % [pair[0], str(pair[1])] if all else String(pair[0]))
+		var gn := Lang.msg(String(pair[0]))
+		gnames.append("%s (%s)" % [gn, str(pair[1])] if all else gn)
 	if all:
 		if special >= 1 and special <= 10:
 			if not md.is_empty():
-				t += " and adding %s permanently when used," % ", ".join(md)
+				t += _lt(" and adding %s permanently when used,", " giver %s for altid, når den bruges,") % ", ".join(md)
 		elif special == 11:
-			t += " and adding 50 Spell Points when used,"
+			t += _lt(" and adding 50 Spell Points when used,", " giver 50 mana, når den bruges,")
 		elif special == 12:
-			t += " and adding 200 Spell Points when used,"
+			t += _lt(" and adding 200 Spell Points when used,", " giver 200 mana, når den bruges,")
 		elif special == 13:
-			t += " and subtracting 1 year of age when used,"
+			t += _lt(" and subtracting 1 year of age when used,", " gør dig 1 år yngre, når den bruges,")
 		elif special == 14:
-			t += " and subtracting 10 years of age when used,"
+			t += _lt(" and subtracting 10 years of age when used,", " gør dig 10 år yngre, når den bruges,")
 		elif not md.is_empty():
-			t += " and modifying %s when equipped," % ", ".join(md)
-		t += (" this is a non-Class Restricted Item " if guild_names(item_id) == Lang.t("alle") else " this is a Class Restricted Item ") + "that is usable by the following Guilds: "
+			t += _lt(" and modifying %s when equipped,", " ændrer %s, når den bæres,") % ", ".join(md)
+		if guild_names(item_id) == Lang.t("alle"):
+			t += _lt(" this is a non-Class Restricted Item that is usable by the following Guilds: ",
+				" og den er ikke begrænset til bestemte laug. Den kan bruges af disse laug: ")
+		else:
+			t += _lt(" this is a Class Restricted Item that is usable by the following Guilds: ",
+				" og den er begrænset til bestemte laug. Den kan bruges af disse laug: ")
 	else:
-		t += " this item is usable by the following Guilds: "
+		t += _lt(" this item is usable by the following Guilds: ", " og den kan bruges af disse laug: ")
 	t += ", ".join(gnames) + ".\n\n"
-	t += "It is estimated that all is known about this Item." if all else "It is estimated that almost everything is known about this Item."
+	if all:
+		t += _lt("It is estimated that all is known about this Item.", "Man ved alt om denne ting.")
+	else:
+		t += _lt("It is estimated that almost everything is known about this Item.", "Man ved næsten alt om denne ting.")
 	t += "\n\n"
 	if int(r.get("seen", 0)) > 0:
 		var from := String(r.get("from", ""))
-		t += "Reports have it that %d of these items have been found, the last one from a %s on level %s, %s\n" % [
-			int(r["seen"]), from if from != "" else "unknown monster", String(r.get("loc", "?")), _lib_ago(int(r.get("last", 0)))]
+		t += _lt("Reports have it that %d of these items have been found, the last one from a %s on level %s, %s\n",
+			"Ifølge rapporterne er %d af disse ting blevet fundet, den sidste fra %s på niveau %s, %s\n") % [
+			int(r["seen"]), from if from != "" else _lt("unknown monster", "et ukendt monster"), String(r.get("loc", "?")), _lib_ago(int(r.get("last", 0)))]
 	var who := String(r.get("who", ""))
-	t += "It is not known who first recorded this Item." if who == "" else "\"%s\" was the first to record this Item." % who
+	if who == "":
+		t += _lt("It is not known who first recorded this Item.", "Det vides ikke, hvem der først beskrev denne ting.")
+	else:
+		t += _lt("\"%s\" was the first to record this Item.", "\"%s\" var den første, der beskrev denne ting.") % who
 	return t

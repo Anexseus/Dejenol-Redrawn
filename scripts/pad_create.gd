@@ -62,7 +62,7 @@ func pad_back_text() -> String:
 
 
 func pad_tabs() -> Array:
-	return [["basic", Lang.t("Karakter")], ["stats", Lang.t("Evner")], ["guilds", Lang.t("Gilder")],
+	return [["basic", Lang.t("Karakter")], ["stats", Lang.t("Evner")], ["guilds", Lang.msg("Guilds")],
 		["save", Lang.t("Gem")]]
 
 
@@ -82,7 +82,7 @@ func pad_rows(tab: String) -> Array:
 			for e in [["race", Lang.t("Race"), t.get("race_opt")], ["sex", Lang.t("Køn"), t.get("gender_opt")],
 					["align", "Alignment", t.get("align_opt")]]:
 				var o: OptionButton = e[2]
-				out.append({"text": String(e[1]), "key": String(e[0]), "sub": "◀ %s ▶" % o.get_item_text(o.selected),
+				out.append({"text": String(e[1]), "key": String(e[0]), "sub": "◀ %s ▶" % Lang.msg(o.get_item_text(o.selected)),
 					"adjust": _opt_step.bind(o)})
 			out.append({"text": Lang.t("Portræt"), "key": "portrait", "sub": "◀▶",
 				"adjust": func(d: int):
@@ -135,12 +135,12 @@ func _summary() -> String:
 	var nm := String(t.get("name_edit").text)
 	var race := String(t.call("_c_race"))
 	var b := "[b]%s[/b]\n" % (nm if nm != "" else Lang.t("(uden navn)"))
-	b += "%s %s, %s\n\n" % [t.get("gender_opt").get_item_text(t.get("gender_opt").selected),
-		Lang.t(String(DB.RACES[race]["name"])), t.get("align_opt").get_item_text(t.get("align_opt").selected)]
+	b += "%s %s, %s\n\n" % [Lang.msg(t.get("gender_opt").get_item_text(t.get("gender_opt").selected)),
+		Lang.t(String(DB.RACES[race]["name"])), Lang.msg(t.get("align_opt").get_item_text(t.get("align_opt").selected))]
 	var bs: Dictionary = t.get("base_stats")
 	var parts := []
 	for k in DB.STATS:
-		parts.append("%s %d" % [String(k).capitalize(), int(bs[k])])
+		parts.append("%s %d" % [Lang.msg(String(k).capitalize()), int(bs[k])])
 	b += "   ".join(parts) + "\n"
 	b += Lang.t("Point tilbage") + ": %d\n\n" % int(t.get("points_left"))
 	var ok := []
@@ -162,12 +162,12 @@ func _guild_text(g: String) -> String:
 		if need <= 0:
 			continue
 		var have := int(bs[k])
-		b += "[color=%s]%s %d[/color]   (%d)\n" % ["#9be08a" if have >= need else "#ff8a70", STAT_EN.get(k, k), need, have]
+		b += "[color=%s]%s %d[/color]   (%d)\n" % ["#9be08a" if have >= need else "#ff8a70", Lang.msg(String(STAT_EN.get(k, k))), need, have]
 	var al := []
 	for a in ["good", "neutral", "evil"]:
 		if Game.guild_allows_align(g, a):
-			al.append(a.capitalize())
-	b += "\nAlignment: " + "/".join(al)
+			al.append(Lang.msg(a.capitalize()))
+	b += "\n" + Lang.msg("Alignment") + ": " + "/".join(al)
 	return b
 
 

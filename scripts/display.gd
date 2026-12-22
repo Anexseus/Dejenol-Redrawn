@@ -91,6 +91,13 @@ const COMBAT_SPEEDS := [[1.0, "Normal (original)", "Normal (originalen)"], [1.5,
 ## Controller layout: "auto" (switch when the controller or the mouse is used), "always" or "never".
 static var pad_layout := "auto"
 const PAD_LAYOUTS := [["auto", "Auto", "Auto"], ["always", "Always", "Altid"], ["never", "Never", "Aldrig"]]
+## The immersive dungeon with mouse and keyboard (Modern UI only): the 3D picture over the whole screen and the party
+## as cards at the bottom, as in the controller layout. Character sheet, bag and map are opened with keys.
+static var immersive := false
+## The button guide in the dungeon (controller layout): "auto" = fades out when you walk and back in when
+## you stand still; "always" = always shown; "off" = turned off.
+static var pad_guide := "auto"
+const PAD_GUIDES := [["auto", "Hide While Walking", "Skjul når man går"], ["always", "Always", "Altid"], ["off", "Off", "Fra"]]
 static var _loaded := false
 
 
@@ -138,15 +145,19 @@ static func load_settings() -> void:
 		touch_pad = bool(d.get("touch_pad", OS.has_feature("mobile")))
 		check_updates = bool(d.get("check_updates", true))
 		combat_speed = clampf(float(d.get("combat_speed", 1.0)), 1.0, 3.0)
+		immersive = bool(d.get("immersive", false))
 		pad_layout = String(d.get("pad_layout", "auto"))
 		if not pad_layout in ["auto", "always", "never"]:
 			pad_layout = "auto"
+		pad_guide = String(d.get("pad_guide", "auto"))
+		if not pad_guide in ["auto", "always", "off"]:
+			pad_guide = "auto"
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide, "immersive": immersive}))
 		f.close()
 
 
@@ -192,6 +203,22 @@ static func set_hd(on: bool) -> void:
 	hd = on
 	save_settings()
 	MordorPics.clear()
+
+
+static func set_immersive(on: bool) -> void:
+	immersive = on
+	save_settings()
+
+
+## Checkbox for Options: Immersive Dungeon (only with Modern UI).
+static func immersive_check() -> CheckBox:
+	var cb := CheckBox.new()
+	cb.text = "Immersive Dungeon"
+	cb.button_pressed = immersive
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.tooltip_text = "Modern UI with mouse and keyboard: the 3D view fills the screen and the party stands as cards\nat the bottom, like the controller layout. C = character, B = bag, X = Cast / Use, M = big map.\nShortcut in the dungeon: V."
+	cb.toggled.connect(func(on: bool): set_immersive(on))
+	return cb
 
 
 static func set_touch_pad(on: bool) -> void:
@@ -344,6 +371,28 @@ static func combat_round_time(base: float) -> float:
 
 
 ## The selector for Options (both Game Options and the main menu's Options).
+## The Game tab in the Options windows (mouse and keyboard): combat speed and the choices that change the rules.
+static func gameplay_options(box: Control) -> void:
+	box.add_child(combat_speed_row())
+	var rows := [
+		["Tavern (Mordor II)", tavern, set_tavern, ""],
+		["Final Boss (Lord of the Deep)", boss, set_boss,
+			"An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."],
+		["Busier Store", busy_store, set_busy_store,
+			"Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."],
+		["Equipment Counts for Item Stats", gear_stats, set_gear_stats,
+			"Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."],
+	]
+	for r in rows:
+		var c := CheckBox.new()
+		c.text = String(r[0])
+		c.button_pressed = bool(r[1])
+		c.tooltip_text = String(r[3])
+		c.focus_mode = Control.FOCUS_NONE
+		c.toggled.connect(r[2])
+		box.add_child(c)
+
+
 static func combat_speed_row() -> Control:
 	var row := UI.hbox(6)
 	var da := Lang.lang() == "da"
@@ -387,6 +436,30 @@ static func pad_layout_row() -> Control:
 	pick.tooltip_text = ("Auto: skærmen skifter til controller-layoutet, når du trykker på controlleren,\nog tilbage, når du bruger musen eller tastaturet." if da
 		else "Auto: the screen switches to the controller layout when you press the controller,\nand back when you use the mouse or keyboard.")
 	pick.item_selected.connect(func(i: int): set_pad_layout(String(PAD_LAYOUTS[i][0])))
+	row.add_child(pick)
+	return row
+
+
+static func set_pad_guide(v: String) -> void:
+	pad_guide = v
+	save_settings()
+
+
+const PAD_GUIDE_TIP_DA := "Knapguiden til højre i dybet med controller.\nSkjul når man går: den toner ud, når I går eller drejer, og frem igen, når I står stille."
+const PAD_GUIDE_TIP := "The button guide on the right in the dungeon with a controller.\nHide While Walking: it fades out while you walk or turn, and back when you stand still."
+
+
+static func pad_guide_row() -> Control:
+	var row := UI.hbox(6)
+	var da := Lang.lang() == "da"
+	row.add_child(UI.label("Knapguide" if da else "Button Guide", 14))
+	var pick := OptionButton.new()
+	for i in PAD_GUIDES.size():
+		pick.add_item(String(PAD_GUIDES[i][2 if da else 1]))
+		if String(PAD_GUIDES[i][0]) == pad_guide:
+			pick.select(i)
+	pick.tooltip_text = PAD_GUIDE_TIP_DA if da else PAD_GUIDE_TIP
+	pick.item_selected.connect(func(i: int): set_pad_guide(String(PAD_GUIDES[i][0])))
 	row.add_child(pick)
 	return row
 

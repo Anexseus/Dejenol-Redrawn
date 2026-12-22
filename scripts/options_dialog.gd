@@ -7,6 +7,10 @@ var on_lang: Callable
 var allow_lang := true
 ## Called with the wanted Modern UI (on: bool) instead of switching itself. Otherwise on_lang is used.
 var on_ui: Callable
+## Called with the wanted Immersive Dungeon (on: bool), so the dungeon can be rebuilt right away.
+var on_immersive: Callable
+## The tabs in the window with mouse and keyboard.
+var tabs: OptionTabs
 
 
 ## Open the window on top of `parent`. `on_lang` is called after a language change (for example to redraw the town).
@@ -34,17 +38,14 @@ func _ready() -> void:
 	var win := UI.window("Game Options")
 	add_child(win)
 	var body := UI.vbox(10)
-	body.custom_minimum_size.x = 720
+	body.custom_minimum_size.x = 620
 	UI.window_body(win).add_child(body)
-	var cols := UI.hbox(12)
-	body.add_child(cols)
+	# The same tabs as the controller's Options (PadOptions): Sound, Display, Game, Original Bugs, Other.
+	tabs = OptionTabs.make("game")
+	body.add_child(tabs)
 
-	var left := UI.vbox(8)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(left)
 	var g1 := UI.group("Music Settings")
-	g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_child(g1)
+	tabs.add_page("sound", Lang.t("Lyd")).add_child(g1)
 	var b1 := UI.group_body(g1)
 	b1.add_child(_slider("Music Vol.", Sound.music_volume, Sound.set_music_volume))
 	b1.add_child(_check("No Music", not Sound.music_on, func(on: bool): Sound.set_music(not on)))
@@ -55,14 +56,8 @@ func _ready() -> void:
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
 
-	# Fixes for bugs in the original (all off by default), in their own group below the music.
-	var gf := UI.group("Original Bugs")
-	left.add_child(gf)
-	UI.group_body(gf).add_child(Display.bug_fix_checks(1))
-	var side := UI.vbox(8)
-	cols.add_child(side)
 	var gd := UI.group("Display")
-	side.add_child(gd)
+	tabs.add_page("display", Lang.t("Skærm")).add_child(gd)
 	var bd := UI.group_body(gd)
 	var res_pick := OptionButton.new()
 	res_pick.focus_mode = Control.FOCUS_NONE
@@ -77,26 +72,10 @@ func _ready() -> void:
 			res_pick.set_item_disabled(i, true)
 	res_pick.select(Display.size_index())
 	res_pick.custom_minimum_size.x = 170
+	res_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	res_pick.item_selected.connect(func(i: int): Display.set_size_index(i))
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
-	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
-	bd.add_child(Display.combat_speed_row())
-	bd.add_child(Display.pad_layout_row())
-	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
-	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
-	bd.add_child(bo)
-	var bs := _check("Busier Store", Display.busy_store, func(on: bool): Display.set_busy_store(on))
-	bs.tooltip_text = "Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."
-	bd.add_child(bs)
-	var gs := _check("Equipment Counts for Item Stats", Display.gear_stats, func(on: bool): Display.set_gear_stats(on))
-	gs.tooltip_text = "Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."
-	bd.add_child(gs)
-	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool):
-		Display.set_own_pics(on)
-		_redraw_lists())
-	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
-	bd.add_child(op)
 	# In town the screen is rebuilt right away; in the dungeon it happens when you go up to town.
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		if on_ui.is_valid():
@@ -110,6 +89,19 @@ func _ready() -> void:
 			on_lang.call())
 	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nThe screen is redrawn at once (in a fight: when the fight is over). Shortcut: F8."
 	bd.add_child(mo)
+	var im := Display.immersive_check()
+	im.toggled.connect(func(on: bool):
+		if on_immersive.is_valid():
+			close()
+			on_immersive.call(on))
+	bd.add_child(im)
+	bd.add_child(Display.pad_layout_row())
+	bd.add_child(Display.pad_guide_row())
+	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool):
+		Display.set_own_pics(on)
+		_redraw_lists())
+	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
+	bd.add_child(op)
 	var ic := _check("Item Icons in Classic", Display.classic_icons, func(on: bool):
 		Display.set_classic_icons(on)
 		_redraw_lists())
@@ -125,8 +117,18 @@ func _ready() -> void:
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
 
+	var gp := UI.group(Lang.t("Spil"))
+	tabs.add_page("play", Lang.t("Spil")).add_child(gp)
+	Display.gameplay_options(UI.group_body(gp))
+
+	# Fixes for bugs in the original (all off by default).
+	var gf := UI.group("Original Bugs")
+	tabs.add_page("bugs", tr("Original Bugs")).add_child(gf)
+	UI.group_body(gf).add_child(Display.bug_fix_checks(2))
+
+	var other := tabs.add_page("other", Lang.t("Andet"))
 	var g0 := UI.group("Language / Sprog")
-	left.add_child(g0)
+	other.add_child(g0)
 	var b0 := UI.group_body(g0)
 	var lang_pick := OptionButton.new()
 	lang_pick.focus_mode = Control.FOCUS_NONE
@@ -134,17 +136,23 @@ func _ready() -> void:
 	lang_pick.add_item("Dansk")
 	lang_pick.select(1 if Lang.lang() == "da" else 0)
 	lang_pick.custom_minimum_size.x = 150
+	lang_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	lang_pick.disabled = not allow_lang
 	lang_pick.item_selected.connect(_set_language)
 	b0.add_child(lang_pick)
 	if not allow_lang:
 		b0.add_child(UI.wrap_label(Lang.t("Sproget kan skiftes i byen."), 12, UI.DIM))
+	var gw := UI.group("Windows")
+	other.add_child(gw)
+	var bw := UI.group_body(gw)
+	bw.add_child(UI.wrap_label(Lang.t("Vinduerne i byen og dybet kan flyttes og trækkes større; her sættes de tilbage."), 13, UI.DIM))
+	var rw := UI.access(UI.button("Reset Windows", func():
+		WinLayout.reset_all(get_tree()), 160), "w")
+	rw.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bw.add_child(rw)
 
 	var row := UI.hbox(8)
 	body.add_child(row)
-	# The windows in town and the dungeon can be moved and dragged larger; here they are put back.
-	row.add_child(UI.access(UI.button("Reset Windows", func():
-		WinLayout.reset_all(get_tree()), 160), "w"))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
@@ -195,6 +203,7 @@ func _input(event: InputEvent) -> void:
 func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
+	Game.refresh_all_names()
 	close()
 	if on_lang.is_valid():
 		on_lang.call()

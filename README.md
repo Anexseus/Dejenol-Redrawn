@@ -33,9 +33,10 @@ code and translated to English at runtime (`scripts/lang.gd`).
 
 ## Download and install (Windows)
 
-1. Go to [Releases](https://github.com/Anexseus/Dejenol-Redrawn/releases) and download the
-   newest zip.
+1. Go to [Releases](https://github.com/Anexseus/Dejenol-Redrawn/releases) and download
+   `Mordor.zip` (`Mordor-linux.zip` on Linux) from the newest version.
 2. Unzip it anywhere, for example `C:\Games\Dejenol Redrawn`, and run `Mordor.exe`.
+   Keep the `mordor-media-….pck` file next to it: it holds the pictures.
    Windows may warn that the program is unknown. Choose *More info* and *Run anyway*.
 3. The first time, Options opens on the title screen: point the game to your Mordor 1.1
    files (see below). The game cannot be played without them.
@@ -120,7 +121,7 @@ Windows), and they are played instead. These are not included.
 
 1. Download Godot 4.8 (standard version) from [godotengine.org](https://godotengine.org).
 2. Clone this repository, import `project.godot` and press **F5**.
-3. Export for Windows with the *Windows Desktop* preset.
+3. Export for Windows with the *Windows Desktop* preset. This gives one big exe with everything in it.
 
 `scripts/` holds the game code, `scenes/` the scenes and `own_art/`
 all the new pictures.
@@ -137,9 +138,19 @@ tests that do not need the original data.
 ## Making a release
 
 Publish a release on GitHub with a tag like `v0.3.0`. The *Release* workflow then stamps
-that version into the game, runs the tests, builds `Mordor.zip` (Windows), `Mordor-linux.zip`
-and, if the signing key is set up, `Mordor-android.apk`, and attaches them to the release.
-The in-game updater downloads `Mordor.zip` from the newest release.
+that version into the game, runs the tests, builds the files below and, if the signing key is
+set up, `Mordor-android.apk`, and attaches them to the release.
+
+| File | Contents |
+|---|---|
+| `Mordor.zip`, `Mordor-linux.zip` | The game and the media pack, for new players |
+| `Mordor-update.zip`, `Mordor-linux-update.zip` | Only the game; the in-game updater uses these |
+
+The media pack (`mordor-media-<n>.pck`: pictures and soundfont) lies next to the exe and in its
+own prerelease, `media-<n>`. It is made once and used by many versions: pictures that are new or
+changed since then travel inside the exe. When that part has grown too big, or pictures have been
+deleted, raise the number in `tools/media_base.txt`, and the next release makes a new media pack.
+If the pack is missing, the game downloads it at the start. See `tools/build_packs.sh`.
 
 For the Android build, add the repository secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_USER` and `ANDROID_KEYSTORE_PASSWORD`. Without them the APK is skipped.

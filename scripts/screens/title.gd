@@ -18,6 +18,8 @@ var confirm_delete := false
 var pic_thread: Thread
 # options
 var mordor_status: Label
+## The tabs in Options with mouse and keyboard (null when the window is not open).
+var opt_tabs: OptionTabs
 const BUILD := "dev"
 var path_edit: LineEdit
 ## Buttons that need Mordor 1.1 data (Create, Load, Run, Exchange). Without the data the
@@ -159,6 +161,8 @@ func _ready() -> void:
 		if start_msg != "" and pad_opts != null:
 			pad_opts._msg = start_msg
 		elif start_msg != "" and is_instance_valid(mordor_status):
+			if opt_tabs != null:
+				opt_tabs.select("data")
 			mordor_status.text = start_msg
 			mordor_status.add_theme_color_override("font_color", UI.GOOD)
 
@@ -189,6 +193,9 @@ func _open_dialog(title: String, width: int = 460) -> void:
 	dbox.custom_minimum_size.x = width
 	menu.visible = false
 	overlay.visible = true
+	# Controller: the marker must not wander from the dialog to the update button in the corner.
+	if UI.pad_ui and is_instance_valid(upd_notice):
+		upd_notice.visible = false
 	confirm_delete = false
 	dlg_msg = UI.wrap_label("", 14, UI.BAD)
 	dialog.reset_size()
@@ -204,20 +211,32 @@ func _close() -> void:
 		pad_pick.queue_free()
 	pad_pick = null
 	menu.visible = true
+	if is_instance_valid(upd_notice):
+		upd_notice.visible = true
 	dlg_name = ""
 	_refocus()
 
 
 ## Esc closes the open window (Options, Hall of Records etc.), like the Exit/OK button.
 func _unhandled_input(event: InputEvent) -> void:
+	# Controller: B is "Later" in the update window.
+	var jb := event as InputEventJoypadButton
+	if jb != null and jb.pressed and jb.button_index == JOY_BUTTON_B and overlay.visible and _in_update():
+		get_viewport().set_input_as_handled()
+		_cancel_update()
+		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or k.keycode != KEY_ESCAPE or not overlay.visible:
 		return
 	get_viewport().set_input_as_handled()
-	if dlg_name == "Update":
+	if _in_update():
 		_cancel_update()
 	else:
 		_close()
+
+
+func _in_update() -> bool:
+	return dlg_name == Updater._t("Update", "Opdatering")
 
 
 ## F8 (main.gd): switch between Modern UI and the original's look; the main menu is rebuilt.
@@ -255,7 +274,7 @@ func _char_picker(with_pw: bool) -> void:
 		char_list.select(0)
 	dbox.add_child(char_list)
 	if with_pw:
-		pw_edit = _pw(Lang.t("Password (tom hvis ingen)"))
+		pw_edit = _pw(Lang.t("Adgangskode (tom, hvis ingen)"))
 		dbox.add_child(pw_edit)
 
 
@@ -418,8 +437,8 @@ func _run() -> void:
 			if int(c["loc"][0]) == 0:
 				return
 			var days := Game.wait_for_rescue(nm)
-			info.text = Lang.t("You have been found after %d day(s)! %s Tryk Run igen for at besøge morguen.") % [
-				days, c.get("last_age_msg", "")]], ["Cancel", _close]])
+			info.text = Lang.t("Du blev fundet efter %d dag(e)! %s Tryk Kør igen for at besøge lighuset.") % [
+				days, Lang.msg(String(c.get("last_age_msg", "")))]], ["Cancel", _close]])
 	else:
 		_buttons([["Visit the Morgue", func():
 			Game.start_session(nm)
@@ -428,12 +447,12 @@ func _run() -> void:
 
 func _show_delete() -> void:
 	_open_dialog("Delete Character")
-	dbox.add_child(UI.wrap_label(Lang.t("Slet \"%s\" for altid? Tryk Delete to gange.") % Game.loaded, 14))
+	dbox.add_child(UI.wrap_label(Lang.t("Slet \"%s\" for altid? Tryk Slet to gange.") % Game.loaded, 14))
 	dbox.add_child(dlg_msg)
 	_buttons([["Delete", func():
 		if not confirm_delete:
 			confirm_delete = true
-			dlg_msg.text = Lang.t("Er du sikker? Tryk Delete igen.")
+			dlg_msg.text = Lang.t("Er du sikker? Tryk Slet igen.")
 			return
 		Game.delete_character(Game.loaded)
 		Game.loaded = ""
@@ -444,7 +463,7 @@ func _show_delete() -> void:
 
 func _show_pw() -> void:
 	_open_dialog("Change Password")
-	dbox.add_child(UI.label(Lang.t("Ny kode for \"%s\" (tom = ingen kode):") % Game.loaded, 14))
+	dbox.add_child(UI.label(Lang.t("Ny adgangskode for \"%s\" (tom = ingen adgangskode):") % Game.loaded, 14))
 	var n1 := _pw("Please enter Password")
 	var n2 := _pw("Please re-enter Password")
 	dbox.add_child(n1)
@@ -462,22 +481,32 @@ func _show_pw() -> void:
 func _show_help() -> void:
 	_open_dialog("HelpLesson", 620)
 	dbox.add_child(UI.label("Dejenol Redrawn – HelpLesson", 20, Color(0.0, 0.2, 1.0)))
-	var txt := (Lang.t("Opret en karakter med Create a Character, indlæs den med Load Character og tryk Run.\n\n")
-		+ Lang.t("Byen: General Store (køb, sælg, identificér, afforband), Morgue (genopliv, redningsfolk), ")
-		+ Lang.t("Guilds (niveauer, quests, nye gilder), Confinement, Seer og Bank.\n\n")
-		+ Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = Fight, D = Defend (i kamp), ")
-		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffers, ")
-		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n")
+	var txt := (Lang.t("Lav en karakter med Opret en karakter, hent den med Hent karakter, og tryk Kør.\n\n")
+		+ Lang.t("Byen: Butikken (køb, sælg, identificér, fjern forbandelser), Lighuset (genopliv, redningsfolk), ")
+		+ Lang.t("Laug (niveauer, opgaver, nye laug), Fangehullet, Seeren og Banken.\n\n")
+		+ (_help_pad() if UI.pad_ui else _help_keys())
 		+ Lang.t("Dør du, er der intet gemt spil at gå tilbage til: vent på redning, hyr redningsfolk i ")
-		+ Lang.t("morguen, eller hent liget med en anden karakter."))
+		+ Lang.t("lighuset, eller hent liget med en anden karakter."))
 	dbox.add_child(UI.wrap_label(txt, 14))
 	_buttons([["Exit", _close]])
+
+
+func _help_pad() -> String:
+	return (Lang.t("Dybet: D-pad = gå/drej, LB/RB = sidelæns, A = trapper, åbn kiste og angrib, B = stop, Y = forsvar (i kamp) ")
+		+ Lang.t("eller saml lig op og læg det fra, X = besværgelser og ting, venstre pind = buffer-hjulet, LT = vælg monstergruppe (i kamp), ")
+		+ Lang.t("LT/RT = skift karakter, L3 = karakter og taske, R3 = lad andre slutte sig til.\n\n"))
+
+
+func _help_keys() -> String:
+	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = kæmp, G = forsvar (i kamp), ")
+		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffere, ")
+		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n"))
 
 
 func _show_about() -> void:
 	_open_dialog("About")
 	dbox.add_child(UI.wrap_label(Lang.t("Dejenol Redrawn er en hjemmelavet genskabelse i Godot af ")
-		+ Lang.t("Mordor: The Depths of Dejenol (David Allen, 1995). Monstre, genstande, kort, grafik og ")
+		+ Lang.t("Mordor: The Depths of Dejenol (David Allen, 1995). Monstre, ting, kort, grafik og ")
 		+ Lang.t("lyd læses fra din egen kopi af originalen."), 14))
 	_buttons([["OK", _close]])
 
@@ -488,18 +517,13 @@ func _show_options(classic: bool = false) -> void:
 	if UI.pad_ui and not classic:
 		_show_pad_options()
 		return
-	_open_dialog("Options", 1120)
-	var cols := UI.hbox(12)
-	dbox.add_child(cols)
-	# Three columns, so the window does not get taller than the screen (the OK button must be reachable):
-	# music, update and language | display | Mordor data and Mordor II pictures. Below them
-	# the original's bugs in full width.
-	var leftc := UI.vbox(8)
-	leftc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(leftc)
+	_open_dialog("Options", 760)
+	# The same tabs as the controller's Options (PadOptions), plus Mordor data, which can only be chosen here.
+	var tabs := OptionTabs.make("title")
+	opt_tabs = tabs
+	dbox.add_child(tabs)
 	var g1 := UI.group("Music Settings")
-	g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leftc.add_child(g1)
+	tabs.add_page("sound", Lang.t("Lyd")).add_child(g1)
 	var b1 := UI.group_body(g1)
 	b1.add_child(_slider("Music Vol.", Sound.music_volume, Sound.set_music_volume))
 	b1.add_child(_check("No Music", not Sound.music_on, func(on: bool):
@@ -512,10 +536,9 @@ func _show_options(classic: bool = false) -> void:
 	b1.add_child(_check("No Sound FX", not Sound.sfx_on, func(on: bool): Sound.set_sfx(not on)))
 	b1.add_child(_check("No HELP Sound", not Sound.help_on, func(on: bool): Sound.set_help(not on)))
 	b1.add_child(_check("No Message Sound", not Sound.message_on, func(on: bool): Sound.set_message(not on)))
-	var side := UI.vbox(8)
-	cols.add_child(side)
+
 	var gd := UI.group("Display")
-	side.add_child(gd)
+	tabs.add_page("display", Lang.t("Skærm")).add_child(gd)
 	var bd := UI.group_body(gd)
 	var res_pick := OptionButton.new()
 	var scr := Display.screen_size()
@@ -530,30 +553,22 @@ func _show_options(classic: bool = false) -> void:
 			res_pick.set_item_disabled(i, true)
 	res_pick.select(Display.size_index())
 	res_pick.custom_minimum_size.x = 170
+	res_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	res_pick.item_selected.connect(func(i: int): Display.set_size_index(i))
 	bd.add_child(res_pick)
 	bd.add_child(_check("Fullscreen", Display.fullscreen, func(on: bool): Display.set_fullscreen(on)))
-	bd.add_child(_check("Tavern (Mordor II)", Display.tavern, func(on: bool): Display.set_tavern(on)))
-	bd.add_child(Display.combat_speed_row())
-	bd.add_child(Display.pad_layout_row())
-	var bo := _check("Final Boss (Lord of the Deep)", Display.boss, func(on: bool): Display.set_boss(on))
-	bo.tooltip_text = "An extra final boss on the deepest level, with a victory screen when he falls.\nThe original has no final boss. Turn off to play it as the original."
-	bd.add_child(bo)
-	var bs := _check("Busier Store", Display.busy_store, func(on: bool): Display.set_busy_store(on))
-	bs.tooltip_text = "Other adventurers trade more with the store each time you return from the dungeon,\nso new items show up more often. The original only restocks a little, mostly after long rests."
-	bd.add_child(bs)
-	var gs := _check("Equipment Counts for Item Stats", Display.gear_stats, func(on: bool): Display.set_gear_stats(on))
-	gs.tooltip_text = "Stats from worn equipment count when an item needs certain stats, such as a tome's Int and Wis 10.\nThe original only uses your natural stats. Turn off to play it as the original."
-	bd.add_child(gs)
-	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
-	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
-	bd.add_child(op)
 	# The whole main menu is rebuilt right away, so the change is seen in full (Options opens again).
 	var mo := _check("Modern UI", Display.modern, func(on: bool):
 		Display.set_modern(on)
 		Game.goto.call_deferred("title", {"options": true}))
 	mo.tooltip_text = "Parchment windows and wooden buttons, our own town pictures, dungeon textures and monster pictures,\nand the monsters as animated figures in the 3D view. Turn off for the original look.\nTakes full effect when you change screen."
 	bd.add_child(mo)
+	bd.add_child(Display.immersive_check())
+	bd.add_child(Display.pad_layout_row())
+	bd.add_child(Display.pad_guide_row())
+	var op := _check("Own Pictures (not Mordor II)", Display.own_pics, func(on: bool): Display.set_own_pics(on))
+	op.tooltip_text = "Use this mod's own portraits and item icons instead of the Mordor II pictures.\nWithout Mordor II the own pictures are always used. Open windows update when they are redrawn."
+	bd.add_child(op)
 	var ic := _check("Item Icons in Classic", Display.classic_icons, func(on: bool): Display.set_classic_icons(on))
 	ic.tooltip_text = "Show item pictures in the item lists and the store also in the classic look.\nThe original has none. The modern look always shows them. Open lists update when they are redrawn."
 	bd.add_child(ic)
@@ -566,8 +581,30 @@ func _show_options(classic: bool = false) -> void:
 	var tp := _check("Touch Controls", Display.touch_pad, func(on: bool): Display.set_touch_pad(on))
 	tp.tooltip_text = "Large arrow and Fight buttons in their own window in the dungeon (for phones and tablets).\nTakes effect the next time you enter the dungeon."
 	bd.add_child(tp)
+
+	var gp := UI.group(Lang.t("Spil"))
+	tabs.add_page("play", Lang.t("Spil")).add_child(gp)
+	Display.gameplay_options(UI.group_body(gp))
+
+	# Fixes for bugs in the original (all off by default).
+	var gf := UI.group("Original Bugs")
+	tabs.add_page("bugs", tr("Original Bugs")).add_child(gf)
+	UI.group_body(gf).add_child(Display.bug_fix_checks(2))
+
+	var other := tabs.add_page("other", Lang.t("Andet"))
+	var g0 := UI.group("Language / Sprog")
+	other.add_child(g0)
+	var b0 := UI.group_body(g0)
+	var lang_pick := OptionButton.new()
+	lang_pick.add_item("English")
+	lang_pick.add_item("Dansk")
+	lang_pick.select(1 if Lang.lang() == "da" else 0)
+	lang_pick.custom_minimum_size.x = 150
+	lang_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	lang_pick.item_selected.connect(_set_language)
+	b0.add_child(lang_pick)
 	var gu := UI.group("Updates")
-	leftc.add_child(gu)
+	other.add_child(gu)
 	var bu := UI.group_body(gu)
 	upd_status = UI.wrap_label("", 13, UI.DIM)
 	upd_status.custom_minimum_size.x = 220
@@ -580,24 +617,15 @@ func _show_options(classic: bool = false) -> void:
 		func(on: bool): Display.set_check_updates(on)))
 	# Error log: Godot writes everything (also errors and crashes) in user://logs. The button opens the folder,
 	# so the log can be sent along when something goes wrong.
-	bu.add_child(UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
-		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs"))))
+	var lg := UI.button(Updater._t("Open Log Folder", "Åbn logmappen"),
+		func(): OS.shell_open(ProjectSettings.globalize_path("user://logs")))
+	lg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bu.add_child(lg)
 	_update_upd_status()
-	var g0 := UI.group("Language / Sprog")
-	leftc.add_child(g0)
-	var b0 := UI.group_body(g0)
-	var lang_pick := OptionButton.new()
-	lang_pick.add_item("English")
-	lang_pick.add_item("Dansk")
-	lang_pick.select(1 if Lang.lang() == "da" else 0)
-	lang_pick.custom_minimum_size.x = 150
-	lang_pick.item_selected.connect(_set_language)
-	b0.add_child(lang_pick)
-	var third := UI.vbox(8)
-	cols.add_child(third)
+
+	var data := tabs.add_page("data", tr("Mordor Data"))
 	var g2 := UI.group("Mordor Data")
-	g2.custom_minimum_size.x = 300
-	third.add_child(g2)
+	data.add_child(g2)
 	var b2 := UI.group_body(g2)
 	mordor_status = UI.wrap_label("", 13, UI.DIM)
 	b2.add_child(mordor_status)
@@ -618,7 +646,7 @@ func _show_options(classic: bool = false) -> void:
 	_update_status()
 	# Mordor II is optional: the icons for the items and the portraits (Character Sketch).
 	var g3 := UI.group("Mordor II Pictures (optional)")
-	third.add_child(g3)
+	data.add_child(g3)
 	var b3 := UI.group_body(g3)
 	m2_status = UI.wrap_label("", 13, UI.DIM)
 	b3.add_child(m2_status)
@@ -638,12 +666,9 @@ func _show_options(classic: bool = false) -> void:
 	m2_btn = UI.button("Import Mordor II Pictures", _import_m2)
 	mrow2.add_child(m2_btn)
 	_update_m2()
-	# Fixes for bugs in the original (all off by default), in their own full-width group
-	# below the three columns: four side by side, so the window gets neither taller nor
-	# wider than the screen (not even with the longer Danish names).
-	var gf := UI.group("Original Bugs")
-	dbox.add_child(gf)
-	UI.group_body(gf).add_child(Display.bug_fix_checks(4))
+	# Without Mordor 1.1 data you cannot play: open directly on the tab where it is chosen.
+	if not DB.mordor_loaded:
+		tabs.select("data")
 	_buttons([["OK", _close]])
 
 
@@ -749,7 +774,7 @@ func _show_exchange() -> void:
 	for nm in names:
 		opt.add_item(nm)
 	dbox.add_child(opt)
-	var pw := _pw(Lang.t("Den anden karakters password"))
+	var pw := _pw(Lang.t("Den anden karakters adgangskode"))
 	dbox.add_child(pw)
 	dbox.add_child(dlg_msg)
 	_buttons([["OK", func():
@@ -887,7 +912,7 @@ func _show_create() -> void:
 	right.add_child(UI.button("Manual", func(): ManualDialog.open(self, "Karakterer" if Lang.lang() == "da" else "Characters")))
 	var prow := UI.hbox(6)
 	dbox.add_child(prow)
-	pw1 = _pw(Lang.t("Password (valgfri)"))
+	pw1 = _pw(Lang.t("Adgangskode (valgfri)"))
 	pw1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prow.add_child(pw1)
 	pw2 = _pw("Re-enter Password")
@@ -979,16 +1004,16 @@ func _update_create() -> void:
 		row.add_child(gb)
 		# Can the guild be reached with the points the race has? Then the stats can be distributed automatically.
 		if need_align != "":
-			gb.tooltip_text = Lang.t("Kræver alignment: %s") % need_align
+			gb.tooltip_text = Lang.t("Kræver livssyn: %s") % need_align
 		elif not ok and not _auto_plan(String(g)).is_empty():
 			var ab := UI.button("Auto", _auto_stats.bind(String(g)))
 			ab.add_theme_font_size_override("font_size", 11)
-			ab.tooltip_text = Lang.t("Fordel stat points automatisk, så kravene til %s er opfyldt") % DB.GUILDS[g]["name"]
+			ab.tooltip_text = Lang.t("Fordel evnepoint automatisk, så kravene til %s er opfyldt") % DB.GUILDS[g]["name"]
 			row.add_child(ab)
 	dlg_msg.text = ""
 	dlg_msg.add_theme_color_override("font_color", UI.BAD)
 	if not Game.race_allows_align(_c_race(), _c_align()):
-		dlg_msg.text = Lang.t("%s kan ikke have den alignment.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
+		dlg_msg.text = Lang.t("%s kan ikke have det livssyn.") % Lang.t(String(DB.RACES[_c_race()]["name"]))
 
 
 ## Guild Information: requirements and spells for all guilds, with the chosen stats.
@@ -998,7 +1023,7 @@ func _guild_info(g: String) -> void:
 
 func _save_character() -> void:
 	if not Game.race_allows_align(_c_race(), _c_align()):
-		dlg_msg.text = Lang.t("Racen kan ikke have den alignment.")
+		dlg_msg.text = Lang.t("Racen kan ikke have det livssyn.")
 		return
 	if pw1.text != pw2.text:
 		dlg_msg.text = "Passwords don't match!"
@@ -1088,7 +1113,7 @@ func _auto_stats(g: String) -> void:
 	points_left = int(plan["points"])
 	_update_create()
 	dlg_msg.add_theme_color_override("font_color", UI.GOOD)
-	dlg_msg.text = Lang.t("Stats er fordelt til %s. %d point er tilbage at fordele.") % [DB.GUILDS[g]["name"], points_left]
+	dlg_msg.text = Lang.t("Evnerne er fordelt til %s. %d point er tilbage at fordele.") % [DB.GUILDS[g]["name"], points_left]
 
 
 func _adjust(k: String, d: int) -> void:
@@ -1115,7 +1140,7 @@ func _update_status() -> void:
 	if not is_instance_valid(mordor_status):
 		return
 	if DB.mordor_loaded:
-		mordor_status.text = Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+		mordor_status.text = Lang.t("Bruger Mordors monstre og ting (%s).") % DB.mordor_counts
 		mordor_status.add_theme_color_override("font_color", UI.GOOD)
 	else:
 		mordor_status.text = (Lang.t("Spillet kræver filerne fra din Mordor 1.1. Peg på mappen (fx C:/MORDOR) ")
@@ -1332,6 +1357,7 @@ func _ex_item(from: String, to: String, k: int) -> void:
 func _set_language(idx: int) -> void:
 	Lang.set_language("da" if idx == 1 else "en")
 	DB.reload()
+	Game.refresh_all_names()
 	Game.goto("title")
 
 
@@ -1376,6 +1402,8 @@ func _check_now() -> void:
 
 func _on_update_checked(info: Dictionary) -> void:
 	_update_upd_status()
+	if pad_opts != null and pad_opts.pad != null:
+		pad_opts.pad.refresh()
 	if bool(info.get("newer", false)):
 		_show_update_notice(info)
 
@@ -1412,6 +1440,26 @@ func _show_update_notice(info: Dictionary) -> void:
 	upd_notice.offset_bottom = -26
 	upd_notice.add_theme_color_override("font_color", UI.GOOD)
 	add_child(upd_notice)
+	upd_notice.visible = not (UI.pad_ui and overlay.visible)
+	if UI.pad_ui:
+		_link_notice()
+
+
+## Controller: down from Exit and About, or right from the right-hand buttons, goes to the update
+## button in the corner. Up or left goes back to the menu.
+func _link_notice() -> void:
+	_glow_button(upd_notice)
+	var by_name := {}
+	for e in _entries:
+		by_name[String(e["text"])] = e["btn"]
+	for n in ["Exit", "About..."]:
+		Pad.link(by_name[n], SIDE_BOTTOM, upd_notice)
+	for n in ["Hall of Records", "Options...", "About..."]:
+		Pad.link(by_name[n], SIDE_RIGHT, upd_notice)
+	for side in [SIDE_TOP, SIDE_LEFT]:
+		Pad.link(upd_notice, side, by_name["About..."])
+	for side in [SIDE_BOTTOM, SIDE_RIGHT]:
+		Pad.link(upd_notice, side, upd_notice)
 
 
 func _show_update(info: Dictionary) -> void:
@@ -1432,8 +1480,8 @@ func _show_update(info: Dictionary) -> void:
 		dbox.add_child(tb)
 	if Updater.can_self_update():
 		var mb := int(info.get("size", 0)) / (1024 * 1024)
-		var t := Updater._t("The game downloads the new version (%d MB), replaces Mordor.exe and starts again. Characters and settings are kept.",
-			"Spillet henter den nye version (%d MB), skifter Mordor.exe ud og starter igen. Karakterer og indstillinger bevares.") % mb
+		var t := Updater._t("The game downloads the new version (%d MB), replaces %s and starts again. Characters and settings are kept.",
+			"Spillet henter den nye version (%d MB), skifter %s ud og starter igen. Karakterer og indstillinger bevares.") % [mb, Updater.exe_path().get_file()]
 		if MordorPics.m2_state() == "builtin":
 			t += "\n\n" + Updater._t("Note: this build has Mordor II pictures built in. The version on GitHub does not, so import them in Options afterwards.",
 				"Bemærk: denne udgave har Mordor II-billeder indbygget. Det har udgaven på GitHub ikke, så importér dem i Options bagefter.")
@@ -1451,6 +1499,12 @@ func _show_update(info: Dictionary) -> void:
 			"Hent den nye version på GitHub-siden."), 14))
 		_buttons([[Updater._t("Open Page", "Åbn siden"), func(): OS.shell_open(String(info["page"]))],
 			[Updater._t("Later", "Senere"), _close]])
+	if UI.pad_ui:
+		var row := dbox.get_child(dbox.get_child_count() - 1)
+		for b in row.get_children():
+			(b as Button).focus_mode = Control.FOCUS_ALL
+		Pad.row(row.get_children())
+		(row.get_child(0) as Button).call_deferred("grab_focus")
 
 
 func _do_update() -> void:
@@ -1510,22 +1564,25 @@ var _last_btn: Button
 
 func _pad_glow() -> void:
 	for e in _entries:
-		var b: Button = e["btn"]
-		b.focus_mode = Control.FOCUS_ALL
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var sel_tex := PadHud.tex("menu_button_selected")
-		var glow_tex := PadHud.tex("menu_button_glow")
-		if sel_tex != null and glow_tex != null:
-			_glow_art(b, sel_tex, glow_tex)
-		else:
-			b.draw.connect(_draw_glow.bind(b))
-			b.focus_entered.connect(_glow_changed.bind(b))
-			b.focus_exited.connect(_glow_changed.bind(b))
-		b.pressed.connect(func(): _last_btn = b)
+		_glow_button(e["btn"])
 	for e in _entries:
 		if not (e["btn"] as Button).disabled:
 			(e["btn"] as Button).call_deferred("grab_focus")
 			break
+
+
+func _glow_button(b: Button) -> void:
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var sel_tex := PadHud.tex("menu_button_selected")
+	var glow_tex := PadHud.tex("menu_button_glow")
+	if sel_tex != null and glow_tex != null:
+		_glow_art(b, sel_tex, glow_tex)
+	else:
+		b.draw.connect(_draw_glow.bind(b))
+		b.focus_entered.connect(_glow_changed.bind(b))
+		b.focus_exited.connect(_glow_changed.bind(b))
+	b.pressed.connect(func(): _last_btn = b)
 
 
 ## The ChatGPT graphics (KortUI): the selected button is drawn with menu_button_selected (scaled down to
@@ -1619,14 +1676,17 @@ func _show_pad_options() -> void:
 			Display.set_modern(on)
 			Game.goto.call_deferred("title", {"options": true}),
 		"check_now": _check_now,
+		"update": func():
+			_close_pad_options()
+			_show_update(Updater.last_info),
 		"upd_status": func() -> String:
 			var info := Updater.last_info
 			return Updater._t("This is version %s.", "Dette er version %s.") % Updater.VERSION if info.is_empty() else String(info["msg"]),
 		"data_status": func() -> String:
 			if DB.mordor_loaded:
-				return Lang.t("Bruger Mordors monstre og genstande (%s).") % DB.mordor_counts
+				return Lang.t("Bruger Mordors monstre og ting (%s).") % DB.mordor_counts
 			return Lang.t("Peg på mappen med din Mordor v1.1 (fx C:/MORDOR), så bruger spillet ") \
-				+ Lang.t("originalens monstre og genstande. Dataene læses kun lokalt."),
+				+ Lang.t("originalens monstre og ting. Dataene læses kun lokalt."),
 		"classic": func():
 			_close_pad_options()
 			_show_options(true),

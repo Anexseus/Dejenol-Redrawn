@@ -4,9 +4,16 @@ extends Control
 ## (PadBuilding): tabs with LB/RB, a list on the left, details on the right and the buttons at the bottom.
 ## Other character with LT/RT, B or L3 closes. The actions are the same as in Sheets
 ## (Use/Wear, Drop, Give to, Set Buffer, Cast), but choices are made in the list instead of in menus.
+## The Character tab is one full-width page with what the mouse sheet spreads over Stats, Resist.,
+## Guild and Char. Name, race, guild, level, gold, hits and mana are left out there, because the
+## title and the party card under the sheet always show them. So does Look, which has no tab here.
 
-const TABS := [["items", "Bag"], ["spells", "Spells"], ["stats", "Stats"], ["buffers", "Buffers"],
-	["resist", "Resist."], ["guild", "Guild"], ["char", "Char"], ["look", "Look"], ["comp", "Companions"]]
+const TABS := [["items", "Bag"], ["char", "Character"], ["spells", "Spells"], ["buffers", "Buffers"],
+	["comp", "Companions"]]
+
+const VALUE := Color(1.0, 0.83, 0.42)
+const GOOD := Color(0.55, 0.9, 0.45)
+const BAD := Color(1.0, 0.5, 0.4)
 
 var sheets: Sheets
 var cur := "items"
@@ -128,7 +135,7 @@ func pad_message() -> String:
 
 func pad_back() -> bool:
 	if not _pick.is_empty():
-		_pick = {}
+		_close_pick()
 		return true
 	var scr := get_parent()
 	while scr != null and not scr.has_method("_pad_toggle_sheet"):
@@ -147,6 +154,13 @@ func pad_tabs() -> Array:
 	for e in TABS:
 		out.append([e[0], String(e[1])])
 	return out
+
+
+## The bag: what is worn, and what is only carried.
+func pad_sections(tab: String) -> Array:
+	if tab != "items" or not _pick.is_empty() or not Game.active_char().has("name"):
+		return []
+	return [["worn", Lang.t("Båret")], ["bag", Lang.t("I tasken")]]
 
 
 func pad_rows(tab: String) -> Array:
@@ -175,7 +189,7 @@ func pad_rows(tab: String) -> Array:
 				out.append({"text": "%d. %s" % [i + 1, Game.comp_name(m)], "key": "c%d" % i, "comp": i,
 					"sub": "%d/%d" % [int(m["hp"]), int(m["max_hp"])], "icon_fn": MordorPics.monster_texture.bind(m)})
 			return out
-	return _info_rows(tab, c)
+	return []
 
 
 # --- Bag ---------------------------------------------------------------------
@@ -193,7 +207,7 @@ func _item_rows(c: Dictionary) -> Array:
 			chs = " [%d]" % int(c.get("eqch", {}).get(slot, Game.full_charges(id)))
 		var cursed := bool(c.get("cursed", {}).get(slot, false))
 		out.append({"text": nm + chs, "key": "slot:" + slot, "kind": "slot", "slot": slot, "id": id, "wl": wl,
-			"sub": Lang.t("Forbandet") if cursed else Lang.t("Båret"),
+			"section": "worn", "sub": Lang.t("Forbandet") if cursed else "",
 			"col": Color(1.0, 0.6, 0.5) if cursed else Color(1.0, 0.86, 0.55),
 			"icon_fn": MordorPics.item_icon.bind(id, wl < 2)})
 	var pack: Array = c["bag"]
@@ -202,7 +216,7 @@ func _item_rows(c: Dictionary) -> Array:
 		var lv := Game.id_level_at(c, k)
 		var nm := String(DB.ITEMS[id]["name"]) if lv >= 3 else Game.label_for_level(id, lv)
 		out.append({"text": nm + Game.charge_suffix(c, k), "key": "bag:%d:%s" % [k, id], "kind": "bag", "id": id,
-			"k": k, "lv": lv, "icon_fn": MordorPics.item_icon.bind(id, lv < 2)})
+			"section": "bag", "k": k, "lv": lv, "icon_fn": MordorPics.item_icon.bind(id, lv < 2)})
 	return out
 
 
@@ -245,6 +259,25 @@ func _item_actions(c: Dictionary, r: Dictionary) -> Array:
 	return out
 
 
+## Shows a choice in place of the list. It starts on the first answer (the harmless one when it is a
+## question), not on the row number that was marked in the list.
+var _pick_from := 0
+
+
+func _open_pick(pick: Dictionary, at := 0) -> void:
+	_pick_from = pad.sel
+	_pick = pick
+	pad.rows = []
+	pad.sel = at
+
+
+## Back to the list, with the same row marked as before.
+func _close_pick() -> void:
+	_pick = {}
+	pad.rows = []
+	pad.sel = _pick_from
+
+
 func _pick_give(c: Dictionary, r: Dictionary, others: Array) -> void:
 	var opts := []
 	for pc in others:
@@ -252,17 +285,26 @@ func _pick_give(c: Dictionary, r: Dictionary, others: Array) -> void:
 		opts.append([String(to["name"]), func():
 			_say(ItemDrag.give(ItemDrag.payload(c, int(r["k"])), to, sheets.give_check))
 			_changed()])
-	_pick = {"title": Lang.t("Giv %s til hvem?") % String(r["text"]), "options": opts}
+	_open_pick({"title": Lang.t("Giv %s til hvem?") % String(r["text"]), "options": opts})
 
 
 func _pick_drop(c: Dictionary, r: Dictionary) -> void:
-	_pick = {"title": Lang.t("Smid %s væk? Den er væk for altid.") % String(r["text"]), "options": [
+	_open_pick({"title": Lang.t("Smid %s væk? Den er væk for altid.") % String(r["text"]), "options": [
 		[Lang.t("Nej, behold den"), func(): pass],
 		[Lang.t("Ja, smid den væk"), func():
 			if Game.is_paralyzed(c):
 				_say(Lang.t("%s er lammet og kan ikke røre sine ting.") % c["name"])
 				return
-			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]}
+			sheets.call("_do_drop", c, int(r["k"]), String(r["id"]))]]})
+
+
+func _pick_let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
+	var title := Lang.t("Angrib %s?" if attack else "Slip %s fri?") % Game.comp_name(m)
+	if not attack and sheets.release_risky(m):
+		title += "\n" + Lang.msg(Sheets.RELEASE_WARNING)
+	_open_pick({"title": title, "options": [
+		[Lang.t("Nej, behold den"), func(): pass],
+		[Lang.t("Ja, angrib den" if attack else "Ja, slip den fri"), func(): sheets.let_go(c, m, attack)]]})
 
 
 func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> void:
@@ -270,11 +312,11 @@ func _pick_buffer(c: Dictionary, kind: String, id: String, label: String) -> voi
 	for i in Game.BUFFER_COUNT:
 		var n := i
 		var txt := Game.buffer_text(c, i)
-		opts.append(["%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"], func():
+		opts.append(["%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else Lang.msg("(Nothing)")], func():
 			Game.set_buffer(c, n, kind, id)
 			_say(Lang.t("%s ligger nu på buffer %d hos %s.") % [label, n + 1, c["name"]])
 			_changed()])
-	_pick = {"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts}
+	_open_pick({"title": Lang.t("Hvilken buffer skal %s ligge på?") % label, "options": opts})
 
 
 # --- Spells ----------------------------------------------------------------
@@ -296,7 +338,7 @@ static func _spell_detail(c: Dictionary, sid: String) -> String:
 	var mc := int(sp.get("mclass", -1))
 	var kind := String(sp.get("type", ""))
 	return "[b]%s[/b]\n\nClass: %s\nPoints: %d (you have %d)\nLevel: %d\n\n%s" % [sp["name"],
-		Sheets.SPELL_CLASSES[mc] if mc >= 0 and mc < Sheets.SPELL_CLASSES.size() else "-",
+		Sheets.school_name(mc),
 		Game.spell_cost(c, sp), int(c["mp"]), int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 
@@ -307,90 +349,151 @@ func _buffer_rows(c: Dictionary) -> Array:
 	var out := []
 	for i in Game.BUFFER_COUNT:
 		var txt := Game.buffer_text(c, i)
-		out.append({"text": "%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else "(Nothing)"],
+		out.append({"text": "%s. %s" % [str(i + 1) if i < 9 else "0", txt if txt != "" else Lang.msg("(Nothing)")],
 			"key": "b%d" % i, "buf": i, "dim": txt == ""})
 	return out
 
 
-# --- Stats, Resist., Guild, Char and Look: Sheets' own lines, read as rows ----
+# --- The Character page -----------------------------------------------------------
 
-func _info_rows(tab: String, c: Dictionary) -> Array:
-	var s := Sheets.new()
-	s.char_box = UI.vbox(2)
-	match tab:
-		"stats":
-			s.call("_tab_stats", c)
-		"resist":
-			s.call("_tab_resist", c)
-		"guild":
-			s.call("_tab_guild", c)
-		"char":
-			s.call("_tab_char", c)
-		"look":
-			s.call("_tab_look")
-	var box: Control = s.char_box
-	s.free()
-	var out := []
-	if tab == "stats":
-		out.append({"text": Lang.t("Portræt"), "key": "portrait", "sub": "◀▶",
-			"adjust": func(d: int):
-				c["portrait"] = MordorPics.step_portrait(MordorPics.portrait_of(c), d)
-				Game.save_game()
-				if pad != null:
-					pad.call_deferred("refresh")})
-	_states = []
-	_collect(box, out)
-	box.free()
-	# States (for example See Invisible, Poisoned) in their own section instead of after a stat.
-	if not _states.is_empty():
-		out.append({"text": Lang.t("Tilstande"), "col": UI.SKIN_TITLE})
-		for st in _states:
-			out.append({"text": String(st), "col": Color(1.0, 0.45, 0.35)})
-	for i in out.size():
-		if not (out[i] as Dictionary).has("key"):
-			out[i]["key"] = "%s%d" % [tab, i]
-	return out
+func pad_row_h() -> int:
+	return 38
 
 
-var _states: Array = []
+func pad_page(tab: String) -> Control:
+	var c := Game.active_char()
+	if tab != "char" or not _pick.is_empty() or not c.has("name"):
+		return null
+	var h := UI.hbox(36)
+	for fill in [_page_who, _page_stats, _page_resist, _page_deeds]:
+		var v := UI.vbox(1)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.size_flags_stretch_ratio = 1.0
+		v.custom_minimum_size.x = 200   # equal columns, whatever the longest text is
+		h.add_child(v)
+		fill.call(v, c)
+	return h
 
 
-func _texts(n: Node, acc: Array) -> void:
-	if n is TextureRect:
-		return   # the portrait (and its "No portrait")
-	if n is Label and n.has_meta("pad_state"):
-		var t0 := (n as Label).text.strip_edges()
-		if t0 != "":
-			_states.append(t0)
-		return
-	if n is Label:
-		var t := (n as Label).text.strip_edges()
-		if t != "":
-			acc.append(t)
-	elif n is LineEdit:
-		var t := (n as LineEdit).text.strip_edges()
-		if t != "":
-			acc.append(t)
-	for ch in n.get_children():
-		_texts(ch, acc)
+func _label(text: String, size: int, col: Color) -> Label:
+	var l := UI.label(Lang.msg(text), size, col)
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	return l
 
 
-func _collect(n: Node, out: Array) -> void:
-	for ch in n.get_children():
-		if ch is HSeparator or ch is TextureRect:
-			continue
-		if ch is VBoxContainer:
-			_collect(ch, out)
-			continue
-		var acc := []
-		_texts(ch, acc)
-		if acc.is_empty():
-			continue
-		var head := ch is Label and acc.size() == 1 and not (ch as Label).text.begins_with(" ")
-		var r := {"text": String(acc[0]), "sub": "  ".join(acc.slice(1))}
-		if head:
-			r["col"] = UI.SKIN_TITLE
-		out.append(r)
+func _head(v: VBoxContainer, text: String) -> void:
+	if v.get_child_count() > 0:
+		var g := Control.new()
+		g.custom_minimum_size.y = 8
+		v.add_child(g)
+	v.add_child(_label(text, 18, UI.SKIN_TITLE))
+
+
+func _line(v: VBoxContainer, text: String, value: String, col: Color = VALUE) -> Control:
+	var r := UI.hbox(8)
+	var a := _label(text, 16, PadHud.TEXT)
+	a.clip_text = true
+	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	r.add_child(UI.expand(a))
+	r.add_child(_label(value, 16, col))
+	v.add_child(r)
+	return r
+
+
+func _wrap(v: VBoxContainer, text: String, col: Color = PadHud.TEXT) -> void:
+	var l := _label(text, 16, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+
+
+func _page_who(v: VBoxContainer, c: Dictionary) -> void:
+	var tex := MordorPics.portrait(MordorPics.portrait_of(c))
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.custom_minimum_size = Vector2(0, 170)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		v.add_child(pic)
+	_line(v, "Sex", "Female" if String(c.get("gender", "m")) == "f" else "Male")
+	_line(v, "Alignment", Game.align_name(c))
+	_line(v, "Age", str(c.get("age", 18)))
+	if String(c.get("carrying", "")) != "":
+		_line(v, "Carrying", String(c["carrying"]))
+	elif not Game.carried_companion(c).is_empty():
+		_line(v, "Carrying", Game.comp_name(Game.carried_companion(c)))
+	var states: Array = Game.states_of(c).filter(func(t): return String(t) != "")
+	if not c["alive"]:
+		states.push_front(Game.status_text(c))
+	if not states.is_empty():
+		_head(v, Lang.t("Tilstande"))
+		_wrap(v, ", ".join(states.map(func(t): return Lang.msg(String(t)))), BAD)
+
+
+func _page_stats(v: VBoxContainer, c: Dictionary) -> void:
+	_head(v, "Stats")
+	var geared := false
+	for k in DB.STATS:
+		var bonus := Game.gear_bonus(c, k)
+		geared = geared or bonus != 0
+		var r := _line(v, String(Sheets.STAT_EN.get(k, k)), Game.stat_text(c, k),
+			VALUE if bonus == 0 else (GOOD if bonus > 0 else BAD))
+		r.set_meta("stat", k)
+	if geared:
+		v.add_child(_label(Lang.t("(+/-) kommer fra dit udstyr"), 14, PadHud.DIM))
+	_line(v, "Att/Def", "%d/%d" % [Game.char_atk(c), Game.char_def(c)])
+	_head(v, "Guild Abilities")
+	# With more than one guild, the best one counts, so say which it is.
+	var many := (c.get("guild_levels", {}) as Dictionary).size() > 1
+	for pair in [["Thieving", Game.THIEVING], ["Fighting", Game.FIGHTING], ["Perception", Game.PERCEPTION]]:
+		var a := Game.ability(c, pair[1])
+		var txt := "-"
+		if int(a[0]) > 0:
+			txt = "%d (%s)" % [a[0], Lang.msg(String(a[1]))] if many else str(a[0])
+		_line(v, String(pair[0]), txt)
+	_line(v, "Magical", str(Game.magic_skill(c)))
+
+
+func _page_resist(v: VBoxContainer, c: Dictionary) -> void:
+	_head(v, Lang.t("Modstand"))
+	for i in Sheets.RESIST_NAMES.size():
+		var n := Game.resist_of(c, i)
+		_line(v, Sheets.resist_name(i), "%d%%" % n if n > 0 else "-", VALUE if n > 0 else PadHud.DIM)
+
+
+func _page_deeds(v: VBoxContainer, c: Dictionary) -> void:
+	_head(v, "Experience")
+	_line(v, Lang.t("Nu"), Game.fmt(int(c["xp"])))
+	_line(v, Lang.t("I alt"), Game.fmt(int(c.get("total_xp", c["xp"]))))
+	_line(v, Lang.t("Drab"), Game.fmt(int(c.get("kills", 0))))
+	_line(v, Lang.t("Dødsfald"), str(int(c.get("deaths", 0))))
+	_line(v, "Day", str(Game.day))
+	_head(v, "Quest")
+	var q := Game.quest_text(c)
+	_wrap(v, q if q != "" else "None")
+	var levels: Dictionary = c.get("guild_levels", {})
+	if levels.size() > 1:
+		_head(v, "Guilds")
+		var all := []
+		for g in levels:
+			var nm := String(DB.GUILDS[g]["name"]) if DB.GUILDS.has(g) else String(g)
+			all.append("%s %d" % [Lang.msg(nm), int(c["level"]) if g == c["guild"] else int(levels[g])])
+		_wrap(v, ", ".join(all))
+
+
+## All portraits in the list, with the marked one shown on the right.
+func _pick_portrait(c: Dictionary) -> void:
+	var opts := []
+	var cur_n := MordorPics.portrait_of(c)
+	var at := 0
+	for p in MordorPics.portrait_list():
+		var n := int(p)
+		if n == cur_n:
+			at = opts.size()
+		opts.append([MordorPics.portrait_name(n), func():
+			c["portrait"] = n
+			_changed(), n])
+	_open_pick({"title": Lang.t("Portræt"), "options": opts}, at)
 
 
 # --- Details and buttons -----------------------------------------------------------
@@ -398,6 +501,9 @@ func _collect(n: Node, out: Array) -> void:
 func pad_detail(tab: String, r: Dictionary) -> Variant:
 	var c := Game.active_char()
 	if not _pick.is_empty():
+		var opt: Array = _pick["options"][int(r["pick"])] if r.has("pick") else []
+		if opt.size() > 2:   # a portrait
+			return _big_picture(MordorPics.portrait(int(opt[2])))
 		return "[b]%s[/b]" % String(_pick["title"])
 	if r.is_empty() or not c.has("name"):
 		return ""
@@ -408,28 +514,64 @@ func pad_detail(tab: String, r: Dictionary) -> Variant:
 		"spells":
 			return _spell_detail(c, String(r["sid"]))
 		"buffers":
-			return Lang.t("Skub venstre pind i dybet for at åbne hjulet med dine buffers, og slip pinden på den, du vil bruge.") + "\n\n" \
-				+ Lang.t("Læg ting og besværgelser på en buffer med X under Bag og Spells. R3 tømmer bufferen her.")
+			return _buffer_detail(c, int(r["buf"]))
 		"comp":
 			var comps: Array = c.get("companions", [])
-			var i := int(r["comp"])
-			if i < comps.size():
-				var m: Dictionary = comps[i]
-				return "[b]%s[/b]\n\nLP %d/%d\n\n%s" % [Game.comp_name(m), int(m["hp"]), int(m["max_hp"]),
-					Lang.t("Tryk A for at se mere om ledsageren.")]
-	if String(r.get("key", "")) == "portrait":
-		var v := UI.vbox(10)
-		var pic := TextureRect.new()
-		pic.texture = MordorPics.portrait(MordorPics.portrait_of(c))
-		pic.custom_minimum_size = Vector2(220, 220)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		v.add_child(pic)
-		var l := UI.label(Lang.t("Skift portræt med ◀▶."), 17, PadHud.TEXT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
-		return v
-	return "[b]%s[/b]\n%s" % [String(r.get("text", "")), String(r.get("sub", ""))]
+			if int(r["comp"]) < comps.size():
+				return _comp_detail(comps[int(r["comp"])])
+	return ""
+
+
+func _big_picture(tex: Texture2D) -> Control:
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return pic
+
+
+## What lies on the buffer; how buffers work is only explained on an empty one.
+func _buffer_detail(c: Dictionary, n: int) -> Variant:
+	var e: Dictionary = Game.buffers_of(c)[n]
+	var id := String(e.get("id", ""))
+	if String(e.get("kind", "")) == "spell" and DB.SPELLS.has(id):
+		return _spell_detail(c, id)
+	if String(e.get("kind", "")) == "item" and DB.ITEMS.has(id):
+		var lv := Game.id_level(id)
+		var k := Game.bag_index(c, id)
+		if k >= 0:
+			lv = Game.id_level_at(c, k)
+		else:
+			for slot in DB.SLOTS:
+				if String(c.get(slot, "")) == id:
+					lv = Game.worn_id_level(c, slot)
+		return PadBuilding.item_card(id, lv >= 3, lv)
+	return Lang.t("Skub venstre pind i dybet for at åbne hjulet med dine buffere, og slip pinden på den, du vil bruge.") + "\n\n" \
+		+ Lang.t("Læg ting og besværgelser på en buffer med X under Taske og Besværgelser. R3 tømmer bufferen her.")
+
+
+## Everything the mouse's companion window shows, so no extra window is needed.
+func _comp_detail(m: Dictionary) -> Control:
+	var v := UI.vbox(10)
+	var top := UI.hbox(16)
+	v.add_child(top)
+	var tex := MordorPics.monster_texture(m)
+	if tex != null:
+		var pic := _big_picture(PadHud.cut_out(tex))
+		pic.custom_minimum_size = Vector2(150, 150)
+		top.add_child(pic)
+	var facts := UI.vbox(1)
+	top.add_child(UI.expand(facts))
+	for f in sheets.companion_facts(m):
+		if f[0] != "Name":   # marked in the list
+			_line(facts, f[0], f[1], BAD if f[2] else VALUE)
+	_wrap(v, Game.lib_monster_text(m))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(UI.expand(v))
+	return sc
 
 
 func pad_actions(tab: String, r: Dictionary) -> Array:
@@ -440,8 +582,10 @@ func pad_actions(tab: String, r: Dictionary) -> Array:
 		var opt: Array = (_pick["options"] as Array)[int(r["pick"])]
 		var cb: Callable = opt[1]
 		return [["A", "Choose", func():
-			_pick = {}
+			_close_pick()
 			cb.call()]]
+	if tab == "char" and c.has("name"):
+		return [["A", "Change portrait", _pick_portrait.bind(c)]]
 	if r.is_empty() or not c.has("name"):
 		return []
 	match tab:
@@ -467,5 +611,10 @@ func pad_actions(tab: String, r: Dictionary) -> Array:
 			var comps: Array = c.get("companions", [])
 			var i := int(r["comp"])
 			if i < comps.size():
-				return [["A", "Info", func(): sheets.show_companion(c, comps[i])]]
+				var m: Dictionary = comps[i]
+				var acts := []
+				if sheets.can_attack(c, m):
+					acts.append(["X", "Attack", func(): _pick_let_go(c, m, true)])
+				acts.append(["R3", "Release", func(): _pick_let_go(c, m, false)])
+				return acts
 	return []

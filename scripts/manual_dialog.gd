@@ -47,7 +47,7 @@ func _ready() -> void:
 	body.add_child(top)
 	top.add_child(UI.label(Lang.t("Søg:"), 15))
 	search = LineEdit.new()
-	search.placeholder_text = Lang.t("Skriv et ord, fx kiste, quest eller tåge")
+	search.placeholder_text = Lang.t("Skriv et ord, fx kiste, opgave eller tåge")
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.clear_button_enabled = true
 	search.text_changed.connect(func(_t): _filter())
@@ -90,7 +90,7 @@ func _ready() -> void:
 	row.add_child(sp)
 	row.add_child(UI.access(UI.button(Lang.t("Luk"), close, 110), "l"))
 
-	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_parse(ManualText.source())
 	_filter()
 	if not shown.is_empty() and text.text == "":
 		list.select(0)
@@ -111,7 +111,7 @@ func _build_pad() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_meta("pad_hidden", true)
 	add_child(shade)
-	_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+	_parse(ManualText.source())
 	_pad_backdrop(self)
 	pad = PadBuilding.new()
 	# A little lower than the screen: CenterContainer centers it, so the buttons at the bottom are not cut off.
@@ -176,7 +176,7 @@ func close() -> void:
 
 func show_topic_named(name: String) -> void:
 	if topics.is_empty():
-		_parse(ManualText.DA if Lang.lang() == "da" else ManualText.EN)
+		_parse(ManualText.source())
 	for i in topics.size():
 		if String(topics[i]["title"]).to_lower() == name.to_lower():
 			if pad != null:
@@ -317,7 +317,9 @@ static func _table_text(key: String) -> String:
 			return _guild_spells_text()
 	return ""
 const ABILITY_NAMES := ["Thief", "Back", "Crit", "Swing", "Fight", "Perc"]
+const ABILITY_NAMES_DA := ["Tyv", "Ryg", "Krit", "Slag", "Kamp", "Opf"]
 const RESIST_SHORT := ["Fire", "Cold", "Elec", "Mind", "Dis", "Pois", "Mag", "Stone", "Para", "Drain", "Acid"]
+const RESIST_SHORT_DA := ["Ild", "Kul", "Elek", "Sind", "Syg", "Gift", "Magi", "Sten", "Lam", "Dræn", "Syre"]
 
 static func _cell(s: String, head: bool = false) -> String:
 	var t := s.replace("[", "[lb]")
@@ -326,7 +328,7 @@ static func _cell(s: String, head: bool = false) -> String:
 
 static func _aligns(mask: int, bits: Dictionary) -> String:
 	var out := []
-	for a in [["good", "G"], ["neutral", "N"], ["evil", "E"]]:
+	for a in [["good", "G"], ["neutral", "N"], ["evil", "O" if Lang.lang() == "da" else "E"]]:
 		if mask & int(bits[a[0]]):
 			out.append(a[1])
 	return "/".join(out)
@@ -337,8 +339,8 @@ static func _races_table() -> String:
 		return ""
 	var heads := ["Race"]
 	for k in DB.STATS:
-		heads.append(String(k).to_upper())
-	heads += ["Bonus", "Align", Lang.t("Maks. alder")]
+		heads.append(Lang.msg(String(k).capitalize()).to_upper())
+	heads += ["Bonus", Lang.msg("Align"), Lang.t("Maks. alder")]
 	var b := "[table=%d]" % heads.size()
 	for h in heads:
 		b += _cell(h, true)
@@ -356,10 +358,10 @@ static func _races_table() -> String:
 static func _guilds_table() -> String:
 	if DB.GUILD_ORDER.is_empty():
 		return ""
-	var heads := [Lang.t("Gilde")]
+	var heads := [Lang.msg("Guild")]
 	for k in DB.STATS:
-		heads.append(String(k).to_upper())
-	heads += ["Align", Lang.t("Racer")]
+		heads.append(Lang.msg(String(k).capitalize()).to_upper())
+	heads += [Lang.msg("Align"), Lang.t("Racer")]
 	var b := "[table=%d]" % heads.size()
 	for h in heads:
 		b += _cell(h, true)
@@ -422,8 +424,8 @@ static func _num(v: float) -> String:
 static func _race_res_table() -> String:
 	if DB.RACE_ORDER.is_empty():
 		return ""
-	var heads := ["Race", "Exp"]
-	heads += RESIST_SHORT
+	var heads := ["Race", Lang.msg("Exp")]
+	heads += RESIST_SHORT_DA if Lang.lang() == "da" else RESIST_SHORT
 	var b := "[table=%d]" % heads.size()
 	for h in heads:
 		b += _cell(h, true)
@@ -441,8 +443,8 @@ static func _race_res_table() -> String:
 static func _guild_stats_table() -> String:
 	if DB.GUILD_ORDER.is_empty():
 		return ""
-	var heads := [Lang.t("Gilde"), "AH", "ML", "MH", "Exp", "Quest"]
-	heads += ABILITY_NAMES
+	var heads := [Lang.msg("Guild"), "AH", "ML", "MH", Lang.msg("Exp"), Lang.msg("Quest")]
+	heads += ABILITY_NAMES_DA if Lang.lang() == "da" else ABILITY_NAMES
 	var b := "[table=%d]" % heads.size()
 	for h in heads:
 		b += _cell(h, true)
@@ -493,9 +495,9 @@ static func _spells_tables() -> String:
 			continue
 		var ids: Array = by_class[c]
 		ids.sort_custom(func(a, b2): return int(DB.SPELLS[a]["level"]) < int(DB.SPELLS[b2]["level"]))
-		lines.append("## " + String(Sheets.SPELL_CLASSES[c]))
+		lines.append("## " + Sheets.school_name(c))
 		var b := "[table=4]"
-		for h in [Lang.t("Besværgelse"), "Level", "Mana", Lang.t("Gilder")]:
+		for h in [Lang.t("Besværgelse"), Lang.msg("Level"), "Mana", Lang.msg("Guilds")]:
 			b += _cell(h, true)
 		for sid in ids:
 			var sp: Dictionary = DB.SPELLS[sid]

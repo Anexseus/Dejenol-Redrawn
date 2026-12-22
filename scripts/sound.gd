@@ -422,7 +422,7 @@ const BIRD_PIC := 18
 
 
 func monster_cry(m: Dictionary, boss: bool = false) -> void:
-	if (boss or String(m.get("name", "")).begins_with("Asmodeus")) and _wav("ASMO") != null:
+	if (boss or String(m.get("name_en", m.get("name", ""))).begins_with("Asmodeus")) and _wav("ASMO") != null:
 		play("ASMO")
 		return
 	var t := int(m.get("mtype", 0))

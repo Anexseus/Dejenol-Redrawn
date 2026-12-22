@@ -142,6 +142,26 @@ func _localize() -> void:
 		if int(it.get("itype", -1)) in [29, 32, 33, 34]:
 			it["slot"] = "misc"
 	if Lang.lang() == "da":
+		# Mordor's own items, monsters and spells come in English; give them Danish names.
+		for iid in ITEMS:
+			var it: Dictionary = ITEMS[iid]
+			if it.get("mordor", false) or it.get("variant", false):
+				var en := String(it.get("name_en", it.get("name", "")))
+				it["name_en"] = en
+				it["name"] = DaNames.item(en)
+		for sid in SPELLS:
+			var sp: Dictionary = SPELLS[sid]
+			if sp.get("mordor", false) and not sp.has("name_en"):
+				sp["name_en"] = String(sp.get("name", ""))
+				sp["name"] = DaNames.spell(String(sp["name_en"]))
+		# Data read before this name was changed still call the Mage guild "Mager".
+		for gid in GUILDS:
+			if typeof(GUILDS[gid]) == TYPE_DICTIONARY and String(GUILDS[gid].get("name", "")) == "Mager":
+				GUILDS[gid]["name"] = "Magiker"
+		for m in MONSTER_LIST:
+			if typeof(m) == TYPE_DICTIONARY and not m.has("name_en"):
+				m["name_en"] = String(m.get("name", ""))
+				m["name"] = DaNames.monster(String(m["name_en"]))
 		return
 	var rx := RegEx.new()
 	rx.compile("^(\\d+) LP pr\\. niveau-terning, (\\d+) besværgelser(, desarmerer fælder)?$")
@@ -260,7 +280,7 @@ func apply_mordor(data: Dictionary) -> void:
 	mordor_loaded = true
 	mordor_source = String(data.get("source", ""))
 	_localize()
-	mordor_counts = Lang.t("%d genstande, %d monstre, %d besværgelser, %d gilder, %d niveauer") % [
+	mordor_counts = Lang.t("%d ting, %d monstre, %d besværgelser, %d laug, %d niveauer") % [
 		items.size(), total, spells.size(), guilds.size(), MAPS.size()]
 
 

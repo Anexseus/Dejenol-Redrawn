@@ -317,8 +317,8 @@ func carriers_text(found: Array) -> String:
 		if used.has(pick):
 			continue
 		used[pick] = true
-		names.append(String(found[pick][0]) + (" (very strong)" if found[pick][1] else ""))
-	return "The creature(s) known as %s come to me as possible carriers for the item you seek." % " and ".join(names)
+		names.append(String(found[pick][0]) + (Lang.msg(" (very strong)") if found[pick][1] else ""))
+	return "The creature(s) known as %s come to me as possible carriers for the item you seek." % Lang.msg(" and ").join(names)
 
 
 ## Seer.Locate: go through the level one column at a time. The monster's lair ends the search three

@@ -107,6 +107,23 @@ func _run() -> void:
 		_key(JOY_BUTTON_DPAD_DOWN)
 		await _wait(3)
 		await _shot("manual")
+		# The controls of the current layout only, in both languages.
+		var MT = load("res://scripts/manual_text.gd")
+		for src in [MT.DA, MT.EN]:
+			var with_pad: String = MT.for_layout(src, true)
+			var with_keys: String = MT.for_layout(src, false)
+			for w in ["Shift+1", "Alt+1-4", "(F)", "1-4,", "Q/E"]:
+				if with_pad.contains(w) or not with_keys.contains(w):
+					print("FEJL: the manual shows the wrong controls: ", w)
+					ok = false
+			if (with_pad + with_keys).contains("@pad") or (with_pad + with_keys).contains("@key"):
+				print("FEJL: a layout mark is left in the manual")
+				ok = false
+		for i in md.topics.size():
+			if String(md.topics[i]["title"]) in ["Combat", "Kamp"]:
+				md.pad._select(i)
+		await _wait(3)
+		await _shot("manual_combat")
 		# The tables must not break words (Gnom/e); see the picture of the character page.
 		for i in md.topics.size():
 			if String(md.topics[i]["title"]) in ["Characters", "Karakterer"]:
@@ -225,6 +242,59 @@ func _run() -> void:
 		if Gm.loaded != "Bryn":
 			print("FEJL: Load Character med kode virkede ikke (%s)" % Gm.loaded)
 			ok = false
+	# The update button: found with Check Now in Options, and with the D-pad from the main menu.
+	Gm.loaded = ""
+	Gm.goto("title", {})
+	await _wait(20)
+	var t4 = main.current
+	if t4.pad_opts != null:
+		t4._close_pad_options()
+		await _wait(3)
+	var info := {"ok": true, "newer": true, "tag": "v9.0.0", "notes": "Notes", "page": "", "url": "",
+		"size": 1, "asset": "", "msg": "Version 9.0.0"}
+	t4._show_pad_options()
+	await _wait(3)
+	t4.pad_opts.pad._set_tab("other")
+	var U = load("res://scripts/updater.gd")
+	U.last_info = info
+	t4._on_update_checked(info)
+	await _wait(3)
+	var upd_row := -1
+	for i in t4.pad_opts.pad.rows.size():
+		if String(t4.pad_opts.pad.rows[i].get("key", "")) == "upd":
+			upd_row = i
+	t4.pad_opts.pad._select(upd_row)
+	await _wait(2)
+	_key(JOY_BUTTON_A)
+	await _wait(6)
+	var fo: Control = root.get_viewport().gui_get_focus_owner()
+	if t4.pad_opts != null or not t4._in_update() or fo == null or not t4.dbox.is_ancestor_of(fo):
+		print("FEJL: the update window did not open from Options with A")
+		ok = false
+	await _shot("update")
+	_key(JOY_BUTTON_B)
+	await _wait(5)
+	if t4.overlay.visible or not t4.upd_notice.visible:
+		print("FEJL: B did not close the update window")
+		ok = false
+	for e in t4._entries:
+		if String(e["text"]) == "About...":
+			(e["btn"] as Button).grab_focus()
+	await _wait(2)
+	_key(JOY_BUTTON_DPAD_DOWN)
+	await _wait(3)
+	if root.get_viewport().gui_get_focus_owner() != t4.upd_notice:
+		print("FEJL: the update button cannot be reached with the D-pad")
+		ok = false
+	await _shot("updnotice")
+	_key(JOY_BUTTON_A)
+	await _wait(6)
+	if not t4._in_update():
+		print("FEJL: A on the update button did not open the window")
+		ok = false
+	_key(JOY_BUTTON_B)
+	await _wait(3)
+	U.last_info = {}
 	# Clean up: no loaded test character for the next tests.
 	Gm.loaded = ""
 	Gm.loaded_verified = false

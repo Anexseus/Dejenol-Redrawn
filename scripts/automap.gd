@@ -148,7 +148,7 @@ static func _tr(en: String, da: String) -> String:
 ## has worked out).
 const FEATURE_NAMES := [
 	[Levels.STAIRS_UP, "Stairs up", "Trappe op"], [Levels.STAIRS_DOWN, "Stairs down", "Trappe ned"],
-	[Levels.PIT, "Pit", "Hul"], [Levels.CHUTE, "Chute", "Faldskakt"],
+	[Levels.PIT, "Pit", "Grube"], [Levels.CHUTE, "Chute", "Faldskakt"],
 	[Levels.WATER, "Water", "Vand"], [Levels.QUICKSAND, "Quicksand", "Kviksand"],
 	[Levels.FOG, "Fog", "Tåge"], [Levels.TELEPORT, "Teleporter", "Teleporter"],
 	[Levels.SPINNER, "Rotator", "Drejeskive"], [Levels.ANTI_MAGIC, "Anti-magic", "Antimagi"],

@@ -1,8 +1,17 @@
 name: Release
 
-# When a release is published on GitHub (for example tag v0.3.0): run the tests, build Windows
-# (Mordor.zip with Mordor.exe), Linux and Android, and attach the files to the release. The
-# in-game updater downloads Mordor.zip from there.
+# When a release is published on GitHub (for example tag v0.3.0): run the tests, build Windows, Linux
+# and Android, and attach the files to the release:
+#   Mordor.zip, Mordor-linux.zip                the exe + the media pack, for new players
+#   Mordor-update.zip, Mordor-linux-update.zip  only the exe; the in-game updater downloads these
+#
+# The media pack (pictures and soundfont) lies in its own prerelease, "media-<n>", where <n> is the
+# number in tools/media_base.txt. If that prerelease does not exist, it is made here. Otherwise the
+# pack from there is used again, and new or changed pictures go into the exe
+# (see tools/build_packs.sh).
+#
+# publish.yml ("Publish new version") calls this workflow with publish: true. Then the release is
+# made here as the last step, when the tests have passed and the files are built.
 #
 # Can also be started by hand (Actions > Release > Run workflow); the files are then only kept
 # as artifacts on the run, not attached to a release.
@@ -22,6 +31,12 @@ on:
         description: "Version for the title screen (for example 0.3.0-test)"
         required: false
         default: ""
+  # The button in publish.yml: build main and make the release at the end.
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,10 +46,22 @@ env:
 
 jobs:
   build:
+    # The media prereleases must not start a build of the game.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Is there a new version to publish?
+        id: new
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(tools/publish_release.sh check)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Cache Godot and export templates
         id: cache-godot
@@ -64,6 +91,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             tools/stamp_version.sh "${{ github.event.release.tag_name }}"
+          elif [ "${{ inputs.publish }}" = "true" ]; then
+            tools/stamp_version.sh "${{ steps.new.outputs.tag }}"
           else
             tools/stamp_version.sh "${{ github.event.inputs.version }}"
           fi
@@ -74,15 +103,49 @@ jobs:
       - name: Tests
         run: tools/ci_tests.sh ~/godot/godot
 
+      - name: Media pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n="$(tr -d '[:space:]' < tools/media_base.txt)"
+          mkdir -p build/media
+          # "Not found" is the only answer that means a new pack; any other error stops the build.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/media-$n" > /tmp/media.json 2> /tmp/media.err; then
+            gh release download "media-$n" --repo "$GITHUB_REPOSITORY" --dir build/media \
+              --pattern "mordor-media-$n.pck" --pattern "mordor-media-$n.manifest"
+            tools/build_packs.sh info
+          elif grep -q "HTTP 404" /tmp/media.err; then
+            tools/build_packs.sh media ~/godot/godot
+            if [ "${{ github.event_name }}" = "release" ] || [ "${{ inputs.publish }}" = "true" ]; then
+              # A draft until both files are there, so a failed upload never leaves half a pack.
+              gh release delete "media-$n" --repo "$GITHUB_REPOSITORY" --yes 2> /dev/null || true
+              gh release create "media-$n" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+                --prerelease --latest=false --title "Media pack $n" \
+                --notes "Pictures and soundfont for Dejenol Redrawn. The game downloads this file by itself when it needs it. Do not delete it." \
+                "build/media/mordor-media-$n.pck" "build/media/mordor-media-$n.manifest"
+              gh release edit "media-$n" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+            fi
+          else
+            cat /tmp/media.err
+            exit 1
+          fi
+
       - name: Build Windows and Linux
         run: |
-          mkdir -p build/windows build/linux dist
-          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/Mordor.exe
-          ~/godot/godot --headless --path . --export-release "Linux" build/linux/Mordor.x86_64
-          test -s build/windows/Mordor.exe
-          test -s build/linux/Mordor.x86_64
-          (cd build/windows && zip -q -9 ../../dist/Mordor.zip Mordor.exe)
-          (cd build/linux && zip -q -9 ../../dist/Mordor-linux.zip Mordor.x86_64)
+          mkdir -p dist
+          tools/build_packs.sh release ~/godot/godot
+          # The exe must be able to start without the media pack: the updater in older versions tests
+          # it that way (exit code 42).
+          code=0
+          build/linux/Mordor.x86_64 --headless --updater-selftest > /dev/null 2>&1 || code=$?
+          test "$code" = 42
+          pack="$PWD/$(ls build/media/mordor-media-*.pck)"
+          for p in "windows/Mordor.exe Mordor" "linux/Mordor.x86_64 Mordor-linux"; do
+            set -- $p
+            zip -q -9 -j "dist/$2-update.zip" "build/$1"
+            cp "dist/$2-update.zip" "dist/$2.zip"
+            zip -q -1 -j "dist/$2.zip" "$pack"
+          done
           ls -la dist
 
       - name: Build Android
@@ -122,10 +185,23 @@ jobs:
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+        run: |
+          # Version 0.3.8 and older take the first zip that fits their platform, so the small ones
+          # are uploaded first.
+          gh release upload "${{ github.event.release.tag_name }}" dist/*-update.zip --clobber
+          for f in dist/*; do
+            case "$f" in *-update.zip) continue ;; esac
+            gh release upload "${{ github.event.release.tag_name }}" "$f" --clobber
+          done
+
+      - name: Make the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/publish_release.sh publish dist
 
       - name: Artifacts (manual run)
-        if: github.event_name != 'release'
+        if: github.event_name != 'release' && !inputs.publish
         uses: actions/upload-artifact@v4
         with:
           name: Mordor-builds

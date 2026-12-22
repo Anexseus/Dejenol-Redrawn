@@ -223,9 +223,9 @@ func _make_level() -> void:
 		# New quest from the guild: its own popup, so it is not only in the message line.
 		if Game.quest_text(c) != "":
 			var q: Dictionary = c["quest"]
-			var how := Lang.t("Dræb monsteret et sted i dybet.") if String(q.get("type", "")) == "monster" \
-				else Lang.t("Find tingen og bring den til gildet.")
-			boxes.append(["QUEST", Lang.t("Gildet har givet dig en quest!\n\n%s\n\n%s\nDu kan ikke stige et niveau igen, før questen er klaret.") % [Game.quest_text(c), how]])
+			var how := Lang.t("Dræb monstret et sted i dybet.") if String(q.get("type", "")) == "monster" \
+				else Lang.t("Find tingen og bring den til lauget.")
+			boxes.append(["QUEST", Lang.t("Lauget har givet dig en opgave!\n\n%s\n\n%s\nDu kan ikke stige et niveau igen, før opgaven er løst.") % [Game.quest_text(c), how]])
 		_popup_chain(boxes)
 	say(t, int(c["level"]) > before)
 	Game.save_game()
@@ -253,7 +253,7 @@ func _join() -> void:
 		ask += "Join the %s's guild?" % DB.GUILDS[g]["name"]
 	var dlg := ConfirmationDialog.new()
 	dlg.title = "JOIN GUILD"
-	dlg.dialog_text = ask
+	dlg.dialog_text = Lang.msg(ask)
 	dlg.ok_button_text = "Yes"
 	dlg.cancel_button_text = "No"
 	add_child(dlg)
@@ -291,7 +291,7 @@ func _popup_chain(boxes: Array) -> void:
 		return
 	var dlg := AcceptDialog.new()
 	dlg.title = String(boxes[0][0])
-	dlg.dialog_text = String(boxes[0][1])
+	dlg.dialog_text = Lang.msg(String(boxes[0][1]))
 	add_child(dlg)
 	var rest := boxes.slice(1)
 	var next := func():
@@ -305,7 +305,7 @@ func _popup_chain(boxes: Array) -> void:
 func _popup(title: String, text: String) -> void:
 	var dlg := AcceptDialog.new()
 	dlg.title = title
-	dlg.dialog_text = text
+	dlg.dialog_text = Lang.msg(text)
 	add_child(dlg)
 	dlg.confirmed.connect(dlg.queue_free)
 	dlg.canceled.connect(dlg.queue_free)

@@ -2,6 +2,11 @@ class_name Updater
 extends Node
 ## Update from GitHub: asks GitHub for the newest release of Dejenol Redrawn,
 ## downloads the zip file (or the exe), unpacks Mordor.exe and swaps it with the running one.
+## On Linux Mordor-linux.zip is downloaded, and Mordor.x86_64 is swapped the same way.
+##
+## The release has two zips per platform: Mordor.zip (exe + media pack, for new players) and the
+## small Mordor-update.zip (only the exe), which is preferred here. If the new exe needs another
+## media pack, it downloads that itself at its first start (scripts/media_pack.gd).
 ##
 ## Windows does not allow overwriting a running exe, but it may be renamed.
 ## So: Mordor.exe -> Mordor.exe.old, the new one -> Mordor.exe, start the new one and close.
@@ -14,7 +19,7 @@ extends Node
 ##
 ## VERSION must match the tag of the release the exe is uploaded to (v0.2.0 -> "0.2.0").
 
-const VERSION := "0.3.6"
+const VERSION := "0.3.11"
 const REPO := "Anexseus/Dejenol-Redrawn"
 const API_LATEST := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
@@ -41,6 +46,8 @@ var _want_sha := ""
 ## For tests: another "exe" than the running one, and another command for the self-test.
 static var exe_override := ""
 static var selftest_cmd: Array = []
+## For tests: pretend the game runs on this platform ("Windows" or "Linux").
+static var platform_override := ""
 
 
 static func exe_path() -> String:
@@ -51,9 +58,24 @@ static func _t(en: String, da: String) -> String:
 	return da if Lang.lang() == "da" else en
 
 
-## Can the game swap its own exe? Only the exported Windows version.
+static func platform() -> String:
+	return platform_override if platform_override != "" else OS.get_name()
+
+
+static func is_linux() -> bool:
+	return platform() == "Linux"
+
+
+## Can the game swap its own exe? Only the exported Windows and Linux versions.
 static func can_self_update() -> bool:
-	return OS.get_name() == "Windows" and OS.has_feature("template") and not OS.has_feature("editor")
+	return platform() in ["Windows", "Linux"] and OS.has_feature("template") and not OS.has_feature("editor") \
+		and not is_test_build()
+
+
+## Test builds are a bare engine exe with the game in a .pck of the same name next to it. Replacing
+## that exe with a release would hide every later test pack.
+static func is_test_build() -> bool:
+	return FileAccess.file_exists(exe_path().get_basename() + ".pck")
 
 
 ## "v0.10.2" -> [0, 10, 2]. Anything other than numbers is ignored.
@@ -85,23 +107,26 @@ static func is_newer(tag: String, current: String = VERSION) -> bool:
 	return false
 
 
-## Pick the file from the release: preferably an .exe, otherwise a .zip for Windows.
+## Pick the file from the release. Windows: preferably an .exe, otherwise a .zip for Windows.
+## Linux: the zip file with "linux" in the name. The small "-update" zip goes before the full one.
 static func pick_asset(assets: Array) -> Dictionary:
 	var zip_pick: Dictionary = {}
 	for a in assets:
 		if typeof(a) != TYPE_DICTIONARY:
 			continue
 		var n := String(a.get("name", "")).to_lower()
-		if n.ends_with(".exe"):
+		if n.ends_with(".exe") and not is_linux():
 			return a
-		if n.ends_with(".zip") and zip_pick.is_empty() and not ("android" in n or "linux" in n):
+		if not n.ends_with(".zip") or "android" in n or ("linux" in n) != is_linux():
+			continue
+		if zip_pick.is_empty() or ("-update" in n and not "-update" in String(zip_pick["name"]).to_lower()):
 			zip_pick = a
 	return zip_pick
 
 
 ## Delete the old exe from the last update and the downloaded file.
 static func cleanup() -> void:
-	if OS.get_name() != "Windows" or not OS.has_feature("template"):
+	if not platform() in ["Windows", "Linux"] or not OS.has_feature("template"):
 		return
 	var exe := exe_path()
 	for p in [exe + ".old", new_exe_path(exe)]:
@@ -204,8 +229,8 @@ func install(info: Dictionary) -> void:
 		return
 	var url := String(info.get("url", ""))
 	if url == "":
-		finished.emit(false, _t("The release on GitHub has no Windows file.",
-			"Releasen på GitHub har ingen Windows-fil."))
+		finished.emit(false, _t("The release on GitHub has no file for this system.",
+			"Releasen på GitHub har ingen fil til dette system."))
 		return
 	_asset_name = String(info.get("asset", "")).to_lower()
 	_want_size = int(info.get("size", 0))
@@ -370,11 +395,11 @@ func _unpack(file: String, exe: String, new_path: String) -> Dictionary:
 		if n == want:
 			inner = f
 			break
-		if n.ends_with(".exe") and inner == "":
+		if (n.ends_with(".exe") or n.ends_with(".x86_64")) and inner == "":
 			inner = f
 	if inner == "":
 		zr.close()
-		return {"ok": false, "msg": _t("There is no exe in the zip from GitHub.", "Der er ingen exe i zip-filen fra GitHub.")}
+		return {"ok": false, "msg": _t("There is no game file in the zip from GitHub.", "Der er ingen spilfil i zip-filen fra GitHub.")}
 	var data := zr.read_file(inner)
 	zr.close()
 	DirAccess.remove_absolute(file)
@@ -389,10 +414,16 @@ func _unpack(file: String, exe: String, new_path: String) -> Dictionary:
 	if short:
 		DirAccess.remove_absolute(new_path)
 		return {"ok": false, "msg": _write_error(exe)}
+	if OS.get_name() != "Windows":
+		# Zip files do not store that the file may be run: set rwxr-xr-x, otherwise it cannot start.
+		FileAccess.set_unix_permissions(new_path, 0x1ED)  # 0755
 	return {"ok": true, "path": new_path}
 
 
 static func _write_error(exe: String) -> String:
+	if is_linux():
+		return _t("Could not write to the game folder (%s). Move the game to a folder you can write to, e.g. your home folder.",
+			"Kunne ikke skrive i spilmappen (%s). Flyt spillet til en mappe, du kan skrive i, fx din hjemmemappe.") % exe.get_base_dir()
 	return _t("Could not write to the game folder (%s). Move the game to a folder you can write to, e.g. C:\\Games.",
 		"Kunne ikke skrive i spilmappen (%s). Flyt spillet til en mappe, du kan skrive i, fx C:\\Games.") % exe.get_base_dir()
 

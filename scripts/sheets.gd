@@ -8,12 +8,36 @@ const RESIST_NAMES := ["Fire", "Cold", "Electrical", "Mind", "Disease", "Poison"
 const SPELL_CLASSES := ["Fire", "Cold", "Electrical", "Mind", "Damage", "Element", "Kill", "Charm",
 	"Bind", "Heal", "Movement", "Banish", "Dispell", "Resistant", "Visual", "Magical", "Location",
 	"Protection"]
+const RESIST_DA := ["Ild", "Kulde", "Elektricitet", "Sind", "Sygdom", "Gift", "Magi", "Sten",
+	"Lammelse", "Dræn", "Syre"]
+const SPELL_CLASSES_DA := ["Ild", "Kulde", "Elektricitet", "Sind", "Skade", "Element", "Drab", "Charme",
+	"Binding", "Helbredelse", "Bevægelse", "Forvisning", "Fordrivelse", "Modstand", "Syn", "Magi", "Sted",
+	"Beskyttelse"]
+
+
+## A kind of resistance in the chosen language.
+static func resist_name(i: int) -> String:
+	if i < 0 or i >= RESIST_NAMES.size():
+		return "-"
+	return RESIST_DA[i] if Lang.lang() == "da" else RESIST_NAMES[i]
+
+
+## A school of magic in the chosen language.
+static func school_name(i: int) -> String:
+	if i < 0 or i >= SPELL_CLASSES.size():
+		return "-"
+	return SPELL_CLASSES_DA[i] if Lang.lang() == "da" else SPELL_CLASSES[i]
+
+
 const STAT_EN := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "con": "Constitution",
 	"cha": "Charisma", "dex": "Dexterity"}
 
 var say_fn: Callable
 ## Called after a change, so the screen can update the rest (for example Party Information).
 var changed_fn: Callable
+## The dungeon: let_go_fn(character, companion, attack) -> bool. Not set in town, where a companion
+## can be released without risk and cannot be attacked.
+var let_go_fn: Callable
 ## In the dungeon: used for potions and spells (in combat they are queued for the next round).
 var use_fn: Callable
 ## Called with the bag slot when you pick an item in the Items list (for example the store's sell box).
@@ -154,6 +178,18 @@ func _row(a: String, b: String, col: Color = UI.TEXT) -> void:
 	char_box.add_child(r)
 
 
+## Writes a stat as "18 (+2)", coloured when equipment changes it, with the total in the tooltip.
+func _show_stat(r: Control, v: Label, c: Dictionary, k: String) -> void:
+	v.text = Game.stat_text(c, k)
+	var bonus := Game.gear_bonus(c, k)
+	if bonus != 0:
+		v.add_theme_color_override("font_color", UI.GOOD if bonus > 0 else UI.BAD)
+	r.tooltip_text = Game.stat_detail(c, k)
+	r.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.set_meta("stat", k)
+
+
 func _gap() -> void:
 	var g := Control.new()
 	g.custom_minimum_size.y = 6
@@ -218,7 +254,7 @@ func _tab_stats(c: Dictionary) -> void:
 	_gap()
 	_row("Age", str(c.get("age", 18)))
 	_gap()
-	_row("Spells", "%d/%d" % [c["mp"], Game.max_mp_total(c)])
+	_row("Mana" if Lang.lang() == "da" else "Spells", "%d/%d" % [c["mp"], Game.max_mp_total(c)])
 	_row("Spell Level", str(c["level"]))
 	_gap()
 	_row("Hits", "%d/%d" % [c["hp"], c["max_hp"]], UI.hp_color(c))
@@ -233,12 +269,13 @@ func _tab_stats(c: Dictionary) -> void:
 		var nm := UI.label(String(STAT_EN.get(DB.STATS[i], DB.STATS[i])) if i < DB.STATS.size() else "", 15)
 		nm.custom_minimum_size.x = 110
 		r.add_child(nm)
-		# Like the original (FRMCHAR1): the stat with worn equipment counted.
-		var v := UI.label(str(Game._stat_raw(c, DB.STATS[i])) if i < DB.STATS.size() else "", 15)
-		v.custom_minimum_size.x = 40
+		# The original (FRMCHAR1) only shows the sum; here the natural stat and the equipment's part are shown separately.
+		var v := UI.label("", 15)
+		v.custom_minimum_size.x = 64
 		r.add_child(v)
+		if i < DB.STATS.size():
+			_show_stat(r, v, c, DB.STATS[i])
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
-		st.set_meta("pad_state", true)   # the controller sheet shows the states separately (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(st)
@@ -258,7 +295,7 @@ func _tab_resist(c: Dictionary) -> void:
 	var res: Array = DB.RACES[c["race"]].get("resist", [])
 	for i in RESIST_NAMES.size():
 		var v := Game.resist_of(c, i) if i < 12 else (int(res[i]) if i < res.size() else 0)
-		_row("   " + RESIST_NAMES[i], "%d%%" % v if v > 0 else "-")
+		_row("   " + resist_name(i), "%d%%" % v if v > 0 else "-")
 
 
 func _tab_char(c: Dictionary) -> void:
@@ -270,7 +307,9 @@ func _tab_char(c: Dictionary) -> void:
 	_gap()
 	char_box.add_child(UI.label("Stats", 15))
 	for k in DB.STATS:
-		_row("   " + String(STAT_EN.get(k, k)).left(3), str(Game._stat_raw(c, k)))
+		_row("   " + String(STAT_EN.get(k, k)).left(3), "")
+		var r := char_box.get_child(-1) as Control
+		_show_stat(r, r.get_child(-1) as Label, c, k)
 	_gap()
 	_row("Total Exp.", str(int(c.get("total_xp", c["xp"]))))
 	_row("Total Gold", Game.fmt(int(c["gold"]) + int(c["bank_gold"])))
@@ -634,6 +673,8 @@ func _restore_scroll(l: ItemList, v: float) -> void:
 
 
 func _sel_item() -> Dictionary:
+	if not is_instance_valid(item_list):   # the bag is not shown (Spells or Companions is)
+		return {}
 	var sel := item_list.get_selected_items()
 	if sel.is_empty() or sel[0] >= item_rows.size():
 		return {}
@@ -892,7 +933,7 @@ func _tab_item(id: String) -> void:
 	var rf := int(it.get("resfl", 0))
 	for k in RESIST_NAMES.size():
 		if rf & (1 << k):
-			gifts.append("%s Res" % RESIST_NAMES[k])
+			gifts.append("%s Res" % resist_name(k))
 	for g in gifts:
 		var gl := UI.label("  " + String(g), 15, UI.GOOD)
 		lft.add_child(gl)
@@ -969,7 +1010,7 @@ func _obj_spells(c: Dictionary) -> void:
 	opt.focus_mode = Control.FOCUS_NONE
 	opt.add_item("All")
 	for mc in classes:
-		opt.add_item(SPELL_CLASSES[mc] if mc < SPELL_CLASSES.size() else str(mc))
+		opt.add_item(school_name(mc) if mc < SPELL_CLASSES.size() else str(mc))
 		if mc == spell_class:
 			opt.select(opt.item_count - 1)
 	opt.item_selected.connect(func(i: int):
@@ -1053,7 +1094,7 @@ func _spell_info(quiet := false) -> void:
 	var kind := String(sp.get("type", ""))
 	info_item = ""
 	info_text = "Spell: \"%s\"\nClass: %s\nPoints: %d\nLevel: %d\n\n%s" % [sp["name"],
-		SPELL_CLASSES[mc] if mc >= 0 and mc < SPELL_CLASSES.size() else "-", Game.spell_cost(_cur(), sp),
+		school_name(mc), Game.spell_cost(_cur(), sp),
 		int(sp.get("level", 1)),
 		"COMBAT Spell." if kind in ["dmg_one", "dmg_all", "banish"] else "NON-COMBAT Spell."]
 	tab = "misc"
@@ -1087,6 +1128,24 @@ func _obj_companions(c: Dictionary) -> void:
 
 
 var comp_win: Control
+
+
+## What is known about a companion: [[label, value, is it bad news?], ...]. How much is shown
+## follows how well it is identified. Also used by the controller sheet (PadSheet).
+func companion_facts(m: Dictionary) -> Array:
+	var idl := int(m.get("idl", 0))
+	var dead := _comp_dead(m)
+	var out := [["Name", Game.comp_name(m), false], ["Level", str(int(m.get("glvl", 1))), false],
+		["Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])], dead]]
+	if idl <= 1:
+		out.append(["Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))], false])
+	if idl == 0:
+		out.append(["Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)], false])
+	out.append(["Size", Game.lib_size(m), false])
+	out.append(["Binding", "Free Will" if int(m.get("binding", 0)) == Game.FREE_WILL else Game.bind_describe(m), false])
+	if idl > 0:
+		out.append(["ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)], false])
+	return out
 
 
 ## Info window for a companion: picture, numbers, binding and the library's knowledge.
@@ -1125,21 +1184,8 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var rows := UI.vbox(2)
 	rows.custom_minimum_size.x = 260
 	top.add_child(UI.expand(rows))
-	var idl := int(m.get("idl", 0))
-	rows.add_child(UI.row("Name", Game.comp_name(m)))
-	rows.add_child(UI.row("Level", str(int(m.get("glvl", 1)))))
-	var dead := not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
-	rows.add_child(UI.row("Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])],
-		14, Color(1, 0.4, 0.4) if dead else UI.TEXT))
-	if idl <= 1:
-		rows.add_child(UI.row("Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))]))
-	if idl == 0:
-		rows.add_child(UI.row("Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]))
-	rows.add_child(UI.row("Size", Game.LIB_SIZES[clampi(int(m.get("msize", 2)), 0, 5)]))
-	var b := int(m.get("binding", 0))
-	rows.add_child(UI.row("Binding", "Free Will" if b == Game.FREE_WILL else Game.bind_describe(m)))
-	if idl > 0:
-		rows.add_child(UI.row("ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)]))
+	for f in companion_facts(m):
+		rows.add_child(UI.row(f[0], f[1], 14, Color(1, 0.4, 0.4) if f[2] else UI.TEXT))
 	# The library's page (stats and resistance are shown as you get to know the creature).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1151,20 +1197,32 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var btns := UI.hbox(8)
 	btns.alignment = BoxContainer.ALIGNMENT_END
 	body.add_child(btns)
+	var warn := UI.wrap_label(RELEASE_WARNING, 13)
+	warn.add_theme_color_override("font_color", Color("#a00000"))
+	warn.visible = false
+	body.add_child(warn)
+	body.move_child(warn, btns.get_index())
+	if can_attack(c, m):
+		var att := Button.new()
+		att.text = "Attack"
+		att.focus_mode = Control.FOCUS_NONE
+		att.pressed.connect(func():
+			if att.text == "Attack":
+				att.text = "Really attack?"
+				return
+			_close_companion()
+			let_go(c, m, true))
+		btns.add_child(att)
 	var rel := Button.new()
 	rel.text = "Release"
 	rel.focus_mode = Control.FOCUS_NONE
 	rel.pressed.connect(func():
 		if rel.text == "Release":
 			rel.text = "Really release?"
+			warn.visible = release_risky(m)
 			return
-		c["companions"].erase(m)
-		if say_fn.is_valid():
-			say_fn.call("%s leaves the party." % Game.comp_name(m))
-		# Save right away, so the companion is not back if the game is closed right after.
-		Game.save_game()
 		_close_companion()
-		_changed())
+		let_go(c, m, false))
 	btns.add_child(rel)
 	btns.add_child(UI.button("Close", _close_companion, 90))
 	host.add_child(over)
@@ -1176,6 +1234,35 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 			over.accept_event()
 			_close_companion())
 	over.grab_focus()
+
+
+const RELEASE_WARNING := "WARNING: The companion is bound, so it may turn on you!"
+
+
+func _comp_dead(m: Dictionary) -> bool:
+	return not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
+
+
+func can_attack(c: Dictionary, m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and bool(c.get("alive", true)) and not _comp_dead(m)
+
+
+## Only a bound companion may turn on its owner when it is released, and only in the dungeon.
+func release_risky(m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and not _comp_dead(m) and int(m.get("binding", 0)) > 0
+
+
+## Release or attack a companion (also used by PadSheet).
+func let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
+	if let_go_fn.is_valid():
+		let_go_fn.call(c, m, attack)
+	else:
+		c["companions"].erase(m)
+		if say_fn.is_valid():
+			say_fn.call("%s leaves the party." % Game.comp_name(m))
+		# Save right away, so the companion is not back if the game is closed right after.
+		Game.save_game()
+	_changed()
 
 
 func _close_companion() -> void:

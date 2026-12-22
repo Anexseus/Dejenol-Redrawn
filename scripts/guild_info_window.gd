@@ -98,7 +98,7 @@ func _ready() -> void:
 	text.add_theme_color_override("default_color", Color(0.05, 0.05, 0.05))
 	cols.add_child(text)
 
-	body.add_child(UI.wrap_label(Lang.t("Grå gilder kan ikke optage den valgte race eller alignment. Rødt er krav, du ikke opfylder endnu."), 12, UI.DIM))
+	body.add_child(UI.wrap_label(Lang.t("Grå laug kan ikke optage den valgte race eller det valgte livssyn. Rødt er krav, du ikke opfylder endnu."), 12, UI.DIM))
 	start_race = race
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -143,9 +143,10 @@ static func _en(id: String) -> String:
 
 
 static func _describe(topic: String, en: String, blurbs: Dictionary) -> String:
-	var t := HelpText.section(topic, en)
+	# The original help file is English, so Danish always uses our own short description.
+	var t := "" if Lang.lang() == "da" else HelpText.section(topic, en)
 	if t == "":
-		t = String(blurbs.get(en, ""))
+		t = Lang.msg(String(blurbs.get(en, "")))
 	return t
 
 
@@ -205,10 +206,10 @@ func _show(g: String) -> void:
 	var al := []
 	for a in ["good", "neutral", "evil"]:
 		if Game.guild_allows_align(g, a):
-			al.append(("[u]%s[/u]" if a == align else "%s") % a.capitalize())
+			al.append(("[u]%s[/u]" if a == align else "%s") % Lang.msg(a.capitalize()))
 	t += ", ".join(al)
 	if not Game.guild_allows_align(g, align):
-		t += "  [color=%s](not %s)[/color]" % [bad, align.capitalize()]
+		t += "  [color=%s](not %s)[/color]" % [bad, Lang.msg(align.capitalize())]
 	t += "\n\n"
 
 	# Spells
@@ -229,10 +230,10 @@ func _show(g: String) -> void:
 		for r in rows:
 			var sp: Dictionary = DB.SPELLS[r[1]]
 			var mc := int(sp.get("mclass", -1))
-			var cls: String = Sheets.SPELL_CLASSES[mc] if mc >= 0 and mc < Sheets.SPELL_CLASSES.size() else "-"
+			var cls: String = Sheets.school_name(mc)
 			t += "[cell]%d[/cell][cell]%s[/cell][cell]   %s[/cell]" % [r[0], sp["name"], cls]
 		t += "[/table]\n"
-	text.text = t
+	text.text = Lang.msg(t)
 	text.scroll_to_line(0)
 
 
@@ -262,12 +263,12 @@ func _show_race(r: String) -> void:
 	var rs := []
 	for i in mini(res.size(), Sheets.RESIST_NAMES.size()):
 		if int(res[i]) > 0:
-			rs.append("%s %d%%" % [Sheets.RESIST_NAMES[i], int(res[i])])
+			rs.append("%s %d%%" % [Sheets.resist_name(i), int(res[i])])
 	t += "[b]Resistances[/b]\n%s\n\n" % (", ".join(rs) if not rs.is_empty() else "None")
 	var gs := []
 	for g in DB.GUILD_ORDER:
 		if Game.guild_allows_race(g, r):
 			gs.append(String(DB.GUILDS[g]["name"]))
 	t += "[b]Guilds[/b]\n%s\n" % ", ".join(gs)
-	text.text = t
+	text.text = Lang.msg(t)
 	text.scroll_to_line(0)

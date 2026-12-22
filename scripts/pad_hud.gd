@@ -63,8 +63,29 @@ static func chip() -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
-## Controller button as a small coloured mark (A green, B red, X blue, Y yellow, the rest grey).
+## Buttons with their own picture (own_art/ui/pad/btn_<name>.png, the letters are painted in).
+const BTN := {"A": "btn_a", "B": "btn_b", "X": "btn_x", "Y": "btn_y", "LB": "btn_lb", "RB": "btn_rb",
+	"LT": "btn_lt", "RT": "btn_rt", "LS": "btn_ls", "RS": "btn_rs", "L3": "btn_l3", "R3": "btn_r3",
+	"VIEW": "btn_view", "MENU": "btn_menu", "SHARE": "btn_share", "HOME": "btn_home", "DPAD": "btn_dpad",
+	"◀▶": "btn_dpad_lr", "▲▼": "btn_dpad_ud", "▲": "btn_dpad_up", "▼": "btn_dpad_down",
+	"◀": "btn_dpad_left", "▶": "btn_dpad_right"}
+
+## Controller button as a small mark. If the button has its own picture, it is used; otherwise a gem
+## or iron plate with the letters on top (A green, B red, X blue, Y yellow, the rest grey).
 static func glyph(key: String, size: int = 15) -> Control:
+	var bt := tex(BTN[key]) if BTN.has(key) else null
+	if bt != null:
+		var br := TextureRect.new()
+		br.texture = bt
+		br.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		br.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# The pictures are cropped tight; 0.85 gives the same visible size as the old gems.
+		var bh := roundf((size + 12) * 0.85)
+		br.custom_minimum_size = Vector2(roundf(bh * bt.get_width() / float(bt.get_height())), bh)
+		br.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		br.tooltip_text = key
+		return br
 	var gems := {"A": "gem_green", "B": "gem_red", "X": "gem_blue", "Y": "gem_yellow"}
 	var tex_name := String(gems.get(key, "gem_grey" if key.length() <= 2 and not key in ["LB", "RB", "LT", "RT"] else "plate_wide"))
 	var tex := tex(tex_name)
@@ -103,6 +124,94 @@ static func glyph(key: String, size: int = 15) -> Control:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return p
+
+## Keyboard key as a small mark (the immersive dungeon with mouse and keyboard): dark key with a light edge.
+static func key_glyph(key: String, size: int = 15) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.07, 0.04, 0.92)
+	sb.border_color = Color(0.72, 0.58, 0.34)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(size + 10, size + 10)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UI.label(key, size if key.length() <= 2 else size - 3, Color(1.0, 0.9, 0.68))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	p.add_child(l)
+	return p
+
+
+## The button list with keyboard keys: each line can also be clicked with the mouse ([key, text, Callable]).
+static func fill_key_prompts(box: VBoxContainer, list: Array) -> void:
+	UI.clear(box)
+	for e in list:
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		var hov := StyleBoxFlat.new()
+		hov.bg_color = Color(0.3, 0.2, 0.08, 0.55)
+		hov.set_corner_radius_all(6)
+		for st in ["normal", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", hov)
+		var row := UI.hbox(6)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := UI.label(String(e[1]), 15, TEXT)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 5)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+		for k in String(e[0]).split(" "):
+			row.add_child(key_glyph(k, 14))
+		b.add_child(row)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.custom_minimum_size = Vector2(0, 28)
+		row.minimum_size_changed.connect(func(): b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8)
+		b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8
+		if e.size() > 2 and (e[2] as Callable).is_valid():
+			b.pressed.connect(e[2])
+		box.add_child(b)
+
+
+## The strip's end as a clickable button with a key (the immersive dungeon): for example "◀ Previous" (Shift+N).
+static func side_button(key: String, text: String, cb: Callable) -> Control:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "pressed", "focus", "hover"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var v := UI.vbox(2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := key_glyph(key, 13)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	var l := UI.label(text, 12, DIM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.custom_minimum_size = v.get_combined_minimum_size()
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.mouse_entered.connect(func(): l.add_theme_color_override("font_color", TEXT))
+	b.mouse_exited.connect(func(): l.add_theme_color_override("font_color", DIM))
+	b.pressed.connect(cb)
+	return b
+
 
 static func side(key: String, text: String) -> Control:
 	var v := UI.vbox(2)
@@ -191,11 +300,11 @@ static func card(c: Dictionary, sel: bool, line: String, line_col: Color, on_pic
 	sl.clip_text = true
 	col.add_child(sl)
 	col.add_child(bar(float(c["hp"]) / maxf(1.0, float(c["max_hp"])), Color(0.78, 0.25, 0.17),
-		"HP %d / %d" % [int(c["hp"]), int(c["max_hp"])]))
+		Lang.t("Liv %d / %d") % [int(c["hp"]), int(c["max_hp"])]))
 	var mmax := Game.max_mp_total(c)
 	if mmax > 0:
 		col.add_child(bar(float(c["mp"]) / float(mmax), Color(0.24, 0.48, 0.84),
-			"MP %d / %d" % [int(c["mp"]), mmax]))
+			Lang.t("Mana %d / %d") % [int(c["mp"]), mmax]))
 	if c["alive"]:
 		col.add_child(xp_bar(float(lv[1]), lv[2]))
 	return card
@@ -206,7 +315,7 @@ static func level_state(c: Dictionary) -> Array:
 	if not c.get("alive", true):
 		return ["", 0.0, DIM]
 	if Game.is_pinned(c):
-		return [Lang.t("Pinned"), 1.0, Color(0.85, 0.5, 1.0)]
+		return [Lang.t("Låst fast"), 1.0, Color(0.85, 0.5, 1.0)]
 	if Game.can_train(c):
 		return [Lang.t("Kan stige"), 1.0, Color(0.45, 0.95, 0.4)]
 	var l := int(c["level"])
@@ -332,7 +441,8 @@ static func fill_prompts(box: VBoxContainer, list: Array) -> void:
 
 
 ## The party strip at the bottom (share of the screen's height). The cards are put in the returned HBox.
-static func strip(parent: Control, frac: float) -> HBoxContainer:
+## prev_cb/next_cb: the immersive dungeon with mouse and keyboard; the ends become clickable buttons with keys.
+static func strip(parent: Control, frac: float, prev_cb: Callable = Callable(), next_cb: Callable = Callable()) -> HBoxContainer:
 	var s := PanelContainer.new()
 	var st := tex("strip_bg")
 	var holder: Control = s
@@ -380,11 +490,12 @@ static func strip(parent: Control, frac: float) -> HBoxContainer:
 	# Air between the cards and the iron clasps at the ends, so four cards do not cover the clasps.
 	var srow := UI.hbox(58 if holder is MarginContainer else 10)
 	holder.add_child(srow)
-	srow.add_child(side("LT", "Prev"))
+	var kb := prev_cb.is_valid()
+	srow.add_child(side_button("⇧N", "Prev", prev_cb) if kb else side("LT", "Prev"))
 	var cards := UI.hbox(8)
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	srow.add_child(cards)
-	srow.add_child(side("RT", "Next"))
+	srow.add_child(side_button("N", "Next", next_cb) if kb else side("RT", "Next"))
 	return cards
 
 
@@ -408,7 +519,7 @@ static func center_cards(cards: HBoxContainer) -> void:
 ## The card's line outside combat: hit points and magic.
 static func hp_line(c: Dictionary) -> String:
 	var mmax := Game.max_mp_total(c)
-	return "HP %d/%d" % [c["hp"], c["max_hp"]] + (" · MP %d/%d" % [c["mp"], mmax] if mmax > 0 else "")
+	return Lang.t("Liv %d/%d") % [c["hp"], c["max_hp"]] + (Lang.t(" · mana %d/%d") % [c["mp"], mmax] if mmax > 0 else "")
 
 
 static var _cut_cache := {}
@@ -536,12 +647,12 @@ static func style_dialog(d: AcceptDialog) -> void:
 			b.add_theme_color_override(cn, TEXT)
 		b.add_theme_font_size_override("font_size", 16)
 		b.custom_minimum_size = Vector2(120, 40)
-		var g := glyph(String(e[1]), 13)
+		var g := glyph(String(e[1]), 11)
 		var gh := g.custom_minimum_size.y
 		g.anchor_top = 0.5
 		g.anchor_bottom = 0.5
-		g.offset_left = 12
-		g.offset_right = 12 + gh
+		g.offset_left = 16
+		g.offset_right = 16 + gh
 		g.offset_top = -gh / 2.0
 		g.offset_bottom = gh / 2.0
 		g.set_meta("pad_glyph", true)

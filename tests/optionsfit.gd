@@ -2,7 +2,9 @@ extends SceneTree
 ## Both Options windows (the main menu and inside the game) must fit on the screen at the game's
 ## base size (1422×800), so the OK button can always be reached, in English and in Danish. The group
 ## "Original Bugs" must have all eight fixes in both windows, off by default, and
-## a checkmark must turn the setting on and save it.
+## a checkmark must turn the setting on and save it. The windows have tabs like the controller's
+## Options (Sound, Display, Game, Original Bugs, Other; the main menu also Mordor data), and each tab
+## must fit on the screen.
 var fails := 0
 const FIXES := ["Fix: Monster Defense", "Fix: Chest Trap Resistance", "Fix: Monster Spell Damage",
 	"Fix: Thief's Reach", "Fix: Companion Spells", "Fix: Companion Stoning", "Fix: Monster Class Odds",
@@ -43,6 +45,26 @@ func _all_fixes(n: Node, vis: Rect2, where: String) -> void:
 	_ok(missing.is_empty(), "%s: alle otte rettelser findes (%s)" % [where, ", ".join(missing)])
 	_ok(outside.is_empty(), "%s: alle rettelser er på skærmen (%s)" % [where, ", ".join(outside)])
 	_ok(no_tip.is_empty(), "%s: alle rettelser har en forklaring (%s)" % [where, ", ".join(no_tip)])
+## Each tab is shown by itself, and OK is on the screen on all tabs. Ends on Original Bugs.
+func _tabs(tabs, n: Node, vis: Rect2, where: String, want: Array) -> void:
+	_ok(tabs != null, "%s: vinduet har faner" % where)
+	if tabs == null:
+		return
+	_ok(tabs.ids() == want, "%s: fanerne er %s (%s)" % [where, want, tabs.ids()])
+	var bad := []
+	for id in tabs.ids():
+		tabs.select(id)
+		await _wait(2)
+		var shown := 0
+		for p in tabs.holder.get_children():
+			if (p as Control).visible:
+				shown += 1
+		var ok := _find_ok(n)
+		if shown != 1 or ok == null or not vis.encloses(ok.get_global_rect()):
+			bad.append(id)
+	_ok(bad.is_empty(), "%s: én side ad gangen, og OK er på skærmen (%s)" % [where, ", ".join(bad)])
+	tabs.select("bugs")
+	await _wait(2)
 func _run() -> void:
 	var L = load("res://scripts/lang.gd")
 	var D = load("res://scripts/display.gd")
@@ -66,6 +88,8 @@ func _run() -> void:
 		await _wait(5)
 		var ok := _find_ok(t.dbox.get_parent().get_parent())
 		_ok(ok != null and vis.encloses(ok.get_global_rect()), "hovedmenuen (%s): OK er på skærmen" % lang)
+		await _tabs(t.opt_tabs, t.dbox.get_parent().get_parent(), vis, "hovedmenuen (%s)" % lang,
+			["sound", "display", "play", "bugs", "other", "data"])
 		_all_fixes(t.dbox, vis, "hovedmenuen (%s)" % lang)
 		t._close()
 		var host := Control.new()
@@ -75,6 +99,7 @@ func _run() -> void:
 		await _wait(5)
 		ok = _find_ok(d)
 		_ok(ok != null and vis.encloses(ok.get_global_rect()), "i spillet (%s): OK er på skærmen" % lang)
+		await _tabs(d.tabs, d, vis, "i spillet (%s)" % lang, ["sound", "display", "play", "bugs", "other"])
 		_all_fixes(d, vis, "i spillet (%s)" % lang)
 		if lang == "en":
 			# A checkmark turns the setting on (and off again), and it is saved.

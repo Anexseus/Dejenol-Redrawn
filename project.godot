@@ -31,6 +31,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
+Media="*res://scripts/media_pack.gd"
 DB="*res://scripts/db.gd"
 Game="*res://scripts/game.gd"
 Sound="*res://scripts/sound.gd"
@@ -47,6 +48,10 @@ window/size/viewport_height=800
 window/size/mode=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/media_split/plugin.cfg")
 
 [gui]
 

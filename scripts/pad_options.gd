@@ -10,7 +10,8 @@ extends Control
 ##   modern: Callable(on)         switches Modern UI (the screen is rebuilt)
 ##   redraw: Callable()           redraws lists after an icon choice
 ##   title: bool                  the main menu: updates, log folder and Mordor data
-##   check_now: Callable()        check for updates
+##   check_now: Callable()        tjek for opdatering
+##   update: Callable()           opens the update window, when a newer version was found
 ##   upd_status: Callable() -> String
 ##   data_status: Callable() -> String
 ##   classic: Callable()          open the ordinary window (for example to pick folders with the mouse)
@@ -126,7 +127,7 @@ func pad_rows(tab: String) -> Array:
 				Sound.set_sfx_volume(v)
 				Sound.play("HIT")))
 			out.append(_toggle(Lang.t("Lydeffekter"), Sound.sfx_on, func(on: bool): Sound.set_sfx(on)))
-			out.append(_toggle(Lang.t("HELP-lyd"), Sound.help_on, func(on: bool): Sound.set_help(on)))
+			out.append(_toggle(Lang.t("Hjælpelyd"), Sound.help_on, func(on: bool): Sound.set_help(on)))
 			out.append(_toggle(Lang.t("Beskedlyd"), Sound.message_on, func(on: bool): Sound.set_message(on)))
 		"display":
 			var labels := []
@@ -157,6 +158,15 @@ func pad_rows(tab: String) -> Array:
 				func(i: int): Display.set_pad_layout(String(Display.PAD_LAYOUTS[i][0])),
 				("Auto: skærmen skifter til controller-layoutet, når du trykker på controlleren,\nog tilbage, når du bruger musen eller tastaturet." if da
 				else "Auto: the screen switches to the controller layout when you press the controller,\nand back when you use the mouse or keyboard.")))
+			var gl := []
+			var gc := 0
+			for i in Display.PAD_GUIDES.size():
+				gl.append(String(Display.PAD_GUIDES[i][2 if da else 1]))
+				if String(Display.PAD_GUIDES[i][0]) == Display.pad_guide:
+					gc = i
+			out.append(_choice("Knapguide" if da else "Button Guide", gl, gc,
+				func(i: int): Display.set_pad_guide(String(Display.PAD_GUIDES[i][0])),
+				Display.PAD_GUIDE_TIP_DA if da else Display.PAD_GUIDE_TIP))
 			var rd: Callable = ctx.get("redraw", Callable())
 			out.append(_toggle(tr("Own Pictures (not Mordor II)"), Display.own_pics, func(on: bool):
 				Display.set_own_pics(on)
@@ -202,7 +212,9 @@ func pad_rows(tab: String) -> Array:
 			var lr := _choice(Lang.t("Sprog / Language"), ["English", "Dansk"], 1 if da else 0,
 				func(i: int):
 					if lcb.is_valid() and i != (1 if Lang.lang() == "da" else 0):
-						lcb.call(i),
+						# Deferred until after input handling: the language change rebuilds the screen and
+						# removes this window while it is still in the middle of its own _input.
+						lcb.call_deferred(i),
 				"" if lcb.is_valid() else Lang.t("Sproget kan skiftes i byen."))
 			if not lcb.is_valid():
 				lr.erase("adjust")
@@ -217,7 +229,12 @@ func pad_rows(tab: String) -> Array:
 			if bool(ctx.get("title", false)):
 				var cn: Callable = ctx.get("check_now", Callable())
 				var us: Callable = ctx.get("upd_status", Callable())
-				out.append({"text": Updater._t("Check Now", "Tjek nu"), "key": "upd", "act": cn,
+				# A newer version was found: the same row now opens the update window.
+				var newer := bool(Updater.last_info.get("newer", false))
+				if newer:
+					cn = ctx.get("update", Callable())
+				out.append({"text": Updater._t("Update…", "Opdatér…") if newer else Updater._t("Check Now", "Tjek nu"),
+					"key": "upd", "act": cn,
 					"info": String(us.call()) if us.is_valid() else ""})
 				out.append(_toggle(Updater._t("Check at Start", "Tjek ved start"), Display.check_updates,
 					func(on: bool): Display.set_check_updates(on)))
@@ -228,7 +245,7 @@ func pad_rows(tab: String) -> Array:
 				var cl: Callable = ctx.get("classic", Callable())
 				out.append({"text": Lang.t("Mordor-data og billeder…"), "key": "data", "act": cl,
 					"info": (String(ds.call()) + "\n\n" if ds.is_valid() else "")
-						+ Lang.t("Mapper og installationsfiler vælges med musen i det almindelige Options-vindue. Tryk A for at åbne det.")})
+						+ Lang.t("Mapper og installationsfiler vælges med musen i det almindelige vindue med indstillinger. Tryk A for at åbne det.")})
 	return out
 
 

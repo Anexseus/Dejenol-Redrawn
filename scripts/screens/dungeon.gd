@@ -122,7 +122,9 @@ func _ready() -> void:
 			log_label.append_text(_log_look(String(t)) + "\n")
 	if start_msg != "":
 		msg(start_msg)
-	if pad_mode and (not keep_log or _log_hist.size() <= 1):
+	if immersive and (not keep_log or _log_hist.size() <= 1):
+		msg(Lang.t("[color=#a09070]Immersive: W/S = frem/tilbage, A/D = drej, Q/E = sidelæns, C = karakter, B = taske, X = besværgelser, M = kort, N = næste karakter, V = vinduer, Esc = indstillinger.[/color]"))
+	elif pad_mode and (not keep_log or _log_hist.size() <= 1):
 		msg(Lang.t("[color=#a09070]Controller: D-pad = gå og drej, LB/RB = sidelæns, A = handling, X = besværgelser, venstre pind = buffer-hjulet, L3 = karakter og taske.[/color]"))
 	elif not keep_log or _log_hist.size() <= 1:
 		msg(Lang.t("[color=#606060]Styring: W/S eller pile = frem/tilbage, A/D = drej, Q/E = sidelæns, ")
@@ -134,7 +136,7 @@ func _ready() -> void:
 		room_key = String(cc["room_key"])
 		in_combat = true
 		chest_panel.visible = false
-		hint_label.text = ""
+		_clear_hint()
 		combat.get_parent().get_node("Idle").visible = false
 		combat.call("resume", cc["snap"])
 		if compact:
@@ -469,6 +471,14 @@ func _update_idle_warn(delta: float) -> void:
 			if Game.party[i]["alive"] and String(combat.call("mode_of", i)) == "fight":
 				show = false
 				break
+	var unarmed := Game.party_unarmed(combat.get("orders"))
+	if combat.visible and bool(combat.get("hostile")) and not bool(combat.get("paused")) and unarmed:
+		show = true   # Fight does nothing without a weapon
+	if show:
+		var txt0 := NO_WEAPON if unarmed else ("You are not attacking!\nPress A to fight." if pad_mode
+			else "You are not attacking!\nPress F to fight.")
+		if idle_warn.text != txt0:
+			idle_warn.text = txt0
 	if show != idle_warn.visible:
 		idle_warn.visible = show
 		_warn_t = 0.0
@@ -486,6 +496,9 @@ func _update_idle_warn(delta: float) -> void:
 		if join_note.text != txt:
 			join_note.text = txt
 	join_note.visible = jshow
+
+
+const NO_WEAPON := "You have no weapon!\nEquip one, or buy one in the General Store."
 
 
 ## Shows the 3D picture once the SubViewport has drawn a few frames at its final size.
@@ -537,6 +550,7 @@ func _process(delta: float) -> void:
 	_sync_compact()
 	_update_idle_warn(delta)
 	_pad_move(delta)
+	_pad_guide_tick(delta)
 	_hide_stairs_if_inside()
 	if torch_light == null:
 		return
@@ -547,7 +561,7 @@ func _process(delta: float) -> void:
 ## If the camera stands inside a staircase up (when you turn your back to it), the steps are hidden,
 ## so you do not see them from the inside.
 func _hide_stairs_if_inside() -> void:
-	if _stairs_mi == null or camera == null:
+	if _stairs_mi == null or camera == null or not camera.is_inside_tree():
 		return
 	# The square the camera stands in right now (also in the middle of a step), not the square you are heading to.
 	var cp := camera.global_position
@@ -899,7 +913,9 @@ func _add_boss_marker(p: Vector2i) -> void:
 
 func _build_hud() -> void:
 	pad_mode = UI.pad_ui
-	if pad_mode:
+	immersive = not pad_mode and Display.modern and Display.immersive
+	full_view = pad_mode or immersive
+	if full_view:
 		_build_pad_hud()
 		return
 	add_child(UI.desktop())
@@ -921,6 +937,7 @@ func _build_hud() -> void:
 		return "You cannot trade items during combat!" if in_combat else ""
 	sheets.changed_fn = _sheet_changed
 	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
 	add_child(sheets)
 	sheets.build()
 	UI.place(sheets.char_win, 0.0, 0.0, 0.25, 0.62)
@@ -1231,6 +1248,7 @@ func _build_view(view_frame: Control) -> void:
 	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	idle_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # the 3D view may be small
 	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	idle_warn.visible = false
 	view_frame.add_child(idle_warn)
@@ -1259,6 +1277,10 @@ var pad_hint: PanelContainer
 var pad_sheet := false
 var pad_sheet_ui: PadSheet
 var pad_mode := false   # this screen is built with the controller layout
+## The immersive dungeon with mouse and keyboard (Display.immersive, Modern UI only): the same full picture and
+## cards at the bottom as the controller layout, but keys and clicks instead of controller buttons.
+var immersive := false
+var full_view := false   # pad_mode or immersive: 3D over the whole screen, the party as cards
 
 
 ## Controller: a window (UI.window) in the controller's dark frame with a gold title instead of
@@ -1295,7 +1317,6 @@ func _build_pad_hud() -> void:
 	view_frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	desk.add_child(view_frame)
 	_build_view(view_frame)
-	idle_warn.text = "You are not attacking!\nPress A to fight."
 
 	# Combat and the chest: the list at the top of the picture, the buttons at the bottom in the middle.
 	var mon_frame := PanelContainer.new()
@@ -1341,7 +1362,12 @@ func _build_pad_hud() -> void:
 	view_frame.add_child(bottom)
 	(combat.get("footer") as Control).reparent(bottom)
 	# The combat buttons (Fight (F) etc.) are hidden: A, Y, B and LT do the same, and it says so at the bottom right.
-	(combat.get("buttons") as HFlowContainer).visible = false
+	# With mouse and keyboard they stay, so you can click them.
+	var cbtns := combat.get("buttons") as HFlowContainer
+	cbtns.visible = immersive
+	if immersive:
+		cbtns.alignment = FlowContainer.ALIGNMENT_CENTER
+		cbtns.reparent(bottom)
 	chest_panel.reparent(view_frame)
 	chest_panel.anchor_left = 0.28
 	chest_panel.anchor_right = 0.72
@@ -1406,7 +1432,8 @@ func _build_pad_hud() -> void:
 	log_label.offset_right = 470
 	log_label.offset_top = -150
 	log_label.offset_bottom = -8
-	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# With the mouse the log can be scrolled with the wheel.
+	log_label.mouse_filter = Control.MOUSE_FILTER_PASS if immersive else Control.MOUSE_FILTER_IGNORE
 	log_label.add_theme_font_size_override("normal_font_size", 15)
 	log_label.add_theme_color_override("default_color", Color(0.95, 0.9, 0.8))
 	log_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1430,8 +1457,13 @@ func _build_pad_hud() -> void:
 	view_frame.add_child(pad_prompts)
 
 	# The party strip.
-	pad_party = PadHud.strip(desk, PAD_STRIP)
+	pad_party = PadHud.strip(desk, PAD_STRIP, _prev_char if immersive else Callable(),
+		_next_char if immersive else Callable())
 	party_box = UI.vbox(0)   # not used here, but other parts clear it
+	if immersive:
+		_build_immersive_sheets()
+		_pad_update_prompts()
+		return
 
 	# Character sheet and bag (L3): the same windows as in the normal layout, in the middle of the screen.
 	sheets = Sheets.new()
@@ -1440,6 +1472,7 @@ func _build_pad_hud() -> void:
 		return "You cannot trade items during combat!" if in_combat else ""
 	sheets.changed_fn = _sheet_changed
 	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
 	add_child(sheets)
 	sheets.build()
 	# The sheet in the controller's own design: tabs, portrait cards, list and details (PadSheet).
@@ -1450,9 +1483,115 @@ func _build_pad_hud() -> void:
 	_pad_update_prompts()
 
 
+## Immersive with mouse and keyboard: the character sheet and the bag are the normal windows (Sheets), which
+## can be moved and dragged larger. They are hidden until you press C or B (or click).
+func _build_immersive_sheets() -> void:
+	sheets = Sheets.new()
+	sheets.say_fn = msg
+	sheets.give_check = func() -> String:
+		return "You cannot trade items during combat!" if in_combat else ""
+	sheets.changed_fn = _sheet_changed
+	sheets.use_fn = _use_entry
+	sheets.let_go_fn = _companion_let_go
+	add_child(sheets)
+	sheets.build()
+	UI.place(sheets.char_win, 0.01, 0.02, 0.27, 1.0 - PAD_STRIP - 0.02)
+	WinLayout.manage(sheets.char_win, "dungeon_immersive", "char")
+	desk.add_child(sheets.char_win)
+	UI.place(sheets.obj_win, 0.73, 0.30, 0.99, 1.0 - PAD_STRIP - 0.02)
+	WinLayout.manage(sheets.obj_win, "dungeon_immersive", "objects")
+	desk.add_child(sheets.obj_win)
+	for w in [sheets.char_win, sheets.obj_win]:
+		w.visible = false
+		_close_x(w)
+
+
+## Small ✕ in the window's title bar that hides the window (immersive).
+func _close_x(w: PanelContainer) -> void:
+	var title_bar: Control = w.get_child(0).get_child(0)
+	var x := _mini_btn("✕", func():
+		w.visible = false
+		_pad_update_prompts())
+	x.size_flags_horizontal = Control.SIZE_SHRINK_END
+	x.tooltip_text = Lang.t("Luk (Esc)")
+	title_bar.add_child(x)
+
+
+## C: character sheet in/out.
+func _imm_toggle_char() -> void:
+	if sheets == null:
+		return
+	sheets.char_win.visible = not sheets.char_win.visible
+	if sheets.char_win.visible:
+		sheets.refresh()
+	_pad_update_prompts()
+
+
+## B / I: the bag (Objects & Spells, the items tab) in/out.
+func _imm_toggle_bag() -> void:
+	if sheets == null:
+		return
+	var show := not sheets.obj_win.visible
+	sheets.obj_win.visible = show
+	if show:
+		sheets.call("_set_otab", "items")
+		sheets.refresh()
+	_pad_update_prompts()
+
+
+## Esc in immersive: close the open windows first; otherwise Game Options.
+func _imm_escape() -> void:
+	if sheets != null and (sheets.char_win.visible or sheets.obj_win.visible):
+		sheets.char_win.visible = false
+		sheets.obj_win.visible = false
+		_pad_update_prompts()
+		return
+	_open_options()
+
+
+## V: switch between immersive and the windows (Modern UI only). The fight continues (relayout).
+func _toggle_immersive() -> void:
+	_immersive_set(not Display.immersive)
+
+
+func _immersive_set(on: bool) -> void:
+	if Display.immersive != on:
+		Display.set_immersive(on)
+	if immersive != (on and Display.modern and not pad_mode):
+		relayout()
+
+
+## The immersive keys: C character, B/I bag, X Cast/Use, M big map, Esc close/settings.
+## true = the key is used. If another window is open (Cast menu, Options), it gets the keys.
+func _imm_key(k: InputEventKey) -> bool:
+	if k.ctrl_pressed or k.alt_pressed or k.shift_pressed:
+		return false
+	var o := _overlay()
+	if k.keycode == KEY_X and (o == null or o is CastMenu):
+		_spell_button()
+		return true
+	if o != null:
+		return false
+	match k.keycode:
+		KEY_C:
+			_imm_toggle_char()
+		KEY_B, KEY_I:
+			_imm_toggle_bag()
+		KEY_M:
+			_toggle_big_map()
+		KEY_ESCAPE:
+			_imm_escape()
+		_:
+			return false
+	return true
+
+
 ## The buttons at the bottom right, by what is happening right now.
 func _pad_update_prompts() -> void:
 	if pad_prompts == null:
+		return
+	if immersive:
+		_imm_update_prompts()
 		return
 	var list: Array
 	if pad_sheet:
@@ -1464,7 +1603,67 @@ func _pad_update_prompts() -> void:
 	else:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
 			["R3", "Join"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+	if list != _guide_list:
+		# Something new (combat, chest, the sheet): the guide comes up right away.
+		_guide_list = list
+		_guide_quiet = GUIDE_WAIT
 	PadHud.fill_prompts(pad_prompts, list)
+
+
+## Immersive: keys and clickable lines at the bottom right.
+func _imm_update_prompts() -> void:
+	var list: Array
+	if in_combat:
+		# Fight (F), Defend (G) and Stop (Space) are the fight's own buttons in the bottom middle.
+		list = [["X", "Cast / Use…", _spell_button], ["1-4", "Target group", Callable()]]
+		if not (combat.get("join_offer") as Array).is_empty():
+			list.push_front(["J", "Accept join", func():
+				combat.call("accept_join")
+				_pad_update_prompts()])
+	else:
+		list = [["X", "Cast / Use…", _spell_button], ["P", "Pick up", _pickup], ["J", "Join", _ask_join]]
+	var cw := sheets != null and sheets.char_win.visible
+	var bw := sheets != null and sheets.obj_win.visible
+	list.append(["C", "Close character" if cw else "Character", _imm_toggle_char])
+	list.append(["B", "Close bag" if bw else "Bag", _imm_toggle_bag])
+	list.append(["M", "Big map", _toggle_big_map])
+	list.append(["Esc", "Game Options", _imm_escape])
+	if not in_combat:
+		list.append(["V", "Windowed view", _toggle_immersive])
+	PadHud.fill_key_prompts(pad_prompts, list)
+
+## The button guide fades out while the party walks or turns, and back in after GUIDE_WAIT seconds
+## of calm (Display.pad_guide "auto"). "always" = always shown, "off" = never.
+const GUIDE_WAIT := 2.0
+var _guide_quiet := GUIDE_WAIT
+var _guide_list: Array = []
+
+
+func _pad_guide_tick(delta: float) -> void:
+	# Immersive with mouse and keyboard: the key list can be clicked and is always shown.
+	if pad_prompts == null or immersive:
+		return
+	var target := 1.0
+	match Display.pad_guide:
+		"off":
+			target = 0.0
+		"auto":
+			if moving:
+				_guide_quiet = 0.0
+			else:
+				_guide_quiet += delta
+			target = 1.0 if _guide_quiet >= GUIDE_WAIT else 0.0
+	var a := pad_prompts.modulate.a
+	# Quickly out (0.15 s), calmly in (0.4 s).
+	pad_prompts.modulate.a = move_toward(a, target, delta * (7.0 if target < a else 2.5))
+
+
+## Clear the hint (combat begins). In the controller layout the chip must go too, otherwise an empty
+## box stays below the monsters, for example when the fight starts on a square with a chest ("A: open the chest").
+func _clear_hint() -> void:
+	hint_label.text = ""
+	if pad_hint != null:
+		pad_hint.visible = false
 
 
 ## What A (or Y) does on this square, in the controller's words.
@@ -1473,14 +1672,14 @@ func _pad_hint_text() -> String:
 	var bodies := Game.bodies_at(Game.depth, p)
 	if not bodies.is_empty():
 		return Lang.t("Y: saml op (%s)") % ", ".join(bodies)
+	if _pad_chest_first():
+		return Lang.t("A: kast Åbningsformular") if _pad_can_unlock() else Lang.t("A: åbn kisten")
 	if level["up"].has(p):
 		return Lang.t("A: gå op%s") % (Lang.t(" til byen") if Game.depth == 1 else "")
 	if level["down"].has(p):
 		return Lang.t("A: gå ned")
 	if Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
 		return Lang.t("A: tag faldskakten")
-	if _chest_here():
-		return Lang.t("A: åbn kisten")
 	if _carrying() != "":
 		return Lang.t("Y: læg %s fra") % _carrying()
 	return ""
@@ -1501,9 +1700,18 @@ func _refresh_pad_party() -> void:
 		if in_combat and c["alive"]:
 			line = _pad_order_text(i)
 			lc = Color(1.0, 0.48, 0.36) if line == Lang.t("Ingen ordre!") else Color(0.62, 0.85, 0.54)
-		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, _pick_char.bind(i)))
+		# Immersive: a click on the selected character opens the character sheet.
+		var pick: Callable = _card_click.bind(i) if immersive else _pick_char.bind(i)
+		pad_party.add_child(PadHud.card(c, i == Game.active, line, lc, pick))
 	PadHud.center_cards(pad_party)
 	_pad_update_prompts()
+
+
+func _card_click(i: int) -> void:
+	if i == Game.active:
+		_imm_toggle_char()
+	else:
+		_pick_char(i)
 
 
 func _pad_order_text(i: int) -> String:
@@ -1764,7 +1972,7 @@ func msg_quiet(text: String) -> void:
 ## The controller layout has the log directly on the 3D picture: the dark colours (made for the light
 ## window) become light, so they can be read.
 func _log_look(t: String) -> String:
-	if pad_mode:
+	if full_view:
 		for k in PAD_LOG_COLS:
 			t = t.replace(k, String(PAD_LOG_COLS[k]))
 	return t
@@ -1782,7 +1990,7 @@ func _log_add(t: String) -> void:
 
 
 func _refresh_party() -> void:
-	if pad_mode:
+	if full_view:
 		_refresh_pad_party()
 		return
 	_update_classic()
@@ -1794,7 +2002,7 @@ func _refresh_party() -> void:
 	UI.clear(party_box)
 	var head := UI.hbox(4)
 	party_box.add_child(head)
-	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Spells", 46], ["Status", 62], ["Option", 52]]:
+	for h in [["Name", 0], ["Exp", 42], ["Hits", 62], ["Mana" if Lang.lang() == "da" else "Spells", 46], ["Status", 62], ["Option", 52]]:
 		var l := UI.label(h[0], 13)
 		if int(h[1]) == 0:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1852,6 +2060,7 @@ static var _carry_combat := {}
 func _open_options() -> void:
 	var d := OptionsDialog.open(self, false)
 	d.on_ui = _ui_set
+	d.on_immersive = _immersive_set
 
 
 ## F8 (main.gd): change the look. In combat the change is remembered until afterwards (another press cancels it).
@@ -2015,7 +2224,7 @@ func _pad_join() -> void:
 
 func _pad_join_one(nm: String, pw: String) -> String:
 	if not Game.check_pw(Game.roster[nm], pw):
-		return Lang.t("Forkert kode!")
+		return Lang.t("Forkert adgangskode!")
 	for ch in get_children():
 		if ch is PadJoin:
 			ch.queue_free()
@@ -2144,7 +2353,7 @@ func _update_labels() -> void:
 	elif level["down"].has(p):
 		hint = Lang.t("Trapper ned. Tryk Mellemrum for at gå dybere.")
 	elif Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH:
-		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den (TAKE).")
+		hint = Lang.t("En faldskakt. Tryk Mellemrum for at tage den.")
 	elif _chest_here():
 		hint = Lang.t("En kiste! Tryk O for at åbne den.")
 	var bodies := Game.bodies_at(Game.depth, p)
@@ -2153,6 +2362,7 @@ func _update_labels() -> void:
 			else Lang.t("Der ligger lig her: %s. Tryk P for at samle op.")) % ", ".join(bodies)
 	if pad_mode:
 		hint = _pad_hint_text()
+	if full_view:
 		pad_hint.visible = hint != "" and not in_combat
 	hint_label.text = hint
 	_redraw_maps()
@@ -2173,6 +2383,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if k.keycode == KEY_ESCAPE and big_map != null and is_instance_valid(big_map):
 		_close_big_map()
+		get_viewport().set_input_as_handled()
+		return
+	if immersive and not k.echo and _imm_key(k):
 		get_viewport().set_input_as_handled()
 		return
 	# The F keys and Ctrl+letter change tabs, as in the original.
@@ -2209,22 +2422,31 @@ func _input(event: InputEvent) -> void:
 			action = _interact
 		KEY_P:
 			action = _pickup
+		KEY_V:
+			# V: the immersive dungeon on and off (only Modern UI with mouse and keyboard).
+			if Display.modern and not pad_mode and _overlay() == null:
+				action = _toggle_immersive
 		KEY_L:
 			action = _drop_body
 		KEY_N:
-			action = _next_char
+			action = _prev_char if k.shift_pressed else _next_char
 		KEY_J:
 			if in_combat:
-				action = func(): combat.call("accept_join")
+				action = func():
+					combat.call("accept_join")
+					_pad_update_prompts()
+			elif immersive:
+				action = _ask_join
 		KEY_F:
 			if in_combat:
 				action = _fight_button
+		KEY_G:
+			# Defend. It was D, but D also turns right, so turning made the character stop attacking.
+			if in_combat:
+				action = func(): combat.call("set_mode", Game.active, "defend")
 		KEY_O:
 			if _chest_here():
 				action = _open_key
-	# Only D in combat = Defend (otherwise D turns, as before).
-	if in_combat and k.keycode == KEY_D and not k.shift_pressed:
-		action = func(): combat.call("set_mode", Game.active, "defend")
 	# Shift+1-9/0 = the selected character's buffers (MAINMOD2.BAS:4138-4158). Outside combat the
 	# numbers also work without Shift. In combat 1-4 picks the monster group (MAINMOD2.BAS:4131-4136); you can
 	# also click the monster or its line.
@@ -3118,7 +3340,7 @@ func _chute(fall: Array, taken: bool) -> void:
 	Game.pos = land
 	_lost_if_unmapped(target, Game.pos)
 	Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
-		+ (" " + " ".join(lines) if not lines.is_empty() else "")})
+		+ (" " + Game.join_msgs(lines) if not lines.is_empty() else "")})
 
 
 func _perc(bit: int) -> void:
@@ -3154,7 +3376,7 @@ func _terrain(v: int) -> void:
 		Sound.play("EXTING")
 		for c in Game.alive_members():
 			Game.clear_spell_effects(c)
-		msg(Lang.t("[color=#6000a0]Et Extinguish-felt fjerner al magi fra jer.[/color]"))
+		msg(Lang.t("[color=#6000a0]Et slukkefelt fjerner al magi fra jer.[/color]"))
 	var faces := [Levels.FACE_N, Levels.FACE_E, Levels.FACE_S, Levels.FACE_W]
 	for d in 4:
 		if v & int(faces[d]):
@@ -3574,6 +3796,24 @@ func _carrying() -> String:
 	return ""
 
 
+## Controller: a magically locked chest here, and somebody can cast Charm of Opening. A then casts
+## it, since the button for it is not shown in the controller layout.
+func _pad_can_unlock() -> bool:
+	var ch := Game.chest_at(Game.depth, Game.pos)
+	return not ch.is_empty() and bool(ch["locked"]) and not _unlock_caster().is_empty()
+
+
+## Controller: A is about the chest before stairs and chutes, unless it is locked for good. Then A
+## must still take the stairs.
+func _pad_chest_first() -> bool:
+	if not _chest_here():
+		return false
+	var p := Game.pos
+	var way: bool = level["up"].has(p) or level["down"].has(p) \
+		or (Levels.flags(level, p) & Levels.CHUTE and Game.depth < DB.MAX_DEPTH)
+	return not way or _pad_can_unlock() or not bool(Game.chest_at(Game.depth, p)["locked"])
+
+
 func _chest_here() -> bool:
 	return not Game.chest_at(Game.depth, Game.pos).is_empty()
 
@@ -3655,6 +3895,13 @@ func _spell_button() -> void:
 	if o != null:
 		return
 	CastMenu.open(self, _use_entry)
+
+
+## Combat choice under X: a new Combat Setting applies at once in a fight that is going on.
+func default_mode_changed(i: int) -> void:
+	if in_combat:
+		combat.call("default_changed", i)
+	_refresh_party()
 
 
 # --- Controller in the dungeon ----------------------------------------------------------
@@ -3745,7 +3992,9 @@ func _pad_event(event: InputEvent) -> void:
 		JOY_BUTTON_A:
 			if in_combat:
 				act = _fight_button
-			elif _chest_here():
+			elif _pad_can_unlock():
+				act = _chest_unlock
+			elif _pad_chest_first():
 				act = _open_key
 			else:
 				act = _interact
@@ -3856,6 +4105,41 @@ func _update_hotkeys() -> void:
 		b.tooltip_text = ("%s: %s" % [c.get("name", ""), e["label"]]) if not e.is_empty() else Lang.t("(tom)")
 
 
+## Companions that have turned on the party join the fight, or start one on this square.
+func _companions_turned(foes: Array) -> void:
+	if in_combat:
+		combat.call("add_foes", foes)
+	else:
+		for i in foes.size():
+			foes[i]["grp"] = i   # not the group it had when it was bound
+		_start_combat(foes, false, false)
+
+
+## Release (forced = false) or Attack (forced = true) from the companion's window. Kicking one out
+## can make it turn on the party (cmdCompanion_Click and picCompanion_MouseDown, FRMCHAR3.BAS:252
+## and 783). Returns true when the companion is no longer with its owner.
+func _companion_let_go(c: Dictionary, m: Dictionary, forced: bool) -> bool:
+	if moving or not c.get("companions", []).has(m):
+		return false
+	if forced and String(c.get("align", "")) == "good" and int(m.get("align", 1)) == 0:
+		msg("It is against your ways to attack a Good companion.")
+		return false
+	var res := Game.companion_check(c, m, combat.get("monsters") if in_combat else [], forced)
+	if String(res["msg"]) != "":
+		msg(res["msg"])
+	if res["refused"]:
+		return false
+	c["companions"].erase(m)
+	if res["foe"].is_empty():
+		msg("%s leaves the party." % Game.comp_name(m))
+	else:
+		_companions_turned([res["foe"]])
+		if pad_sheet:
+			_pad_toggle_sheet()   # the fight is under the sheet
+	Game.save_game()
+	return true
+
+
 ## The dead leave the party; the body stays here.
 ## timAilment (FRMDUNM.BAS:445-591): sounds, identification of monsters, water and quicksand, poison and
 ## disease, paralysis, the companions' binding and old age, for each in the party.
@@ -3880,14 +4164,7 @@ func _ailment_tick() -> void:
 		for t in res["msgs"]:
 			msg(t)
 		if not res["turned"].is_empty():
-			if in_combat:
-				combat.call("add_foes", res["turned"])
-			else:
-				_start_combat(res["turned"], false)
-				combat.set("hostile", true)
-				combat.call("_apply_defaults")
-				combat.call("_show_actions")
-				in_combat = true
+			_companions_turned(res["turned"])
 	for t in Game.tick_ailments(present):
 		msg(t)
 	for t in Game.old_age_tick():
@@ -3931,7 +4208,8 @@ func _left_behind() -> void:
 		# spell).
 		combat.call("orders_restore", before)
 	if not fallen.is_empty():
-		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
+		msg(Lang.t("[color=#c00000]%s er død. Liget ligger her.[/color]" if pad_mode
+			else "[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen))
 		_refresh_party()
 
 
@@ -4031,8 +4309,11 @@ func _show_chest_compact(ch: Dictionary, icon: String) -> void:
 	if c.has("name"):
 		info.add_child(_ol(UI.label(Game.trap_display(c, ch), 15), Color(1.0, 0.95, 0.6)))
 		var help := _ol(UI.wrap_label(Lang.t("%s ser på den. Prikker = hvor sikker; + * - = chancen for at ")
-			% c["name"] + Lang.t("desarmere. N skifter karakter."), 12))
+			% c["name"] + Lang.t("desarmere." if pad_mode else "desarmere. N skifter karakter."), 12))
 		chest_panel.add_child(help)
+	# Controller: A opens (see the hint chip), and you leave the chest by walking on.
+	if pad_mode:
+		return
 	chest_btns.add_child(UI.button("Open (O)", _chest_open))
 	if bool(ch["locked"]):
 		var b := UI.button("Charm of Opening", _chest_unlock)
@@ -4049,7 +4330,7 @@ func _open_key() -> void:
 		return
 	if in_combat:
 		if bool(ch["locked"]):
-			msg(Lang.t("Kisten er Magically Locked."))
+			msg(Lang.t("Kisten er magisk låst."))
 			return
 		combat.call("start_opening", Game.active)
 		return
@@ -4186,16 +4467,17 @@ func _after_chest_action() -> void:
 
 # --- Combat ---------------------------------------------------------------
 
-func _start_combat(mons: Array, boss: bool) -> void:
+## may_chest = false: companions that turn on the party do not guard a chest.
+func _start_combat(mons: Array, boss: bool, may_chest := true) -> void:
 	in_combat = true
 	chest_panel.visible = false
-	hint_label.text = ""
+	_clear_hint()
 	combat.get_parent().get_node("Idle").visible = false
 	# As in the original the monsters guard their chest: it is in the room from the start.
 	var ch := Game.chest_at(Game.depth, Game.pos)
 	var room: Dictionary = Game.rooms.get(room_key, {}) if room_key != "" else {}
 	var may_roll := room.is_empty() or not bool(room.get("chest_rolled", false))
-	if ch.is_empty() and not boss and may_roll:
+	if ch.is_empty() and not boss and may_roll and may_chest:
 		ch = Game.roll_container(mons, int(room.get("lair_mid", 0)))
 		if not room.is_empty():
 			room["chest_rolled"] = true

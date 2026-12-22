@@ -27,9 +27,6 @@ func _ready() -> void:
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Lang.apply_locale()
-	theme = UI.make_theme()
-	# Dialog windows (AcceptDialog/ConfirmationDialog) must use the game's theme too.
-	get_tree().root.theme = theme
 	# The HD pictures are scaled down nicely with mipmaps.
 	Display.load_settings()
 	# Clean up after an update from GitHub (the old exe and the downloaded file).
@@ -44,10 +41,6 @@ func _ready() -> void:
 	bg.color = Color(0.03, 0.025, 0.02)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	# The first time (for example on Android) the original's files must be unpacked and the pictures loaded.
-	# It takes time, so a message is shown for each step instead of hanging on the splash screen.
-	await _import_bundled()
-	Game.screen_requested.connect(_on_screen_requested)
 	# Controller: A = select (ui_accept) and B = back (ui_cancel), which the D-pad already moves between.
 	var ja := InputEventJoypadButton.new()
 	ja.button_index = JOY_BUTTON_A
@@ -55,6 +48,21 @@ func _ready() -> void:
 	var jb := InputEventJoypadButton.new()
 	jb.button_index = JOY_BUTTON_B
 	InputMap.action_add_event("ui_cancel", jb)
+	# The pictures and the soundfont lie in a file of their own. If it is missing, download it before
+	# anything uses the pictures (the theme does).
+	if Media.missing():
+		var ms := MediaScreen.new(Media)
+		add_child(ms)
+		await ms.done
+		ms.queue_free()
+	Media.cleanup()
+	theme = UI.make_theme()
+	# Dialog windows (AcceptDialog/ConfirmationDialog) must use the game's theme too.
+	get_tree().root.theme = theme
+	# The first time (for example on Android) the original's files must be unpacked and the pictures loaded.
+	# It takes time, so a message is shown for each step instead of hanging on the splash screen.
+	await _import_bundled()
+	Game.screen_requested.connect(_on_screen_requested)
 	# Controller: new buttons (for example when a list is redrawn) become selectable too.
 	get_tree().node_added.connect(func(n: Node):
 		if Pad.active and n is Control:
@@ -81,7 +89,7 @@ func _loading(text: String) -> void:
 		_load_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 		_load_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cc.add_child(_load_lbl)
-	_load_lbl.text = "Dejenol Redrawn\n\n" + text
+	_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg(text)
 	# Two frames, so the message actually reaches the screen before the heavy work starts.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -111,14 +119,14 @@ func _import_bundled() -> void:
 	var folder := DB.data_root()
 	if folder == "":
 		if _load_lbl != null:
-			_load_lbl.text = "Dejenol Redrawn\n\nCould not unpack the game files."
+			_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg("Could not unpack the game files.")
 			await get_tree().create_timer(4.0).timeout
 			_load_lbl.get_parent().queue_free()
 		return
 	await _loading(("First start: " if first else "Updating: ") + "reading the game data...\n(2 of 4)")
 	var result := MordorImport.import_folder(folder)
 	if not result["ok"]:
-		_load_lbl.text = "Dejenol Redrawn\n\nCould not read the game data."
+		_load_lbl.text = "Dejenol Redrawn\n\n" + Lang.msg("Could not read the game data.")
 		await get_tree().create_timer(4.0).timeout
 		_load_lbl.get_parent().queue_free()
 		return
