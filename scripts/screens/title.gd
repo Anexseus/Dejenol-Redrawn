@@ -498,7 +498,7 @@ func _help_pad() -> String:
 
 
 func _help_keys() -> String:
-	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = kæmp, D = forsvar (i kamp), ")
+	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = kæmp, G = forsvar (i kamp), ")
 		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffere, ")
 		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n"))
 

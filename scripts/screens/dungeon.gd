@@ -471,6 +471,14 @@ func _update_idle_warn(delta: float) -> void:
 			if Game.party[i]["alive"] and String(combat.call("mode_of", i)) == "fight":
 				show = false
 				break
+	var unarmed := Game.party_unarmed(combat.get("orders"))
+	if combat.visible and bool(combat.get("hostile")) and not bool(combat.get("paused")) and unarmed:
+		show = true   # Fight does nothing without a weapon
+	if show:
+		var txt0 := NO_WEAPON if unarmed else ("You are not attacking!\nPress A to fight." if pad_mode
+			else "You are not attacking!\nPress F to fight.")
+		if idle_warn.text != txt0:
+			idle_warn.text = txt0
 	if show != idle_warn.visible:
 		idle_warn.visible = show
 		_warn_t = 0.0
@@ -488,6 +496,9 @@ func _update_idle_warn(delta: float) -> void:
 		if join_note.text != txt:
 			join_note.text = txt
 	join_note.visible = jshow
+
+
+const NO_WEAPON := "You have no weapon!\nEquip one, or buy one in the General Store."
 
 
 ## Viser 3D-billedet, når SubViewport har tegnet nogle billeder i sin endelige størrelse.
@@ -1237,6 +1248,7 @@ func _build_view(view_frame: Control) -> void:
 	idle_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	idle_warn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	idle_warn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	idle_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # the 3D view may be small
 	idle_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	idle_warn.visible = false
 	view_frame.add_child(idle_warn)
@@ -1305,7 +1317,6 @@ func _build_pad_hud() -> void:
 	view_frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	desk.add_child(view_frame)
 	_build_view(view_frame)
-	idle_warn.text = "You are not attacking!\nPress F to fight." if immersive else "You are not attacking!\nPress A to fight."
 
 	# Kampen og kisten: listen øverst på billedet, knapperne nederst i midten.
 	var mon_frame := PanelContainer.new()
@@ -1603,7 +1614,7 @@ func _pad_update_prompts() -> void:
 func _imm_update_prompts() -> void:
 	var list: Array
 	if in_combat:
-		# Fight (F), Defend (D) og Stop (Space) står som kampens egne knapper midt nederst.
+		# Fight (F), Defend (G) og Stop (Space) står som kampens egne knapper midt nederst.
 		list = [["X", "Cast / Use…", _spell_button], ["1-4", "Target group", Callable()]]
 		if not (combat.get("join_offer") as Array).is_empty():
 			list.push_front(["J", "Accept join", func():
@@ -2429,12 +2440,13 @@ func _input(event: InputEvent) -> void:
 		KEY_F:
 			if in_combat:
 				action = _fight_button
+		KEY_G:
+			# Defend. It was D, but D also turns right, so turning made the character stop attacking.
+			if in_combat:
+				action = func(): combat.call("set_mode", Game.active, "defend")
 		KEY_O:
 			if _chest_here():
 				action = _open_key
-	# Kun D i kamp = Defend (ellers drejer D, som før).
-	if in_combat and k.keycode == KEY_D and not k.shift_pressed:
-		action = func(): combat.call("set_mode", Game.active, "defend")
 	# Shift+1-9/0 = den valgte karakters buffers (MAINMOD2.BAS:4138-4158). Uden for kamp virker
 	# tallene også uden Shift. I kamp vælger 1-4 monstergruppe (MAINMOD2.BAS:4131-4136); man kan
 	# også klikke på monstret eller dets linje.

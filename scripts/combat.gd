@@ -707,7 +707,7 @@ func _show_actions() -> void:
 	else:
 		prompt.text = Lang.t("I bliver angrebet!")
 	_add("Fight (F)", toggle_fight)
-	_add("Defend (D)", func(): set_mode(Game.active, "defend"))
+	_add("Defend (G)", func(): set_mode(Game.active, "defend"))
 	_add(Lang.t("Stop (Mellemrum)"), func(): set_mode(Game.active, "none"))
 	if Game.party.size() > 1:
 		_add(Lang.t("Alle: Kæmp"), all_fight)
