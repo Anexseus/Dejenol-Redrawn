@@ -9,15 +9,19 @@ var allow_lang := true
 var on_ui: Callable
 ## Called with the wanted Immersive Dungeon (on: bool), so the dungeon can be rebuilt right away.
 var on_immersive: Callable
+## Exit to Main Menu (the dungeon's _ask_exit). Not set = no such button.
+var on_exit: Callable
 ## The tabs in the window with mouse and keyboard.
 var tabs: OptionTabs
 
 
 ## Open the window on top of `parent`. `on_lang` is called after a language change (for example to redraw the town).
-static func open(parent: Control, allow_language: bool = true, lang_cb: Callable = Callable()) -> OptionsDialog:
+static func open(parent: Control, allow_language: bool = true, lang_cb: Callable = Callable(),
+		exit_cb: Callable = Callable()) -> OptionsDialog:
 	var d := OptionsDialog.new()
 	d.allow_lang = allow_language
 	d.on_lang = lang_cb
+	d.on_exit = exit_cb
 	parent.add_child(d)
 	return d
 
@@ -153,6 +157,8 @@ func _ready() -> void:
 
 	var row := UI.hbox(8)
 	body.add_child(row)
+	if on_exit.is_valid():
+		row.add_child(UI.button("Exit to Main Menu", _exit))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
@@ -175,9 +181,16 @@ func _build_pad() -> void:
 				on_lang.call(),
 		"redraw": _redraw_lists,
 		"reset_windows": true,
+		"exit": _exit if on_exit.is_valid() else Callable(),
 	})
 	po.custom_minimum_size = get_viewport().get_visible_rect().size
 	add_child(po)
+
+
+## Close first: the question belongs to the dungeon, and the game must not stand still behind it.
+func _exit() -> void:
+	close()
+	on_exit.call_deferred()
 
 
 func close() -> void:

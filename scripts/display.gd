@@ -98,6 +98,9 @@ static var immersive := false
 ## you stand still; "always" = always shown; "off" = turned off.
 static var pad_guide := "auto"
 const PAD_GUIDES := [["auto", "Hide While Walking", "Skjul når man går"], ["always", "Always", "Altid"], ["off", "Off", "Fra"]]
+## Controller layout: squares across the minimap in the dungeon (0 = the whole level). Right stick left/right.
+static var minimap_view := 0
+const MINIMAP_VIEWS := [0, 20, 15, 11, 7]
 static var _loaded := false
 
 
@@ -152,12 +155,15 @@ static func load_settings() -> void:
 		pad_guide = String(d.get("pad_guide", "auto"))
 		if not pad_guide in ["auto", "always", "off"]:
 			pad_guide = "auto"
+		minimap_view = int(d.get("minimap_view", 0))
+		if not minimap_view in MINIMAP_VIEWS:
+			minimap_view = 0
 
 
 static func save_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide, "immersive": immersive}))
+		f.store_string(JSON.stringify({"w": size.x, "h": size.y, "fullscreen": fullscreen, "hd": hd, "tavern": tavern, "fix_mdef": fix_mdef, "fix_traps": fix_traps, "fix_mon_spell": fix_mon_spell, "fix_theft": fix_theft, "fix_comp_spell": fix_comp_spell, "fix_comp_stone": fix_comp_stone, "fix_class_odds": fix_class_odds, "fix_forfeit": fix_forfeit, "boss": boss, "gear_stats": gear_stats, "busy_store": busy_store, "classic_icons": classic_icons, "own_pics": own_pics, "monsters3d": monsters3d, "own_monster_pics": own_monster_pics, "chests3d": chests3d, "slash_fx": slash_fx, "touch_pad": touch_pad, "fantasy_ui": fantasy_ui, "own_dungeon": own_dungeon, "modern": modern, "check_updates": check_updates, "combat_speed": combat_speed, "pad_layout": pad_layout, "pad_guide": pad_guide, "immersive": immersive, "minimap_view": minimap_view}))
 		f.close()
 
 
@@ -358,6 +364,16 @@ static func set_classic_icons(on: bool) -> void:
 ## Should the item lists show icons? Always in modern, only by choice in classic.
 static func item_icons() -> bool:
 	return modern or classic_icons
+
+
+## Zoom the minimap one step in (1) or out (-1). false = already at the end.
+static func step_minimap(delta: int) -> bool:
+	var i := clampi(MINIMAP_VIEWS.find(minimap_view) + delta, 0, MINIMAP_VIEWS.size() - 1)
+	if MINIMAP_VIEWS[i] == minimap_view:
+		return false
+	minimap_view = MINIMAP_VIEWS[i]
+	save_settings()
+	return true
 
 
 static func set_combat_speed(v: float) -> void:

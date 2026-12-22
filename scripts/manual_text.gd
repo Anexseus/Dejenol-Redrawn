@@ -297,7 +297,8 @@ Kroen kommer fra Mordor II. Her kan du tage dusører: dræb et monster eller fan
 @key Hold musen over et felt for at se, hvad du ved om det (fx hul, antimagi eller trappe). Klik på et felt på det store kort for at gå derhen ad en kendt, sikker vej (Gå hertil) eller skrive en note på feltet. Et tryk på en tast stopper turen, og den stopper også, hvis der kommer monstre. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen, eller når du højreklikker på den.
 @pad Automappet er fælles for alle dine karakterer. Det viser de felter, du har gået på, og dets vægge og døre. Af særlige felter viser det kun grube, trapper, vand, kviksand, tåge og faldskakt. Resten skal opfattelsen regne ud. View åbner og lukker det store kort.
 @pad
-@pad På det store kort skifter LB og RB niveau, LT og RT zoomer, højre pind flytter kortet, og Y går tilbage til det niveau, du er på. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen.
+@pad Skub højre pind til højre eller venstre for at zoome minikortet ind eller ud. Når det er zoomet ind, følger det gruppen. Spillet husker din zoom.
+@pad På det store kort skifter LB og RB niveau, LT og RT zoomer, højre pind flytter kortet, venstre pind styrer et sigtekorn, der viser feltets koordinater, og hvad du ved om det (fx hul, antimagi eller trappe), og Y går tilbage til det niveau, du er på. Giver Seeren et bestemt sted, vises det som en grøn ring på kortet. Ringen forsvinder, når du kommer derhen.
 
 ## Særlige felter
 - Grube: du falder og tager skade. Tungt udstyr gør faldet værre.
@@ -492,7 +493,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Venstre pind: hjulet med den valgte karakters buffere. Højre pind: rul i beskeder og tekst.
 - LT: næste monstergruppe i kamp, ellers forrige karakter. RT: næste karakter.
 - L3: karakter og taske i dybet. R3: lad en karakter eller et monster slutte sig til.
-- View: stort kort. Menu: Spilindstillinger.
+- View: stort kort. Menu: Spilindstillinger. Tryk Y dér for at afslutte til titelskærmen; I fortsætter samme sted næste gang.
 
 # Hints og spørgsmål
 ## Hints
@@ -801,7 +802,8 @@ The tavern comes from Mordor II. Here you can take bounties: kill a monster, or 
 @key Hover the mouse over a square to see what you know about it (for example a pit, anti-magic or stairs). Click a square on the large map to walk there along a known, safe way (Walk here) or to write a note on it. Any key stops the walk, and so do monsters. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there or right-click it.
 @pad The automap is shared by all your characters. It shows the squares you have walked on and their walls and doors. Of the special squares it only shows pits, stairs, water, quicksand, fog and chutes. The rest has to be worked out by perception. View opens and closes the large map.
 @pad
-@pad On the large map, LB and RB change level, LT and RT zoom, the right stick moves the map, and Y goes back to the level you are on. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there.
+@pad Push the right stick to the right or left to zoom the minimap in or out. Zoomed in, it follows the party. The game remembers the zoom.
+@pad On the large map, LB and RB change level, LT and RT zoom, the right stick moves the map, the left stick moves a crosshair that shows the coordinates of a square and what you know about it (a pit, anti-magic or stairs, for example), and Y goes back to the level you are on. When the Seer names a place, it is shown as a green ring on the map. The ring goes away when you get there.
 
 ## Special squares
 - Pit: you fall and take damage. Heavy equipment makes the fall worse.
@@ -996,7 +998,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Left stick: the wheel with the selected character's buffers. Right stick: scroll messages and text.
 - LT: next monster group in combat, otherwise previous character. RT: next character.
 - L3: character and bag in the dungeon. R3: let a character or a monster join.
-- View: large map. Menu: Game Options.
+- View: large map. Menu: Game Options. Press Y there to exit to the main menu; you continue from the same place next time.
 
 # Hints and questions
 ## Hints

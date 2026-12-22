@@ -11,6 +11,8 @@ var plotted_level := -1
 ## The big map: a given level (0 = the one you stand on) and a fixed square size (0 = fit).
 var show_depth := 0
 var cell := 0.0
+## The zoomed minimap: about this many squares across, centred on the party (0 = the whole level).
+var view_squares := 0
 ## Double-clicking the small map opens the big one (the original's frmAutoMap, large version).
 var on_double: Callable
 ## Left-click on a square (the big map): menu with Walk here, note and Seer marker.
@@ -42,6 +44,7 @@ func _level() -> Dictionary:
 
 
 func _ready() -> void:
+	clip_contents = true
 	custom_minimum_size = Vector2(270, 270)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -84,7 +87,45 @@ func replot() -> void:
 
 func _draw() -> void:
 	_draw_map()
-	_draw_hover()
+	if cross.x >= 0:
+		_draw_cross()
+	else:
+		_draw_hover()
+
+
+## The controller's crosshair on the big map: a square (-1,-1 = hidden).
+var cross := Vector2i(-1, -1)
+
+
+func set_cross(c: Vector2i) -> void:
+	if c != cross:
+		cross = c
+		queue_redraw()
+
+
+## The part of the map that can be seen right now (the big map lies in a ScrollContainer).
+func _seen_rect() -> Rect2:
+	var sc := get_parent() as ScrollContainer
+	var all := Rect2(Vector2.ZERO, size)
+	return all if sc == null else all.intersection(Rect2(-position, sc.size))
+
+
+func _draw_cross() -> void:
+	if _grid.is_empty():
+		return
+	var cs := float(_grid["cs"])
+	var r := Rect2((_grid["origin"] as Vector2) + Vector2(cross) * cs, Vector2(cs, cs))
+	var m := r.get_center()
+	var seen := _seen_rect()
+	var gold := Color(1, 0.85, 0.1)
+	# Four arms from the edge of the view to the square, so the square itself stays clear.
+	for arm in [[Vector2(seen.position.x, m.y), Vector2(r.position.x, m.y)], [Vector2(r.end.x, m.y), Vector2(seen.end.x, m.y)],
+			[Vector2(m.x, seen.position.y), Vector2(m.x, r.position.y)], [Vector2(m.x, r.end.y), Vector2(m.x, seen.end.y)]]:
+		if (arm[1] - arm[0]).x + (arm[1] - arm[0]).y > 0.0:
+			draw_line(arm[0], arm[1], Color(gold, 0.45), 1.5)
+	draw_rect(r.grow(2.0), Color(0, 0, 0, 0.8), false, 5.0)
+	draw_rect(r.grow(2.0), gold, false, 2.5)
+	_info_box(cross, 18, seen)
 
 
 ## Mouse over the map: the square's coordinates (like the Dungeon window's line: x,y,level) in a small
@@ -113,26 +154,32 @@ func coord_text(c: Vector2i) -> String:
 func _draw_hover() -> void:
 	if _hover.x < 0 or _grid.is_empty():
 		return
-	var font := get_theme_default_font()
-	var fs := 13
-	var lines: Array = [coord_text(_hover)]
-	lines.append_array(describe(_hover))
 	var cs := float(_grid["cs"])
 	var o: Vector2 = _grid["origin"]
 	draw_rect(Rect2(o + Vector2(_hover) * cs, Vector2(cs, cs)), Color(1, 0.85, 0.1), false, maxf(1.0, cs * 0.12))
+	_info_box(_hover, 13, Rect2(Vector2.ZERO, size))
+
+
+## The coordinates of square `c` and what the party knows about it, in a small box next to the square but inside `area`.
+func _info_box(c: Vector2i, fs: int, area: Rect2) -> void:
+	var font := get_theme_default_font()
+	var cs := float(_grid["cs"])
+	var o: Vector2 = _grid["origin"]
+	var lines: Array = [coord_text(c)]
+	lines.append_array(describe(c))
 	var lh := font.get_height(fs)
 	var tw := 0.0
 	for t in lines:
 		tw = maxf(tw, font.get_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	# Next to the square (the big map can be scrolled, so a fixed corner may be hidden).
 	var bs := Vector2(tw + 8, lh * lines.size() + 4)
-	var pos := o + (Vector2(_hover) + Vector2(1, 1)) * cs + Vector2(4, 2)
-	if pos.x + bs.x > size.x - 2:
-		pos.x = o.x + _hover.x * cs - bs.x - 4
-	if pos.y + bs.y > size.y - 2:
-		pos.y = o.y + _hover.y * cs - bs.y - 2
-	pos.x = maxf(pos.x, 2.0)
-	pos.y = maxf(pos.y, 2.0)
+	var pos := o + (Vector2(c) + Vector2(1, 1)) * cs + Vector2(4, 2)
+	if pos.x + bs.x > area.end.x - 2:
+		pos.x = o.x + c.x * cs - bs.x - 4
+	if pos.y + bs.y > area.end.y - 2:
+		pos.y = o.y + c.y * cs - bs.y - 2
+	pos.x = maxf(pos.x, area.position.x + 2.0)
+	pos.y = maxf(pos.y, area.position.y + 2.0)
 	var box := Rect2(pos, bs)
 	draw_rect(box, Color(0, 0, 0, 0.8))
 	for i in lines.size():
@@ -182,7 +229,8 @@ func describe(c: Vector2i) -> Array:
 	if d0 == Game.depth and seen and c == boss and not Game.boss_dead and Display.boss:
 		out.append(_tr("Something big lives here", "Her bor noget stort"))
 	if c == Game.seer_mark_on(d0):
-		out.append(_tr("The Seer's place (right-click to remove)", "Seerens sted (højreklik fjerner det)"))
+		out.append(_tr("The Seer's place", "Seerens sted") if pad_style \
+			else _tr("The Seer's place (right-click to remove)", "Seerens sted (højreklik fjerner det)"))
 	var note := Game.map_note(d0, c)
 	if note != "":
 		out.append("\"" + note + "\"")
@@ -227,6 +275,15 @@ func _draw_map() -> void:
 		if custom_minimum_size != want:
 			custom_minimum_size = want
 		_numbers(w, h, cs, origin)
+	elif view_squares > 0 and view_squares < maxi(w, h) and not _lost():
+		# Zoomed in: the party in the middle, but no empty space outside the edge of the level.
+		# Lost: the whole level, so the map does not give away where you stand.
+		cs = maxf(cs, minf(size.x, size.y) / view_squares)
+		var whole := Vector2(w, h) * cs
+		var mid := size / 2.0 - (Vector2(Game.pos) + Vector2(0.5, 0.5)) * cs
+		for i in 2:
+			origin[i] = (size[i] - whole[i]) / 2.0 if whole[i] <= size[i] else clampf(mid[i], size[i] - whole[i], 0.0)
+		origin = origin.round()
 	_grid = {"origin": origin, "cs": cs, "w": w, "h": h}
 	if plotted_level != d0:
 		plotted = Game.explored_for(d0).duplicate()
@@ -323,7 +380,7 @@ func _draw_map() -> void:
 
 	# Lost (for example after a rotator): the original draws no arrow (medDrawCursor), so the map
 	# does not give away where you stand or which way you face.
-	if not here or (not Game.party.is_empty() and Game.is_lost(Game.lost_leader())):
+	if not here or _lost():
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 		return
 	var frame_col := Color(0.79, 0.64, 0.35) if pad_style else Color(1, 1, 1)
@@ -353,6 +410,11 @@ func _draw_map() -> void:
 		center - dv * cs * 0.3 - perp * cs * 0.32]), Color(1, 0, 1))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1), false, 2.0)
 
+
+
+## Lost (after a rotator, for example): the map must not show where the party stands.
+func _lost() -> bool:
+	return not Game.party.is_empty() and Game.is_lost(Game.lost_leader())
 
 
 ## The Seer's marker (a green ring with a cross) and the player's notes (a yellow triangle in the corner).
