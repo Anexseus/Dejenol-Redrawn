@@ -1603,7 +1603,7 @@ func _pad_update_prompts() -> void:
 func _imm_update_prompts() -> void:
 	var list: Array
 	if in_combat:
-		# Fight (F), Defend (D) og Stop (Space) står som kampens egne knapper midt nederst.
+		# Fight (F), Defend (G) og Stop (Space) står som kampens egne knapper midt nederst.
 		list = [["X", "Cast / Use…", _spell_button], ["1-4", "Target group", Callable()]]
 		if not (combat.get("join_offer") as Array).is_empty():
 			list.push_front(["J", "Accept join", func():
@@ -2429,12 +2429,13 @@ func _input(event: InputEvent) -> void:
 		KEY_F:
 			if in_combat:
 				action = _fight_button
+		KEY_G:
+			# Defend. It was D, but D also turns right, so turning made the character stop attacking.
+			if in_combat:
+				action = func(): combat.call("set_mode", Game.active, "defend")
 		KEY_O:
 			if _chest_here():
 				action = _open_key
-	# Kun D i kamp = Defend (ellers drejer D, som før).
-	if in_combat and k.keycode == KEY_D and not k.shift_pressed:
-		action = func(): combat.call("set_mode", Game.active, "defend")
 	# Shift+1-9/0 = den valgte karakters buffers (MAINMOD2.BAS:4138-4158). Uden for kamp virker
 	# tallene også uden Shift. I kamp vælger 1-4 monstergruppe (MAINMOD2.BAS:4131-4136); man kan
 	# også klikke på monstret eller dets linje.

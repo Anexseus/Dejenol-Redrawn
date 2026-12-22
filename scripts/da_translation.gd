@@ -789,7 +789,7 @@ const EXACT := {
 	"Fight": "Kæmp",
 	"Fight (F)": "Kæmp (F)",
 	"Defend": "Forsvar",
-	"Defend (D)": "Forsvar (D)",
+	"Defend (G)": "Forsvar (G)",
 	"Stop": "Stop",
 	"Pause": "Pause",
 	"Pickup": "Saml op",

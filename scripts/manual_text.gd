@@ -325,7 +325,7 @@ Kampen kører i realtid. En runde varer omkring to sekunder, og når timeren lø
 
 ## Dine valg
 @key - Kæmp (F): angrib den valgte monstergruppe.
-@key - Forsvar (D): forsvar dig. Det giver 50 % mere forsvar.
+@key - Forsvar (G): forsvar dig. Det giver 50 % mere forsvar.
 @key - Besværgelse: kast en besværgelse.
 @key - Ting: brug en ting.
 @key - Mellemrum: stop med at kæmpe.
@@ -474,7 +474,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 @pad # Controller
 @key ## I dybet
 @key - Pile eller W/A/S/D: gå og drej. Q/E: gå til siden.
-@key - F: Kæmp. D: Forsvar (i kamp). Mellemrum: stop eller trapper.
+@key - F: Kæmp. G: Forsvar (i kamp). Mellemrum: stop eller trapper.
 @key - O: åbn kiste. P/L: saml lig op og læg det fra dig.
 @key - N: næste karakter. J: lad et monster slutte sig til dig.
 @key - 1-4 eller klik på et monster: vælg monstergruppe i kamp. Shift+1-9/0: den valgte karakters buffere (uden for kamp også uden Shift).
@@ -829,7 +829,7 @@ Combat runs in real time. A round lasts about two seconds, and when the timer ru
 
 ## Your choices
 @key - Fight (F): attack the selected monster group.
-@key - Defend (D): defend yourself. It gives 50% more defense.
+@key - Defend (G): defend yourself. It gives 50% more defense.
 @key - Spell: cast a spell.
 @key - Item: use an item.
 @key - Space: stop fighting.
@@ -978,7 +978,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 @pad # Controller
 @key ## In the dungeon
 @key - Arrows or W/A/S/D: move and turn. Q/E: step sideways.
-@key - F: Fight. D: Defend (in combat). Space: stop or stairs.
+@key - F: Fight. G: Defend (in combat). Space: stop or stairs.
 @key - O: open chest. P/L: pick up and put down a body.
 @key - N: next character. J: let a monster join you.
 @key - 1-4 or click a monster: pick a monster group in combat. Shift+1-9/0: the selected character's buffers (outside combat also without Shift).
