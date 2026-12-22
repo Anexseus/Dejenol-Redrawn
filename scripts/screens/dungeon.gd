@@ -1606,7 +1606,10 @@ func _pad_update_prompts() -> void:
 			list.push_front(["R3", "Accept join"])
 	else:
 		list = [["X", "Cast / Use…"], ["LS", "Buffers"], ["Y", "Pick up / Drop"], ["L3", "Character & bag"], ["LB RB", "Side step"],
-			["R3", "Join"], ["RS", "Map zoom ◀▶"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+			["R3", "Join"], ["RS", "Map zoom ◀ ▶"], ["VIEW", "Big map"], ["MENU", "Game Options"]]
+	if not pad_sheet and big_map != null and is_instance_valid(big_map) and not big_map.is_queued_for_deletion():
+		# The sticks belong to the big map while it is open.
+		list = list.filter(func(e): return not e[0] in ["LS", "RS"])
 	if list != _guide_list:
 		# Something new (combat, chest, the sheet): the guide comes up right away.
 		_guide_list = list
@@ -1760,6 +1763,10 @@ func _wheel_tick(_delta: float) -> void:
 	if not pad_mode or not Pad.active:
 		return
 	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
+	if wheel == null and big_map != null and is_instance_valid(big_map):
+		# The big map has the left stick (_pad_cross). Closed with the stick pushed: no wheel until it has been let go.
+		_wheel_block = true
+		return
 	if wheel == null:
 		if v.length() < 0.3:
 			_wheel_block = false
@@ -2505,6 +2512,9 @@ func _redraw_maps() -> void:
 		big_am.queue_redraw()
 		# If the big map shows the level you are on, it follows where you walk.
 		if int(big_am.get("show_depth")) == Game.depth:
+			if pad_mode:
+				# The party moved: away with the crosshair, it starts from the party again.
+				big_am.call("set_cross", Vector2i(-1, -1))
 			_center_big_map()
 
 
@@ -2543,6 +2553,7 @@ func _big_map_gone(w: Control) -> void:
 	if map_win != null and is_instance_valid(map_win):
 		map_win.visible = true
 		automap.queue_redraw()
+	_pad_update_prompts()
 
 
 var _bm_step: Callable
@@ -2551,7 +2562,7 @@ var _bm_zoom: Callable
 
 
 ## Controller with the big map open: LB/RB level, LT/RT zoom, Y the current one, B closes.
-## true = the button is used.
+## The sticks: _pad_cross and _pad_pan_big_map. true = the button is used.
 func _pad_big_map(event: InputEvent) -> bool:
 	if not pad_mode or big_map == null or not is_instance_valid(big_map):
 		return false
@@ -2564,6 +2575,7 @@ func _pad_big_map(event: InputEvent) -> bool:
 				_bm_step.call(1)
 			JOY_BUTTON_Y:
 				_bm_show.call(Game.depth)
+				big_am.call("set_cross", Vector2i(-1, -1))
 				_center_big_map.call_deferred()
 			JOY_BUTTON_B, JOY_BUTTON_BACK:
 				_close_big_map()
@@ -2581,6 +2593,48 @@ func _pad_big_map(event: InputEvent) -> bool:
 	return mo != null and mo.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
 
 
+var _cross_wait := 0.0
+var _cross_run := 0
+
+
+## The left stick moves a crosshair over the big map, one square at a time and faster when the stick is held.
+## It shows the square's coordinates and what the party knows about it (called every frame).
+func _pad_cross(delta: float) -> void:
+	if not pad_mode or not Pad.active or big_am == null or not is_instance_valid(big_am) \
+			or wheel != null or _overlay() != null:
+		return
+	var v := Vector2(Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(_pad_dev, JOY_AXIS_LEFT_Y))
+	if v.length() < 0.5:
+		_cross_wait = 0.0
+		_cross_run = 0
+		return
+	_cross_wait -= delta
+	if _cross_wait > 0.0:
+		return
+	_cross_wait = 0.28 if _cross_run == 0 else (0.12 if _cross_run < 6 else 0.06)
+	_cross_run += 1
+	var g: Dictionary = big_am.get("_grid")
+	if g.is_empty():
+		return
+	var far := Vector2i(int(g["w"]) - 1, int(g["h"]) - 1)
+	var c: Vector2i = big_am.get("cross")
+	if c.x < 0:
+		# From the party, but from the middle of the level when lost: the map must not tell where you stand.
+		c = far / 2 if big_am.call("_lost") else Game.pos
+	# The eight directions: a slanted push moves both ways.
+	var u := v.normalized()
+	c += Vector2i(int(signf(u.x)) if absf(u.x) > 0.38 else 0, int(signf(u.y)) if absf(u.y) > 0.38 else 0)
+	c = c.clamp(Vector2i.ZERO, far)
+	big_am.call("set_cross", c)
+	# Keep the crosshair and a couple of squares around it in view.
+	var cs := float(g["cs"])
+	var tl := (g["origin"] as Vector2) + Vector2(c) * cs
+	var pad := minf(cs * 2.0, minf(big_scroll.size.x, big_scroll.size.y) / 3.0)
+	big_scroll.scroll_horizontal = int(clampf(big_scroll.scroll_horizontal, tl.x + cs + pad - big_scroll.size.x, tl.x - pad))
+	big_scroll.scroll_vertical = int(clampf(big_scroll.scroll_vertical, tl.y + cs + pad - big_scroll.size.y, tl.y - pad))
+	big_am.queue_redraw()
+
+
 ## The right stick scrolls the big map (called every frame).
 func _pad_pan_big_map(delta: float) -> void:
 	if not pad_mode or big_scroll == null or not is_instance_valid(big_scroll):
@@ -2590,6 +2644,7 @@ func _pad_pan_big_map(delta: float) -> void:
 		return
 	big_scroll.scroll_horizontal += int(v.x * 900.0 * delta)
 	big_scroll.scroll_vertical += int(v.y * 900.0 * delta)
+	big_am.queue_redraw()   # the crosshair's box stays inside the view
 
 
 var _mini_held := false
@@ -2697,7 +2752,7 @@ func _open_big_map() -> void:
 		body.add_child(pc)
 		var pr := UI.hbox(16)
 		pc.add_child(pr)
-		for e in [["LB RB", "Level"], ["LT RT", "Zoom"], ["RS", "Move map"], ["Y", "Current"], ["B", "Close"]]:
+		for e in [["LB RB", "Level"], ["LT RT", "Zoom"], ["LS", "Crosshair"], ["RS", "Move map"], ["Y", "Current"], ["B", "Close"]]:
 			var row := UI.hbox(5)
 			for k in String(e[0]).split(" "):
 				row.add_child(PadHud.glyph(k, 13))
@@ -2710,6 +2765,7 @@ func _open_big_map() -> void:
 	scroll.add_theme_stylebox_override("panel", bg)
 	scroll.add_child(am)
 	show.call(Game.depth)
+	_pad_update_prompts()
 	# Scroll to where you stand.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -4075,6 +4131,7 @@ func _pad_move(delta: float) -> void:
 	_wheel_tick(delta)
 	_pad_pan_big_map(delta)
 	_pad_mini_zoom()
+	_pad_cross(delta)
 	if wheel != null or not Pad.active or _overlay() != null:
 		return
 	var dev := _pad_dev
