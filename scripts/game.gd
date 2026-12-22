@@ -637,6 +637,23 @@ func _stat_raw(c: Dictionary, k: String, skip_slot: String = "") -> int:
 	return v
 
 
+## What worn equipment adds to (or takes from) a stat.
+func gear_bonus(c: Dictionary, k: String) -> int:
+	return _stat_raw(c, k) - int(c.get(k, 10))
+
+
+## The natural stat with the equipment's share next to it: "18 (+2)", or just "18" without one.
+func stat_text(c: Dictionary, k: String) -> String:
+	var bonus := gear_bonus(c, k)
+	return "%d (%+d)" % [int(c.get(k, 10)), bonus] if bonus != 0 else str(int(c.get(k, 10)))
+
+
+## The same spelled out, one part per line, for the tooltip and the controller sheet's detail pane.
+func stat_detail(c: Dictionary, k: String) -> String:
+	return "%s: %d\n%s: %+d\n%s: %d" % [Lang.t("Naturlig evne"), int(c.get(k, 10)),
+		Lang.t("Fra udstyr"), gear_bonus(c, k), Lang.t("I alt"), _stat_raw(c, k)]
+
+
 ## Stats A/D (mdrcharSetAD): Str og Dex ±2 pr. point uden for 8-12, Int og Wis ±1 uden for 8-14.
 func stats_ad(c: Dictionary) -> int:
 	var t := 0
@@ -5363,6 +5380,7 @@ func make_companion(m: Dictionary, binding: int, idl: int) -> Dictionary:
 	comp.erase("color")
 	comp.erase("shown")
 	comp.erase("fogged")
+	comp.erase("was_comp")
 	comp["alive"] = true
 	comp["binding"] = binding
 	comp["idl"] = idl
@@ -5419,6 +5437,63 @@ func leave_chance(comp: Dictionary, owner: Dictionary = {}) -> float:
 	return clampf(x, 0.0, 90.0)
 
 
+## The original has room for four groups of monsters on a square; a companion that turns needs one.
+const MAX_FOE_GROUPS := 4
+
+
+## The creature's own alignment (0 good, 1 neutral, 2 evil), not the companion's, which can be
+## changed in Confinement.
+func _creature_align(comp: Dictionary) -> int:
+	var ref := int(comp.get("ref", -1))
+	if ref >= 0:
+		for d in DB.MONSTER_LIST:
+			if int(d.get("ref", -1)) == ref:
+				return clampi(int(d.get("align", 1)), 0, 2)
+	return clampi(int(comp.get("align", 1)), 0, 2)
+
+
+## monCheckCompAttack (fn0B6C, MONSMOD.BAS:524-600 via OpenDejenol CompanionTurn.Check): does a
+## companion that is let go turn on the party? forced = the player attacks it, so it always does.
+## fight = the monsters on the square. Returns {"foe", "refused", "msg"}: foe is the companion as a
+## hostile monster (empty = it did not turn), refused = it will not join these monsters and stays.
+## The caller takes the companion off its owner.
+func companion_check(who: Dictionary, comp: Dictionary, fight: Array, forced: bool) -> Dictionary:
+	var out := {"foe": {}, "refused": false, "msg": ""}
+	if int(comp["hp"]) <= 0 or (int(comp.get("binding", 0)) <= 0 and not forced):
+		return out
+	var mine := int(ALIGN_INDEX.get(String(who.get("align", "neutral")), 1))
+	var theirs := _creature_align(comp)
+	var turns := forced or absi(theirs - mine) > 1
+	if theirs == 2 and rng.randf() * 100.0 < 75.0:
+		turns = true
+	if theirs == 1 and rng.randf() * 100.0 < 15.0:
+		turns = true
+	var groups := {}
+	for fm in fight:
+		if not fm["alive"]:
+			continue
+		if groups.is_empty() and absi(clampi(int(fm.get("align", 1)), 0, 2) - theirs) > 1:
+			out["refused"] = true
+			out["msg"] = "Your companion refuses to join the current monsters!"
+			return out
+		groups[int(fm.get("grp", 0))] = true
+	if not turns:
+		return out
+	if groups.size() >= MAX_FOE_GROUPS:
+		if forced:
+			out["refused"] = true
+			out["msg"] = "There are too many monsters here already!"
+		return out
+	var foe := comp.duplicate(true)
+	foe["alive"] = true
+	foe["shown"] = comp_name(comp)
+	foe["engaged"] = true
+	foe["was_comp"] = true   # you know what it is: not identified anew when the fight starts
+	out["foe"] = foe
+	out["msg"] = "[color=#b00000]%s[/color]" % (("You've attacked %s!" if forced else "%s has turned on you!") % comp_name(comp))
+	return out
+
+
 ## sub0C00: hvert tik glider bindingen måske, og ledsageren går måske – eller vender sig mod jer.
 ## fight = de monstre, der står på feltet (tom uden kamp). Returnerer {"msgs", "turned"}.
 func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
@@ -5450,35 +5525,17 @@ func companion_drift(fight: Array, owner: Dictionary = {}) -> Dictionary:
 		if not leaving:
 			i += 1
 			continue
-		# fn0B6C: vender den sig mod jer?
-		if b > 0:
-			var mine := int(ALIGN_INDEX.get(String(who.get("align", "neutral")), 1))
-			var theirs := clampi(int(comp.get("align", 1)), 0, 2)
-			var turns := absi(theirs - mine) > 1
-			var r1 := rng.randf() * 100.0
-			if theirs == 2 and r1 < 75.0:
-				turns = true
-			var r2 := rng.randf() * 100.0
-			if theirs == 1 and r2 < 15.0:
-				turns = true
-			var refused := false
-			for fm in fight:
-				if fm["alive"]:
-					if absi(clampi(int(fm.get("align", 1)), 0, 2) - theirs) > 1:
-						refused = true
-					break
-			if refused:
-				out["msgs"].append("Your companion refuses to join the current monsters!")
-				i += 1
-				continue
-			if turns:
-				out["msgs"].append("[color=#b00000]%s has turned on you![/color]" % comp_name(comp))
-				comps.remove_at(i)
-				var foe := comp.duplicate(true)
-				foe["alive"] = true
-				foe["shown"] = comp_name(comp)
-				out["turned"].append(foe)
-				continue
+		# fn0B6C: does it turn on the party instead of just leaving?
+		var res := companion_check(who, comp, fight, false)
+		if String(res["msg"]) != "":
+			out["msgs"].append(res["msg"])
+		if res["refused"]:
+			i += 1
+			continue
+		if not res["foe"].is_empty():
+			comps.remove_at(i)
+			out["turned"].append(res["foe"])
+			continue
 		out["msgs"].append("%s Left!" % comp_name(comp))
 		comps.remove_at(i)
 	return out

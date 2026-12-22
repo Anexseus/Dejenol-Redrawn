@@ -64,16 +64,16 @@ Til sidst fandt en mand ved navn Marlith indgangen igen. Byen dannede laugene fo
 ## Karaktervinduet
 @key Fanebladene øverst viser forskellige sider af den valgte karakter:
 @pad LB og RB skifter mellem fanerne øverst, og LT og RT skifter karakter:
-- Udseende: karakterens billede og navn.
+@key - Udseende: karakterens billede og navn.
 @key - Buffere: karakterens ti genveje (Shift+1-0). Højreklik på en besværgelse i Besværgelser eller en eliksir/ting i tasken og vælg Læg på buffer for at lægge den på et tal. ✕ tømmer en buffer.
 @pad - Buffere: karakterens ti genveje. Tryk X på en besværgelse under Besværgelser eller en eliksir/ting i Taske for at lægge den på en buffer. R3 tømmer en buffer.
 @key - Diverse: oplysninger om den ting eller besværgelse, du sidst bad om Info på.
 @key - Klik på portrættet på Evner-siden for at vælge et andet blandt alle portrætterne.
-@pad - På fanen Evner vælger du et andet portræt med ◀▶ på linjen Portræt.
-- Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status.
-- Modst.: karakterens modstand mod de elleve slags angreb og magi.
-- Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle opgave.
-- Laug: dine laug og niveauer samt laugsevnerne (Tyveri, Kamp, Opfattelse og så videre).
+@pad - Karakter: alt om karakteren på én side: evner, Ang/For, laugets evner, modstand, erfaring, drab, opgave og tilstande. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt. A vælger et andet portræt.
+@key - Evner: de seks evner, liv, mana, alder, Ang/For, guld, erfaring og status. 18 (+2) betyder en naturlig evne på 18 og +2 fra det udstyr, du har på, altså 20 i alt.
+@key - Modst.: karakterens modstand mod de elleve slags angreb og magi.
+@key - Kar.: race, livssyn, dage spillet, drab og dødsfald, og den aktuelle opgave.
+@key - Laug: dine laug og niveauer samt laugsevnerne (Tyveri, Kamp, Opfattelse og så videre).
 
 ## Ting, besværgelser og ledsagere
 @key - Ting: det, du har på, og det, du bærer. Tag på, Brug, Smid og Info virker på den valgte ting.
@@ -244,6 +244,7 @@ Op til fire karakterer kan gå sammen i en gruppe. Gruppen deler automap, og all
 
 ## Butikken
 - KØB: køb udstyr. Varer, andre har solgt, kommer på hylden. Tallene som 0 1 1 0 viser, hvor mange butikken har af hvert livssyn.
+@pad - Under Køb skifter LT og RT mellem alle varer, våben, rustning, smykker, eliksirer, skriftruller, bøger og andre ting. Venstre og højre springer til næste type eller bogstav, og Y skifter karakter.
 - Sælg: sælg ting fra din taske. Prisen falder, jo flere butikken har i forvejen. Drikke og skriftruller med flere ladninger end en fuld ting sælges en hel tings ladninger ad gangen.
 - ID: betal for at identificere en ting et trin mere.
 - Fjern forbandelse: fjern en forbandet ting, du har på.
@@ -462,6 +463,10 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Karisma påvirker, om monstre vil slutte sig til dig, og hvor længe de bliver.
 - Frygt kan få ledsagere, der ikke er bundet for livet, til at flygte.
 - Kun ejeren kan helbrede sin ledsager.
+- Slip fri: en bundet ledsager, du slipper fri i dybet, kan vende sig mod dig i stedet for at gå. Onde gør det oftest, og en ledsager med det modsatte livssyn af dit gør det altid. I byen er der ingen risiko.
+- Angrib: i dybet kan du angribe din egen ledsager. Den bliver til et fjendtligt monster. En god karakter kan ikke angribe en god ledsager, og midt i en kamp nægter ledsageren, hvis monstrene har det modsatte livssyn af den.
+@key - Begge dele gøres i ledsagerens vindue: klik på ledsageren under Ledsagere.
+@pad - Begge dele gøres på fanen Ledsagere i karakterarket: X angriber, og R3 slipper fri.
 - Sælg eller identificér ledsagere i Fangehullet.
 - Hold gerne gruppen og ledsagerne på højst seks i alt, så kampene ikke bliver for uoverskuelige.
 
@@ -563,16 +568,16 @@ At last a man named Marlith found the entrance again. The city formed the guilds
 ## The character window
 @key The tabs at the top show different sides of the selected character:
 @pad LB and RB switch between the tabs at the top, and LT and RT switch character:
-- Look: the character's picture and name.
+@key - Look: the character's picture and name.
 @key - Buffers: the character's ten shortcuts (Shift+1-0). Right-click a spell in Spells or a potion/item in the pack and choose Set Buffer to put it on a number. ✕ clears a buffer.
 @pad - Buffers: the character's ten shortcuts. Press X on a spell in Spells or a potion/item in Bag to put it in a buffer. R3 clears a buffer.
 @key - Misc: details on the item or spell you last asked for Info on.
 @key - Click the portrait on the Stats page to pick another one from all the portraits.
-@pad - On the Stats tab, pick another portrait with ◀▶ on the Portrait line.
-- Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status.
-- Resist.: the character's resistance to the eleven kinds of attack and magic.
-- Char: race, alignment, days played, kills and deaths, and the current quest.
-- Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
+@pad - Character: everything about the character on one page: stats, Att/Def, guild abilities, resistances, experience, kills, quest and effects. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total. A picks another portrait.
+@key - Stats: the six stats, hits, mana, age, Att/Def, gold, experience and status. 18 (+2) means a natural stat of 18 and +2 from the equipment you wear, so 20 in total.
+@key - Resist.: the character's resistance to the eleven kinds of attack and magic.
+@key - Char: race, alignment, days played, kills and deaths, and the current quest.
+@key - Guild: your guilds and levels plus the guild abilities (Thieving, Fighting, Perception and so on).
 
 ## Items, spells and companions
 @key - Items: what you wear and what you carry. Equip, Use, Drop and Info act on the selected item.
@@ -743,6 +748,7 @@ Up to four characters can team up in a party. The party shares the automap, and 
 
 ## General Store
 - BUY: buy equipment. Items others have sold go on the shelf. Numbers like 0 1 1 0 show how many the store has of each alignment.
+@pad - Under Buy, LT and RT switch between all items, weapons, armor, jewelry, potions, scrolls, books and other items. Left and right jump to the next type or letter, and Y switches character.
 - Sell: sell items from your pack. The price drops the more the store already has. Potions and scrolls with more charges than a full item are bought a full item's charges at a time.
 - ID: pay to identify an item one step further.
 - Uncurse: remove a cursed item you are wearing.
@@ -961,6 +967,10 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Charisma affects whether monsters will join you and how long they stay.
 - Fear can make companions who are not bound for life run away.
 - Only the owner can heal their companion.
+- Release: a bound companion you release in the dungeon may turn on you instead of leaving. Evil ones do it most often, and one with the opposite alignment of yours always does. In town there is no risk.
+- Attack: in the dungeon you can attack your own companion. It becomes a hostile monster. A good character cannot attack a good companion, and in a fight the companion refuses if the monsters have the opposite alignment of its own.
+@key - Both are in the companion's window: click the companion under Companions.
+@pad - Both are on the Companions tab of the character sheet: X attacks and R3 releases.
 - Sell or identify companions in Confinement.
 - Try to keep the party and companions at six or fewer in all, so fights stay manageable.
 

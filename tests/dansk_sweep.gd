@@ -37,7 +37,7 @@ func _run() -> void:
 	c["ail"] = {"seeinv": 1, "levitate": 1, "protect": 2, "invis": 1, "poison": 1}
 	var ps = load("res://scripts/pad_sheet.gd").new()
 	root.add_child(ps)
-	for tab in ["stats", "resist", "guild", "char", "look", "buffers", "comp", "spells", "items"]:
+	for tab in ["buffers", "comp", "spells", "items"]:
 		var rows: Array = ps.pad_rows(tab)
 		for r in rows:
 			chk(String(r.get("text", "")))
@@ -45,6 +45,10 @@ func _run() -> void:
 			var d = ps.pad_detail(tab, r)
 			if d is String:
 				chk(String(d))
+	var page = ps.pad_page("char")
+	for l in page.find_children("*", "Label", true, false):
+		chk(l.text)
+	page.free()
 	for sid in db.SPELLS:
 		chk(load("res://scripts/pad_sheet.gd")._spell_detail(c, String(sid)))
 	var tav = load("res://scripts/tavern.gd")

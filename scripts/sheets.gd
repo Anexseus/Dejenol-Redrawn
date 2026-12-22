@@ -35,6 +35,9 @@ const STAT_EN := {"str": "Strength", "int": "Intelligence", "wis": "Wisdom", "co
 var say_fn: Callable
 ## Kaldes efter en ændring, så skærmen kan opdatere resten (fx Party Information).
 var changed_fn: Callable
+## The dungeon: let_go_fn(character, companion, attack) -> bool. Not set in town, where a companion
+## can be released without risk and cannot be attacked.
+var let_go_fn: Callable
 ## I dybet: bruges til eliksirer og besværgelser (i kamp går de i kø til næste runde).
 var use_fn: Callable
 ## Kaldes med taskens plads, når man vælger en ting i Items-listen (fx butikkens salgsfelt).
@@ -175,6 +178,18 @@ func _row(a: String, b: String, col: Color = UI.TEXT) -> void:
 	char_box.add_child(r)
 
 
+## Writes a stat as "18 (+2)", coloured when equipment changes it, with the total in the tooltip.
+func _show_stat(r: Control, v: Label, c: Dictionary, k: String) -> void:
+	v.text = Game.stat_text(c, k)
+	var bonus := Game.gear_bonus(c, k)
+	if bonus != 0:
+		v.add_theme_color_override("font_color", UI.GOOD if bonus > 0 else UI.BAD)
+	r.tooltip_text = Game.stat_detail(c, k)
+	r.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.set_meta("stat", k)
+
+
 func _gap() -> void:
 	var g := Control.new()
 	g.custom_minimum_size.y = 6
@@ -254,12 +269,13 @@ func _tab_stats(c: Dictionary) -> void:
 		var nm := UI.label(String(STAT_EN.get(DB.STATS[i], DB.STATS[i])) if i < DB.STATS.size() else "", 15)
 		nm.custom_minimum_size.x = 110
 		r.add_child(nm)
-		# Som originalen (FRMCHAR1): evnen med båret udstyr regnet med.
-		var v := UI.label(str(Game._stat_raw(c, DB.STATS[i])) if i < DB.STATS.size() else "", 15)
-		v.custom_minimum_size.x = 40
+		# Originalen (FRMCHAR1) viser kun summen; her står den naturlige evne og udstyrets del hver for sig.
+		var v := UI.label("", 15)
+		v.custom_minimum_size.x = 64
 		r.add_child(v)
+		if i < DB.STATS.size():
+			_show_stat(r, v, c, DB.STATS[i])
 		var st := UI.label(String(states[i]), 15, Color(1, 0.1, 0.1))
-		st.set_meta("pad_state", true)   # controller-arket viser tilstandene for sig (PadSheet)
 		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(st)
@@ -291,7 +307,9 @@ func _tab_char(c: Dictionary) -> void:
 	_gap()
 	char_box.add_child(UI.label("Stats", 15))
 	for k in DB.STATS:
-		_row("   " + String(STAT_EN.get(k, k)).left(3), str(Game._stat_raw(c, k)))
+		_row("   " + String(STAT_EN.get(k, k)).left(3), "")
+		var r := char_box.get_child(-1) as Control
+		_show_stat(r, r.get_child(-1) as Label, c, k)
 	_gap()
 	_row("Total Exp.", str(int(c.get("total_xp", c["xp"]))))
 	_row("Total Gold", Game.fmt(int(c["gold"]) + int(c["bank_gold"])))
@@ -1110,6 +1128,24 @@ func _obj_companions(c: Dictionary) -> void:
 var comp_win: Control
 
 
+## What is known about a companion: [[label, value, is it bad news?], ...]. How much is shown
+## follows how well it is identified. Also used by the controller sheet (PadSheet).
+func companion_facts(m: Dictionary) -> Array:
+	var idl := int(m.get("idl", 0))
+	var dead := _comp_dead(m)
+	var out := [["Name", Game.comp_name(m), false], ["Level", str(int(m.get("glvl", 1))), false],
+		["Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])], dead]]
+	if idl <= 1:
+		out.append(["Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))], false])
+	if idl == 0:
+		out.append(["Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)], false])
+	out.append(["Size", Game.lib_size(m), false])
+	out.append(["Binding", "Free Will" if int(m.get("binding", 0)) == Game.FREE_WILL else Game.bind_describe(m), false])
+	if idl > 0:
+		out.append(["ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)], false])
+	return out
+
+
 ## Infovindue for en ledsager: billede, tal, binding og bibliotekets viden.
 func show_companion(c: Dictionary, m: Dictionary) -> void:
 	_close_companion()
@@ -1146,21 +1182,8 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var rows := UI.vbox(2)
 	rows.custom_minimum_size.x = 260
 	top.add_child(UI.expand(rows))
-	var idl := int(m.get("idl", 0))
-	rows.add_child(UI.row("Name", Game.comp_name(m)))
-	rows.add_child(UI.row("Level", str(int(m.get("glvl", 1)))))
-	var dead := not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
-	rows.add_child(UI.row("Hits", "Dead" if dead else "%d/%d" % [int(m["hp"]), int(m["max_hp"])],
-		14, Color(1, 0.4, 0.4) if dead else UI.TEXT))
-	if idl <= 1:
-		rows.add_child(UI.row("Att/Def", "%d/%d" % [int(m.get("matk", 0)), int(m.get("mdef", 0))]))
-	if idl == 0:
-		rows.add_child(UI.row("Alignment", ["Good", "Neutral", "Evil"][clampi(int(m.get("align", 1)), 0, 2)]))
-	rows.add_child(UI.row("Size", Game.lib_size(m)))
-	var b := int(m.get("binding", 0))
-	rows.add_child(UI.row("Binding", "Free Will" if b == Game.FREE_WILL else Game.bind_describe(m)))
-	if idl > 0:
-		rows.add_child(UI.row("ID Lev:", Game.ID_LEVEL_NAMES[clampi(3 - idl, 0, 3)]))
+	for f in companion_facts(m):
+		rows.add_child(UI.row(f[0], f[1], 14, Color(1, 0.4, 0.4) if f[2] else UI.TEXT))
 	# Bibliotekets side (evner og modstand vises, efterhånden som man kender væsnet).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1172,20 +1195,32 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 	var btns := UI.hbox(8)
 	btns.alignment = BoxContainer.ALIGNMENT_END
 	body.add_child(btns)
+	var warn := UI.wrap_label(RELEASE_WARNING, 13)
+	warn.add_theme_color_override("font_color", Color("#a00000"))
+	warn.visible = false
+	body.add_child(warn)
+	body.move_child(warn, btns.get_index())
+	if can_attack(c, m):
+		var att := Button.new()
+		att.text = "Attack"
+		att.focus_mode = Control.FOCUS_NONE
+		att.pressed.connect(func():
+			if att.text == "Attack":
+				att.text = "Really attack?"
+				return
+			_close_companion()
+			let_go(c, m, true))
+		btns.add_child(att)
 	var rel := Button.new()
 	rel.text = "Release"
 	rel.focus_mode = Control.FOCUS_NONE
 	rel.pressed.connect(func():
 		if rel.text == "Release":
 			rel.text = "Really release?"
+			warn.visible = release_risky(m)
 			return
-		c["companions"].erase(m)
-		if say_fn.is_valid():
-			say_fn.call("%s leaves the party." % Game.comp_name(m))
-		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
-		Game.save_game()
 		_close_companion()
-		_changed())
+		let_go(c, m, false))
 	btns.add_child(rel)
 	btns.add_child(UI.button("Close", _close_companion, 90))
 	host.add_child(over)
@@ -1197,6 +1232,35 @@ func show_companion(c: Dictionary, m: Dictionary) -> void:
 			over.accept_event()
 			_close_companion())
 	over.grab_focus()
+
+
+const RELEASE_WARNING := "WARNING: The companion is bound, so it may turn on you!"
+
+
+func _comp_dead(m: Dictionary) -> bool:
+	return not bool(m.get("alive", true)) or m.has("fell") or int(m["hp"]) <= 0
+
+
+func can_attack(c: Dictionary, m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and bool(c.get("alive", true)) and not _comp_dead(m)
+
+
+## Only a bound companion may turn on its owner when it is released, and only in the dungeon.
+func release_risky(m: Dictionary) -> bool:
+	return let_go_fn.is_valid() and not _comp_dead(m) and int(m.get("binding", 0)) > 0
+
+
+## Release or attack a companion (also used by PadSheet).
+func let_go(c: Dictionary, m: Dictionary, attack: bool) -> void:
+	if let_go_fn.is_valid():
+		let_go_fn.call(c, m, attack)
+	else:
+		c["companions"].erase(m)
+		if say_fn.is_valid():
+			say_fn.call("%s leaves the party." % Game.comp_name(m))
+		# Gem med det samme, så ledsageren ikke er tilbage, hvis spillet lukkes lige efter.
+		Game.save_game()
+	_changed()
 
 
 func _close_companion() -> void:

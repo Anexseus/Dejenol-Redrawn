@@ -537,6 +537,8 @@ func _identify_groups() -> void:
 	var lead := Game.active_char()
 	var done := {}
 	for m in monsters:
+		if bool(m.get("was_comp", false)):
+			continue
 		var g := int(m.get("grp", 0))
 		if not done.has(g):
 			var seen := Game.known_as(m, lead) if not is_boss else String(m["name"])
