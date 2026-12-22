@@ -10,8 +10,9 @@ const CELL := 2.0
 const WALL_H := 2.2
 const EYE := 1.0
 const MOVE_TIME := 0.16
-## How far behind the square's middle the camera stands.
-const CAM_BACK := 0.7
+## How far behind the square's middle the camera stands (the wall behind is at 1.0). As far back as it
+## can be, so there is floor to see around the monsters. The same in and out of combat.
+const CAM_BACK := 0.92
 
 var arrive := false
 var from_town := false

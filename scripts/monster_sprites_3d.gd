@@ -10,13 +10,10 @@ const DIR := "res://own_art/monsters"
 const ANIMS := {"idle": 180, "attack": 90, "hit": 80, "death": 120}   # ms per frame
 ## Monsters with walk pictures have more frames per animation, so each one is shown for a shorter time.
 const FULL_ANIMS := {"idle": 120, "walk_forward": 60, "walk_side": 60, "attack": 70, "hit": 80, "death": 110}
-## The wall ahead is only 1 m from the middle of the square. With the camera in its usual place there
-## is just a thin strip of floor between the feet and that wall, and the monsters seem to hang on it.
-## While monsters are shown, the camera moves back (the wall behind is at 1.0), and the monsters stand
-## just as much closer. They keep their size, and there is more floor behind them.
-const CAM_FIGHT := 0.92
+## The wall ahead is only 1 m from the middle of the square. The camera stands far back in the square
+## (dungeon.CAM_BACK), and the monsters stand closer than the wall, so there is floor behind their feet
+## and they do not seem to hang on the wall.
 const STAND := 0.58           # m in front of the middle of the square; closer, and the feet are cut off
-const CAM_SPEED := 1.2        # m/s
 const LAG_SPEED := 2.5        # m/s: how fast a walking monster catches up with its place
 const LAG_SIDE := 0.6         # m: how far it may trail to the side (the walls are 1 m away)
 const LAG_BACK := 0.8         # m: how far it may trail when the party steps back
@@ -49,7 +46,6 @@ var _was_on := false
 var _rig_seen := false       # is _rig_last valid?
 var _rig_last := Transform3D()
 var _rig_moving := false     # did the party move or turn in this frame?
-var _cam_rest := -1.0        # the camera's usual distance behind the middle of the square
 var _lag := Vector3.ZERO     # how far the walking monsters are behind their place (rig space)
 var _groups := {}            # grp -> {sprite, art, anim, t, frame, hp, alive, gone}
 
@@ -175,22 +171,14 @@ static func art_for(m: Dictionary) -> String:
 func _ready() -> void:
 	if combat != null and combat.has_signal("monster_acted"):
 		combat.connect("monster_acted", _on_acted)
+	if combat != null and combat.has_signal("monster_landed"):
+		combat.connect("monster_landed", _on_landed)
 	if combat != null and combat.has_signal("monster_hurt"):
 		combat.connect("monster_hurt", _on_hurt)
 
 
 func _process(delta: float) -> void:
 	_update(delta)
-	_place_camera(delta)
-
-
-func _place_camera(delta: float) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null or cam.get_parent() != get_parent():
-		return
-	if _cam_rest < 0.0:
-		_cam_rest = cam.position.z
-	cam.position.z = move_toward(cam.position.z, _cam_rest if _groups.is_empty() else CAM_FIGHT, CAM_SPEED * delta)
 
 
 func _update(delta: float) -> void:
@@ -667,7 +655,7 @@ func _sync(delta := 0.0) -> void:
 		if int(d["alive"]) == 0 and int(st["alive"]) > 0:
 			_play(st, "death")
 		elif int(d["hp"]) < int(st["hp"]) and String(st["anim"]) != "death":
-			_play(st, "hit")
+			_flinch(st)
 		st["hp"] = int(d["hp"])
 		st["alive"] = int(d["alive"])
 
@@ -724,7 +712,7 @@ func _make(art: String, msize: int, hp: int, alive: int) -> Dictionary:
 	add_child(spr)
 	var shadow := _make_shadow(spr, art)
 	var st := {"sprite": spr, "shadow": shadow, "art": art, "anim": "idle", "t": randf() * 0.5, "frame": 0,
-		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "follow": false, "walk": {},
+		"hp": hp, "alive": alive, "gone": 0.0, "rev": false, "next": "", "sure": false, "follow": false, "walk": {},
 		"home": Vector3.ZERO}
 	for a in FULL_ANIMS:
 		frames(art, a)   # load everything now, not in the middle of a step
@@ -798,6 +786,8 @@ func _play(st: Dictionary, anim: String, reverse := false, mirrored := false) ->
 	if frames(String(st["art"]), anim).is_empty():
 		return
 	st["anim"] = anim
+	st["next"] = ""
+	st["sure"] = false
 	st["t"] = 0.0
 	st["frame"] = 0
 	if anim == "death":
@@ -808,8 +798,34 @@ func _play(st: Dictionary, anim: String, reverse := false, mirrored := false) ->
 
 
 func _on_acted(grp: int) -> void:
-	if _groups.has(grp) and String(_groups[grp]["anim"]) in ["idle", "hit", "walk_forward", "walk_side"]:
-		_play(_groups[grp], "attack")
+	if not _groups.has(grp):
+		return
+	var st: Dictionary = _groups[grp]
+	if String(st["anim"]) in ["idle", "hit", "walk_forward", "walk_side"] and String(st["next"]) == "":
+		_play(st, "attack")
+
+
+## The strike hits: it is shown to the end, no matter how often the party hits the group meanwhile.
+func _on_landed(grp: int) -> void:
+	if _groups.has(grp) and String(_groups[grp]["anim"]) == "attack":
+		_groups[grp]["sure"] = true
+
+
+## The party hit the group. A whole round is settled at once, so a lone group is often hit in the same
+## moment as it strikes. A strike that misses gives way to the flinch. One that hits comes right after
+## the flinch, or goes on if it has begun (the slash and the flash still show the party's hit).
+func _flinch(st: Dictionary) -> void:
+	if String(st["next"]) != "":
+		return
+	var sure := bool(st["sure"])
+	if sure and float(st["t"]) > 0.0:
+		return
+	_play(st, "hit")
+	if sure:
+		if String(st["anim"]) == "hit":
+			st["next"] = "attack"
+		else:
+			st["sure"] = true   # no hit pictures: the strike goes on
 
 
 func _animate(st: Dictionary, delta: float) -> void:
@@ -845,7 +861,9 @@ func _animate(st: Dictionary, delta: float) -> void:
 				st["t"] = fmod(float(st["t"]), step * fr.size())
 				f = int(float(st["t"]) / step) % fr.size()
 			_:
-				_play(st, "idle")
+				var next := String(st["next"])
+				_play(st, "idle" if next == "" else next)
+				st["sure"] = next == "attack"
 				return
 	if bool(st["rev"]):
 		f = (fr.size() - f) % fr.size()

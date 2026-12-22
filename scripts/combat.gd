@@ -7,6 +7,8 @@ extends PanelContainer
 signal finished(result: String)
 ## A monster in group grp strikes now (for the figures in the 3D corridor).
 signal monster_acted(grp: int)
+## The strike that just began hits (sent right after monster_acted, not when it misses).
+signal monster_landed(grp: int)
 ## A monster in the group took damage (for the slash effect in the 3D corridor).
 signal monster_hurt(grp: int, kind: String)
 
@@ -2052,6 +2054,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 	if af & (1 << 3) or af & (1 << 4):
 		var br := Game.monster_breath(m, c)
 		if br != "":
+			monster_landed.emit(int(m.get("grp", 0)))
 			log_fn.call(br)
 			if not c["alive"]:
 				_char_died(c)
@@ -2059,6 +2062,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 	# Acid (bit 5)
 	if af & (1 << 5):
 		for line in Game.monster_acid(m, c):
+			monster_landed.emit(int(m.get("grp", 0)))
 			log_fn.call("[color=#b00000]%s[/color]" % line)
 		if not c["alive"]:
 			_char_died(c)
@@ -2146,6 +2150,8 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 				tcomp["hp"] = int(tcomp["hp"]) - blow
 				if not hit_comps.has(tcomp):
 					hit_comps.append(tcomp)
+	if dealt > 0 or any_hit:
+		monster_landed.emit(int(m.get("grp", 0)))
 	# Fallen companions: the largest is carried along (to the Morgue), the rest are lost.
 	for comp in comps:
 		if int(comp["hp"]) <= 0 and not bool(comp.get("fell", false)):

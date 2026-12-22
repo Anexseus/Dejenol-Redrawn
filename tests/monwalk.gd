@@ -5,6 +5,7 @@ var fails := 0
 
 class FakeCombat extends Control:
 	signal monster_acted(grp: int)
+	signal monster_landed(grp: int)
 	signal monster_hurt(grp: int, kind: String)
 	var monsters: Array = []
 	var hostile := true
@@ -90,9 +91,50 @@ func _run() -> void:
 	rig.position += Vector3(0.2, 0, 0)
 	m._process(dt)
 	ok(st["anim"] == "attack", "attack is shown while the party moves")
-	cb.monsters[0]["hp"] = 5
+	cb.monster_landed.emit(0)
+	cb.monsters[0]["hp"] = 15
+	m._process(dt)
+	ok(st["anim"] == "attack", "a hit does not interrupt an attack that hits")
+	for i in 40:
+		m._process(dt)
+	ok(st["anim"] == "idle", "idle after the attack")
+	cb.monsters[0]["hp"] = 10
 	m._process(dt)
 	ok(st["anim"] == "hit", "hit")
+	for i in 40:
+		m._process(dt)
+	# Both strike in every round, at every combat speed. A strike that hits is shown whole, after the
+	# flinch. One that misses gives way to the flinch.
+	cb.monsters[0]["hp"] = 1000
+	m._process(dt)
+	for c in [[50, true], [25, true], [17, true], [50, false]]:
+		var seen := {}
+		var whole := 0
+		var last := -1
+		for i in 500:
+			if i % int(c[0]) == 0:
+				cb.monster_acted.emit(0)
+				if c[1]:
+					cb.monster_landed.emit(0)
+				cb.monsters[0]["hp"] -= 1
+			m._process(dt)
+			seen[st["anim"]] = true
+			var at := int(st["frame"]) if st["anim"] == "attack" else -1
+			if last == 7 and at != 7:
+				whole += 1
+			last = at
+		ok(seen.has("hit") and (whole >= 8 if c[1] else whole == 0),
+			"rounds of %.2f s, %s: flinches, %d whole attacks in 10 s" % [c[0] * dt, "hits" if c[1] else "misses", whole])
+		for i in 60:
+			m._process(dt)
+	cb.monster_acted.emit(0)
+	for i in 5:
+		m._process(dt)
+	ok(st["anim"] == "attack", "a miss is shown when the party does not hit")
+	for i in 60:
+		m._process(dt)
+	cb.monsters[0]["hp"] = 5
+	m._process(dt)
 	cb.monsters[0]["alive"] = false
 	cb.monsters[0]["hp"] = 0
 	for i in 70:
