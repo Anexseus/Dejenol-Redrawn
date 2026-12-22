@@ -93,21 +93,7 @@ func _run() -> void:
 		m._process(dt)
 	ok(st["anim"] == "death" and int(st["frame"]) == 11, "death ends on the last frame")
 	ok(is_equal_approx(spr.scale.y, spr.scale.x), "the dead skeleton keeps its height")
-	# The dead centipede is pressed down on the floor, but not before it has fallen.
-	m.clear()
-	cb.monsters = [{"name": "Giant Centipede", "ref": 196, "mtype": 8, "msize": 2, "hp": 20, "alive": true, "grp": 0}]
-	m._process(dt)
-	cb.monsters[0]["alive"] = false
-	cb.monsters[0]["hp"] = 0
-	st = m._groups[0]
-	spr = st["sprite"]
-	var early := true
-	for i in 70:
-		m._process(dt)
-		if int(st["frame"]) < 6:
-			early = early and is_equal_approx(spr.scale.y, spr.scale.x)
-	ok(early and is_equal_approx(spr.scale.y, spr.scale.x * 0.45), "the dead centipede lies on the floor")
-	# Death pictures of 384 x 256: same scale, and a body by the wall slides inside the room.
+	# Death pictures of 384 x 256: a body falls where it stood, and gets smaller only by a wall.
 	m.clear()
 	var wide := []
 	for i in 12:
@@ -120,16 +106,27 @@ func _run() -> void:
 		cb.monsters.append({"name": "Skeleton", "ref": 219, "mtype": 9, "msize": 2, "hp": 20, "alive": true, "grp": g})
 	m._process(dt)
 	var px: float = m._groups[0]["sprite"].pixel_size * m._groups[0]["sprite"].scale.x
+	var stood := {}
+	for g in m._groups:
+		stood[g] = rig.to_local(m._groups[g]["sprite"].global_position).x
 	for c in cb.monsters:
 		c["alive"] = false
 		c["hp"] = 0
 	for i in 70:
 		m._process(dt)
 	var inside := true
+	var still := true
+	var sizes := []
 	for g in m._groups:
 		var sp: Sprite3D = m._groups[g]["sprite"]
-		inside = inside and sp.texture.get_width() == 384 and is_equal_approx(sp.pixel_size * sp.scale.x, px)
-		inside = inside and absf(rig.to_local(sp.global_position).x) + 184.0 * px <= 0.96
-	ok(m._groups.size() == 4 and inside, "wide bodies keep their size and stay between the walls")
+		var now: float = sp.pixel_size * sp.scale.x
+		var at: float = rig.to_local(sp.global_position).x
+		still = still and is_equal_approx(at, stood[g])
+		inside = inside and sp.texture.get_width() == 384 and absf(at) + 184.0 * now <= 0.96
+		sizes.append(now / px)
+	ok(m._groups.size() == 4 and still, "dead bodies stay where the monsters stood")
+	ok(inside, "wide bodies stay between the walls")
+	ok(sizes[0] < 0.99 and sizes[3] < 0.99 and is_equal_approx(sizes[1], 1.0) and is_equal_approx(sizes[2], 1.0),
+		"only the outer bodies get smaller %s" % [sizes])
 	print("FAILED %d" % fails if fails else "OK   all")
 	quit(1 if fails else 0)

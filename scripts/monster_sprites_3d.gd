@@ -24,10 +24,7 @@ const MAX_GROUPS := 4
 const HEIGHT := 1.3           # en mellemstor figur (msize 2) i meter
 const SIZE_SCALE := [0.7, 0.85, 1.0, 1.15, 1.3, 1.5]
 const FLOOR_Y := -1.0         # rig ligger i øjenhøjde (dungeon.EYE)
-## Some dead bodies are painted as if seen from high above. That is too tall for a body lying on the
-## floor seen from eye height, and next to a wall it seems to lie up against the wall. From this death
-## frame on, the picture is pressed down to this part of its height: art -> [frame, height].
-static var lying := {"m196": [6, 0.45]}
+const MIN_FALL := 0.4         # a dead body never gets smaller than this part of its size
 const SHADOW := 0.85          # how dark the shadow on the floor is
 const BASE_PX := 8            # figurens fødder står så mange pixels over billedets underkant
 
@@ -594,7 +591,6 @@ func _animate(st: Dictionary, delta: float) -> void:
 	if bool(st["rev"]):
 		f = (fr.size() - f) % fr.size()
 	if anim == "death":
-		_lie_down(st, f)
 		_fall(st, f, fr.size())
 	if f != int(st["frame"]):
 		st["frame"] = f
@@ -602,8 +598,8 @@ func _animate(st: Dictionary, delta: float) -> void:
 
 
 ## Death pictures may be wider than the others (384 x 256, same scale and middle), so a long body
-## keeps its size. The shadow grows with it, and a body next to a side wall slides away from the
-## wall while it falls, so it does not end up inside it.
+## keeps its size. The shadow grows with it. The body falls where the monster stood. If it would end up
+## inside a side wall, it gets smaller while it falls, just enough to stay clear of the wall.
 func _plan_fall(st: Dictionary) -> void:
 	st["fall"] = {}
 	var spr: Sprite3D = st["sprite"]
@@ -617,14 +613,13 @@ func _plan_fall(st: Dictionary) -> void:
 	var x := rig.to_local(spr.global_position).x
 	var left := x + (used.position.x - mid) * px
 	var right := x + (used.end.x - mid) * px
-	var move := 0.0
-	if right - left >= ROOM_W:
-		move = -(left + right) / 2.0
-	elif left < -ROOM_W / 2.0:
-		move = -ROOM_W / 2.0 - left
-	elif right > ROOM_W / 2.0:
-		move = ROOM_W / 2.0 - right
-	st["fall"] = {"from": spr.global_position, "move": rig.global_transform.basis.x.normalized() * move,
+	var room := ROOM_W / 2.0
+	var size := 1.0
+	if left < -room:
+		size = minf(size, (room + x) / (x - left))
+	if right > room:
+		size = minf(size, (room - x) / (right - x))
+	st["fall"] = {"scale": spr.scale.x, "size": clampf(size, MIN_FALL, 1.0),
 		"mid": (used.get_center().x - mid) * spr.pixel_size, "width": used.size.x * spr.pixel_size * 1.15}
 
 
@@ -641,7 +636,7 @@ func _fall(st: Dictionary, f: int, n: int) -> void:
 	if fall.is_empty() or n < 2:
 		return
 	var k := smoothstep(0.3, 0.8, float(f) / float(n - 1))
-	(st["sprite"] as Sprite3D).global_position = (fall["from"] as Vector3) + (fall["move"] as Vector3) * k
+	(st["sprite"] as Sprite3D).scale = Vector3.ONE * float(fall["scale"]) * lerpf(1.0, float(fall["size"]), k)
 	var sh: MeshInstance3D = st.get("shadow")
 	if sh == null:
 		return
@@ -650,16 +645,6 @@ func _fall(st: Dictionary, f: int, n: int) -> void:
 		fall["sw"] = (sh.mesh as QuadMesh).size.x
 	sh.position.x = lerpf(float(fall["sx"]), float(fall["mid"]), k)
 	(sh.mesh as QuadMesh).size.x = lerpf(float(fall["sw"]), maxf(float(fall["sw"]), float(fall["width"])), k)
-
-
-## Presses a lying body down on the floor (see `lying`), over two frames, so it follows the fall.
-func _lie_down(st: Dictionary, f: int) -> void:
-	var how: Array = lying.get(String(st["art"]), [])
-	if how.is_empty():
-		return
-	var k := clampf((f - int(how[0]) + 1) / 2.0, 0.0, 1.0)
-	var spr: Sprite3D = st["sprite"]
-	spr.scale.y = spr.scale.x * lerpf(1.0, float(how[1]), k)
 
 
 func _show(st: Dictionary) -> void:
