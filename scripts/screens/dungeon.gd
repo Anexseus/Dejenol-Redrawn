@@ -2386,6 +2386,11 @@ func _input(event: InputEvent) -> void:
 		_close_big_map()
 		get_viewport().set_input_as_handled()
 		return
+	# A list on top (the Cast menu, who joins) has the keyboard: the arrows pick in the list and
+	# must not walk the party around behind it.
+	var over := _overlay()
+	if over is CastMenu or over is PadJoin:
+		return
 	if immersive and not k.echo and _imm_key(k):
 		get_viewport().set_input_as_handled()
 		return
@@ -3340,8 +3345,15 @@ func _chute(fall: Array, taken: bool) -> void:
 	Game.depth = target
 	Game.pos = land
 	_lost_if_unmapped(target, Game.pos)
+	# Whoever died in the fall is laid down where the party lands, at once. Before, the body was only
+	# laid down at the next step, one square from where they fell.
+	var fallen := Game.drop_dead()
+	var dead_line := ""
+	if not fallen.is_empty():
+		dead_line = "\n" + Lang.t("[color=#c00000]%s er død. Liget ligger her.[/color]" if pad_mode
+			else "[color=#c00000]%s er død. Liget ligger her (P = saml op).[/color]") % ", ".join(fallen)
 	Game.goto("dungeon", {"keep_log": true, "enter_room": true, "msg": Lang.t("[color=#b05000]I falder ned til niveau %d.[/color]") % target
-		+ (" " + Game.join_msgs(lines) if not lines.is_empty() else "")})
+		+ (" " + Game.join_msgs(lines) if not lines.is_empty() else "") + dead_line})
 
 
 func _perc(bit: int) -> void:

@@ -38,6 +38,8 @@ var hostile := true
 var fighting := false
 ## Each character's choice as in the original's Party window: "none", "fight" or "defend".
 var modes := {}
+## Characters the game itself put in defence because they had no weapon (see _do_attack).
+var _no_weapon := {}
 ## The monster group the party fights (chosen with 1-4).
 var target_grp := -1
 ## Gold taken back from killed thieves in this fight (shared at the victory).
@@ -171,6 +173,7 @@ func start(mons: Array, boss: bool, room_chest: Dictionary = {}) -> void:
 	# The orders are cleared here and not in _begin_round: otherwise a spell as Combat Setting was
 	# set as an order by _apply_defaults and deleted again at once when combat started hostile.
 	orders.clear()
+	_no_weapon = {}
 	opening = {}
 	join_offer = []
 	target_grp = -1
@@ -261,9 +264,13 @@ func hold_round(s: float) -> void:
 
 
 func _on_tick() -> void:
+	var round_time := Display.combat_round_time(ROUND_TIME)
 	if _held:
 		_held = false
-		timer.start(Display.combat_round_time(ROUND_TIME))
+		timer.start(round_time)
+	elif not is_equal_approx(timer.wait_time, round_time):
+		# Combat speed changed in Options in the middle of the fight: it applies from the next round.
+		timer.start(round_time)
 	if not visible or paused:
 		return
 	_resolve_round(false)
@@ -274,6 +281,7 @@ func set_mode(i: int, m: String) -> void:
 	if not visible or i < 0 or i >= Game.party.size():
 		return
 	modes[i] = m
+	_no_weapon.erase(i)
 	opening.erase(i)
 	var nm := String(Game.party[i]["name"])
 	match m:
@@ -1019,6 +1027,10 @@ func _resolve_round(skip_party: bool) -> void:
 						open_fn.call(c)
 				continue
 			if not orders.has(i):
+				# Put in defence only because there was no weapon, and has one now: strikes again.
+				if _no_weapon.has(i) and mode_of(i) == "defend" and _armed(c):
+					_no_weapon.erase(i)
+					modes[i] = "fight"
 				if mode_of(i) == "defend":
 					defending[i] = true
 					continue
@@ -1207,6 +1219,12 @@ func _hurt_monster(i: int, dmg: int, who: String, how: String, by: Dictionary = 
 	log_fn.call(txt)
 
 
+## Does the character hold a weapon it can strike with?
+func _armed(c: Dictionary) -> bool:
+	var w := String(c.get("weapon", ""))
+	return w != "" and DB.ITEMS.has(w) and Game.weapon_swings(c) + Game.extra_swings(c) >= 1
+
+
 ## As in the original: the weapon's swings plus the guild's extra swings, but a new swing
 ## only comes if the previous one killed its target.
 func _do_attack(c: Dictionary, target: int) -> void:
@@ -1217,6 +1235,7 @@ func _do_attack(c: Dictionary, target: int) -> void:
 		var pi := Game.party.find(c)
 		if pi >= 0:
 			modes[pi] = "defend"
+			_no_weapon[pi] = true
 		return
 	var swings := Game.weapon_swings(c) + Game.extra_swings(c)
 	# A weapon with 0 swings and no extra swings gives nothing (MODULE4.BAS:325-327).
@@ -1225,6 +1244,7 @@ func _do_attack(c: Dictionary, target: int) -> void:
 		var pz := Game.party.find(c)
 		if pz >= 0:
 			modes[pz] = "defend"
+			_no_weapon[pz] = true
 		return
 	var t := target
 	for n in swings:
@@ -1392,6 +1412,7 @@ func _cast_at_groups(c: Dictionary, sid: String, target: int) -> void:
 					break
 				any = true
 				m["alive"] = false
+				m["joined"] = true  # vanishes from the screen instead of dropping dead
 				var cc: Array = c.get("companions", [])
 				if cc.size() >= Game.MAX_COMPANIONS:
 					log_fn.call("You charmed one, but there is no room for it.")

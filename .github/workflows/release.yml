@@ -200,6 +200,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: tools/publish_release.sh publish dist
 
+      # A release made with "gh release create" is public from the first second, and the in-game
+      # updater reads the latest release. If the tests or the build fail, it would stay there without
+      # files. It is made a draft again instead, so the previous version is the latest one. Publish the
+      # draft again when the fault is fixed, and this workflow runs once more.
+      - name: Hide the release again if the build failed
+        if: failure() && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "${{ github.event.release.tag_name }}" --repo "$GITHUB_REPOSITORY" --draft=true
+          echo "::error::The build failed, so the release is a draft again and has no files."
+
       - name: Artifacts (manual run)
         if: github.event_name != 'release' && !inputs.publish
         uses: actions/upload-artifact@v4

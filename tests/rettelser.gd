@@ -93,7 +93,8 @@ func _run() -> void:
 	G.spend_charge(c, "m9002", "", r2)
 	_ok(G.charges_at(c, r1) == 5 and G.charges_at(c, r2) == 1, "ladningen går fra den valgte stav (5 og 1)")
 	var used: String = G.spend_charge(c, "m9002", "", r2)
-	_ok(c["bag"] == ["m9002"] and G.charges_at(c, 0) == 5 and used.contains("used up"),
+	_ok(c["bag"] == ["m9002"] and G.charges_at(c, 0) == 5 \
+			and (used.contains("used up") or used.contains("brugt op")),   # the text follows the language
 		"den tomme stav forsvinder, og den fulde står tilbage med 5")
 	_empty(c)
 	_put(G, c, "m9003", 4, 3)

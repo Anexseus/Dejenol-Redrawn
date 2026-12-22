@@ -107,10 +107,11 @@ func _import_bundled() -> void:
 	if MordorPics.m2_state() == "" and MordorPics.find_m2() != "":
 		await _loading("Importing the Mordor II pictures...")
 		MordorPics.import_m2(MordorPics.find_m2())
-		if DB.mordor_loaded:
+	if DB.mordor_loaded:
+		# The loading text is taken down again, also when only "Preparing pictures..." was shown.
+		if _load_lbl != null and is_instance_valid(_load_lbl):
 			_load_lbl.get_parent().queue_free()
 			_load_lbl = null
-	if DB.mordor_loaded:
 		return
 	var first := not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://mordor/DATA"))
 	if first and FileAccess.file_exists("res://mordor.dat"):

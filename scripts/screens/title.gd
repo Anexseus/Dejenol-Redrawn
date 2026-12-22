@@ -206,6 +206,8 @@ func _open_dialog(title: String, width: int = 460) -> void:
 
 
 func _close() -> void:
+	if not ex_undo.is_empty():
+		_ex_restore()
 	overlay.visible = false
 	dialog.visible = true
 	if pad_create != null:
@@ -503,7 +505,7 @@ func _help_pad() -> String:
 
 func _help_keys() -> String:
 	return (Lang.t("Dybet: piletaster = gå/drej, T eller Mellemrum = trapper, F = kæmp, G = forsvar (i kamp), ")
-		+ Lang.t("Mellemrum = stop, O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffere, ")
+		+ Lang.t("Mellemrum = stop (i kamp), O = åbn kiste, 1-4 eller klik på et monster = vælg monstergruppe, Shift+1-0 = buffere, ")
 		+ Lang.t("N = næste karakter, P = saml lig op, L = læg lig fra, J = lad monstre slutte sig til.\n\n"))
 
 
@@ -803,10 +805,23 @@ func _show_exchange() -> void:
 			return
 		ex_a = Game.loaded
 		ex_b = other
+		# What the two had before the exchange, so Cancel and Esc can put it back.
+		ex_undo = {ex_a: Game.roster[ex_a].duplicate(true), ex_b: Game.roster[ex_b].duplicate(true)}
 		_exchange_view()], ["Cancel", _close]])
 
 
 var ex_note := ""
+var ex_undo := {}
+
+
+## Cancel or Esc in Exchange Items: both characters get back what they had. Nothing was saved yet.
+func _ex_restore() -> void:
+	for nm in ex_undo:
+		if Game.roster.has(nm):
+			var c: Dictionary = Game.roster[nm]
+			c.clear()
+			c.merge(ex_undo[nm])
+	ex_undo = {}
 
 
 func _exchange_view() -> void:
@@ -839,8 +854,9 @@ func _exchange_view() -> void:
 		if pack.is_empty():
 			col.add_child(UI.label(Lang.t("(ingen ting)"), 13, UI.DIM))
 	_buttons([["Save Exchange", func():
+		ex_undo = {}
 		Game.save_roster()
-		_close()]])
+		_close()], ["Cancel", _close]])
 
 
 # --- Create Character ------------------------------------------------------

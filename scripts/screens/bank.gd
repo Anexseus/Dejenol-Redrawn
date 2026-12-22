@@ -119,8 +119,21 @@ func _item_info(i: int, where: String) -> void:
 	_quiet = false
 
 
+## The amount in the field. The game itself writes 10.000, so dots, commas and spaces between the
+## digits are allowed; anything else is not a number (-1).
 func _value() -> int:
-	return maxi(0, int(amount.text.strip_edges()))
+	var t := amount.text.strip_edges().replace(".", "").replace(",", "").replace(" ", "")
+	if t == "" or not t.is_valid_int() or int(t) <= 0:
+		return -1
+	return int(t)
+
+
+## A field that is empty or holds something other than a number: ask for an amount instead.
+func _no_amount() -> bool:
+	if _value() > 0:
+		return false
+	say(Lang.t("Skriv et beløb først."), false)
+	return true
 
 
 ## Pool & Deposit: the whole party's gold on hand into your account.
@@ -156,6 +169,8 @@ func _party_pool_deposit() -> void:
 
 
 func _deposit() -> void:
+	if _no_amount():
+		return
 	var v := mini(_value(), Game.gold)
 	Game.gold -= v
 	Game.bank_gold += v
@@ -163,6 +178,8 @@ func _deposit() -> void:
 
 
 func _withdraw() -> void:
+	if _no_amount():
+		return
 	var v := mini(_value(), Game.bank_gold)
 	Game.bank_gold -= v
 	Game.gold += v
