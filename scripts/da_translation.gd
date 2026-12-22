@@ -162,6 +162,7 @@ const EXACT := {
 	"See Invisible": "Se usynligt",
 	"Dead": "Død",
 	"Quit to title": "Afslut til titelskærmen",
+	"Exit to Main Menu": "Afslut til titelskærmen",
 	"Raise (%s gold)": "Genopliv (%s guld)",
 	"Really release?": "Vil du virkelig slippe fri?",
 	"Records have it that Explorers have been killed by this creature %d %s": "Optegnelserne siger, at eventyrere er blevet dræbt af dette væsen %d %s",

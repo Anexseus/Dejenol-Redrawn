@@ -493,7 +493,7 @@ Du kan få ledsagere ved at charme monstre, købe dem i Fangehullet eller lade f
 - Venstre pind: hjulet med den valgte karakters buffere. Højre pind: rul i beskeder og tekst.
 - LT: næste monstergruppe i kamp, ellers forrige karakter. RT: næste karakter.
 - L3: karakter og taske i dybet. R3: lad en karakter eller et monster slutte sig til.
-- View: stort kort. Menu: Spilindstillinger.
+- View: stort kort. Menu: Spilindstillinger. Tryk Y dér for at afslutte til titelskærmen; I fortsætter samme sted næste gang.
 
 # Hints og spørgsmål
 ## Hints
@@ -998,7 +998,7 @@ You get companions by charming monsters, buying them in Confinement or letting p
 - Left stick: the wheel with the selected character's buffers. Right stick: scroll messages and text.
 - LT: next monster group in combat, otherwise previous character. RT: next character.
 - L3: character and bag in the dungeon. R3: let a character or a monster join.
-- View: large map. Menu: Game Options.
+- View: large map. Menu: Game Options. Press Y there to exit to the main menu; you continue from the same place next time.
 
 # Hints and questions
 ## Hints

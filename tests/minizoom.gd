@@ -1,6 +1,6 @@
 extends SceneTree
 ## Controller layout: the right stick zooms the minimap, one step per push, and the zoomed map follows the party.
-## On the big map the left stick moves a crosshair.
+## On the big map the left stick moves a crosshair. Game Options can exit to the main menu.
 ## Screenshots in /tmp/minizoom_*.png. Does not need the original data.
 var fails := 0
 func _initialize() -> void:
@@ -21,6 +21,18 @@ func _axis(axis: int, v: float) -> void:
 func _push(x: float) -> void:
 	await _axis(JOY_AXIS_RIGHT_X, x)
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
+func _btn(b: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _wait(6)
+func _question(d: Node) -> ConfirmationDialog:
+	for ch in d.get_children():
+		if ch is ConfirmationDialog and ch.visible:
+			return ch
+	return null
 func _shot(nm: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("/tmp/minizoom_%s.png" % nm)
@@ -130,5 +142,24 @@ func _run() -> void:
 	for i in Dp.MINIMAP_VIEWS.size() + 1:
 		await _push(-1.0)
 	_ok(Dp.minimap_view == 0 and is_equal_approx(float(main.current.automap._grid["cs"]), whole), "left zooms out to the whole level")
+	# Menu, then Y: exit to the main menu, after a question (in a fight: only a message).
+	d = main.current
+	await _btn(JOY_BUTTON_START)
+	await _shot("options_exit")
+	_ok(paused and d._overlay() != null, "Menu opens Game Options")
+	d.in_combat = true
+	await _btn(JOY_BUTTON_Y)
+	_ok(_question(d) == null and d._overlay() == null and not paused, "no exit in a fight")
+	d.in_combat = false
+	await _btn(JOY_BUTTON_START)
+	await _btn(JOY_BUTTON_Y)
+	var q := _question(d)
+	_ok(q != null and not paused, "Y asks first")
+	await _shot("exit")
+	if q != null:
+		q.hide()
+		q.confirmed.emit()
+	await _wait(30)
+	_ok(main.current != d and main.current.get_script().resource_path.ends_with("title.gd"), "yes goes to the main menu")
 	print("FEJL: %d" % fails)
 	quit(1 if fails > 0 else 0)

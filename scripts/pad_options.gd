@@ -15,6 +15,7 @@ extends Control
 ##   upd_status: Callable() -> String
 ##   data_status: Callable() -> String
 ##   classic: Callable()          open the ordinary window (for example to pick folders with the mouse)
+##   exit: Callable()             leaves the game for the main menu (Y on every tab; the dungeon)
 ##   reset_windows: bool          show "Reset Windows" (town and the dungeon)
 
 var ctx := {}
@@ -269,4 +270,7 @@ func pad_actions(_tab: String, r: Dictionary) -> Array:
 		out.append(["A", lab, func():
 			_msg = ""
 			cb.call()])
+	var ex: Callable = ctx.get("exit", Callable())
+	if ex.is_valid():
+		out.append(["Y", "Exit to Main Menu", ex])
 	return out

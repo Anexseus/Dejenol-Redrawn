@@ -2069,7 +2069,8 @@ static var _carry_combat := {}
 
 
 func _open_options() -> void:
-	var d := OptionsDialog.open(self, false)
+	# The controller and the immersive layout have no Exit button of their own.
+	var d := OptionsDialog.open(self, false, Callable(), _ask_exit if pad_mode or immersive else Callable())
 	d.on_ui = _ui_set
 	d.on_immersive = _immersive_set
 
