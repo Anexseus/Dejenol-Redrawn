@@ -143,6 +143,41 @@ func _run() -> void:
 	k.add_foes([mk.call(1, 5)])
 	check(k.hostile and k.join_offer.is_empty() and k.prompt.text != calm, "a turned companion must end the peace")
 
+	# A monster's spell that only hurts the companions counts as a strike that hits (for the figures).
+	var mage: Dictionary = mk.call(2, 5)
+	mage.merge({"mtype": 15, "sflags": 1, "found": 1, "found0": 1, "aflags": 0, "matk": -9999, "glvl": 20, "grp": 0}, true)
+	k.monsters = [mage]
+	var spell: Dictionary = DBn.SPELLS[DBn.SPELLS.keys()[0]].duplicate(true)
+	spell.merge({"mclass": 0, "level": 1, "dmg2": 20, "special": 2, "resist": 0, "pergroup": 0, "effect": 0, "eff": 0}, true)
+	DBn.SPELLS["test_spell"] = spell
+	if not c.has("ail"):
+		c["ail"] = {}
+	for i in 12:
+		c["ail"]["res%d" % i] = 100
+	var landed := [0]
+	var count := func(_g: int): landed[0] += 1
+	k.monster_landed.connect(count)
+	var only_comp := 0
+	var wrong := 0
+	for i in 200:
+		var pal: Dictionary = mk.call(1, 5)
+		pal["resist"] = []
+		pal["pflags"] = 0
+		c["companions"] = [pal]
+		c["hp"] = 99999
+		landed[0] = 0
+		k._group_attack(c, [0])
+		if int(pal["hp"]) < 5000 and int(c["hp"]) == 99999:
+			only_comp += 1
+		if (int(pal["hp"]) < 5000 or int(c["hp"]) < 99999) != (landed[0] > 0):
+			wrong += 1
+	k.monster_landed.disconnect(count)
+	DBn.SPELLS.erase("test_spell")
+	c["ail"] = {}
+	check(only_comp > 0, "no spell hurt only the companion")
+	check(wrong == 0, "%d strikes were reported wrong (%d hurt only the companion)" % [wrong, only_comp])
+	print("spells that only hurt the companion: %d" % only_comp)
+
 	# --- Controller: X on the Companions tab ---
 	Dp.pad_layout = "always"
 	PadS.layout_pad = true

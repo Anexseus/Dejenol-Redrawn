@@ -2498,6 +2498,11 @@ func _ask_exit() -> void:
 	d.ok_button_text = Lang.t("Ja")
 	d.cancel_button_text = Lang.t("Nej")
 	d.confirmed.connect(func():
+		# The dungeon goes on behind the question: a companion may have turned on the party meanwhile.
+		if in_combat:
+			msg("[color=#c00000]Cannot exit while monsters are in the area![/color]")
+			d.queue_free()
+			return
 		Game.end_session()
 		Game.goto("title", {}))
 	d.canceled.connect(d.queue_free)
@@ -2516,7 +2521,9 @@ func _redraw_maps() -> void:
 			if pad_mode:
 				# The party moved: away with the crosshair, it starts from the party again.
 				big_am.call("set_cross", Vector2i(-1, -1))
-			_center_big_map()
+			# Lost: the map stays where it is, so it does not give away where the party goes.
+			if not big_am.call("_lost"):
+				_center_big_map()
 
 
 var big_scroll: ScrollContainer
@@ -2527,8 +2534,10 @@ func _center_big_map() -> void:
 	if big_scroll == null or not is_instance_valid(big_scroll) or big_am == null:
 		return
 	var c := float(big_am.get("cell"))
-	big_scroll.scroll_horizontal = int(26.0 + Game.pos.x * c - big_scroll.size.x / 2.0)
-	big_scroll.scroll_vertical = int(26.0 + Game.pos.y * c - big_scroll.size.y / 2.0)
+	# Lost: the middle of the level, so the map does not give away where the party stands.
+	var at := Vector2(int(level["w"]), int(level["h"])) / 2.0 if big_am.call("_lost") else Vector2(Game.pos)
+	big_scroll.scroll_horizontal = int(26.0 + at.x * c - big_scroll.size.x / 2.0)
+	big_scroll.scroll_vertical = int(26.0 + at.y * c - big_scroll.size.y / 2.0)
 
 
 func _toggle_big_map() -> void:

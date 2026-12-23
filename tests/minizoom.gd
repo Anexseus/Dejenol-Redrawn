@@ -131,6 +131,26 @@ func _run() -> void:
 	_ok(d.wheel == null, "no wheel from a stick that was pushed on the map")
 	await _axis(JOY_AXIS_LEFT_X, 0.0)
 	await _wait(5)
+	# Lost: the big map must not scroll to the party, neither when it opens nor when the party walks.
+	Gm.become_lost(c)
+	var scrolls := {}
+	for p in [Vector2i(1, 1), far - Vector2i(1, 1)]:
+		Gm.pos = p
+		d._open_big_map()
+		d._bm_zoom.call(2.0)
+		await _wait(8)
+		d._center_big_map()
+		await _wait(2)
+		scrolls[Vector2i(d.big_scroll.scroll_horizontal, d.big_scroll.scroll_vertical)] = true
+		Gm.pos = far - p
+		d._redraw_maps()
+		await _wait(2)
+		scrolls[Vector2i(d.big_scroll.scroll_horizontal, d.big_scroll.scroll_vertical)] = true
+		d._close_big_map()
+		await _wait(5)
+	_ok(scrolls.size() == 1 and scrolls.keys()[0] != Vector2i.ZERO, "lost: the big map does not tell where the party is (%s)" % [scrolls.keys()])
+	c["lost"] = {"l": false, "p": false, "f": false}
+	Gm.pos = start
 	# The zoom is kept when the dungeon is built again, and in the settings file.
 	Gm.goto("dungeon", {})
 	await _wait(40)
@@ -156,6 +176,18 @@ func _run() -> void:
 	var q := _question(d)
 	_ok(q != null and not paused, "Y asks first")
 	await _shot("exit")
+	# A fight that began behind the question: yes does not lead out of it.
+	d.in_combat = true
+	if q != null:
+		q.hide()
+		q.confirmed.emit()
+	await _wait(10)
+	_ok(main.current == d and not Gm.party.is_empty(), "a fight began behind the question: no exit")
+	d.in_combat = false
+	await _btn(JOY_BUTTON_START)
+	await _btn(JOY_BUTTON_Y)
+	q = _question(d)
+	_ok(q != null, "it can be asked again")
 	if q != null:
 		q.hide()
 		q.confirmed.emit()

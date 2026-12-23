@@ -13,6 +13,9 @@ const FULL_ANIMS := {"idle": 120, "walk_forward": 60, "walk_side": 60, "attack":
 ## The wall ahead is only 1 m from the middle of the square. The camera stands far back in the square
 ## (dungeon.CAM_BACK), and the monsters stand closer than the wall, so there is floor behind their feet
 ## and they do not seem to hang on the wall.
+## A flinch and a whole strike must fit in one combat round, with this much to spare (s). When the rounds
+## come faster (Combat Speed), those two animations are played just as much faster.
+const ROUND_AIR := 0.07
 const STAND := 0.58           # m in front of the middle of the square; closer, and the feet are cut off
 const LAG_SPEED := 2.5        # m/s: how fast a walking monster catches up with its place
 const LAG_SIDE := 0.6         # m: how far it may trail to the side (the walls are 1 m away)
@@ -26,6 +29,7 @@ const WALK_MAX := 0.9         # s: the longest run through the room
 const WALK_FEET := 2.5        # how much faster the feet move than in a normal walk
 const WALK_SQUARES := 12      # from farther away it is just there, like monsters that cannot walk
 const WALK_HOLD := 3.0        # s: the longest time the next round waits for it
+const ROUND_TIME := 1.0       # s: a combat round at normal speed (combat.ROUND_TIME)
 const CELL := 2.0             # m: a square (dungeon.CELL)
 const WALL_AIR := 0.04        # m between a figure and a wall
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]   # as Game.DIRS
@@ -828,6 +832,14 @@ func _flinch(st: Dictionary) -> void:
 			st["sure"] = true   # no hit pictures: the strike goes on
 
 
+## How much faster than normal the flinch and the strike are played at the chosen combat speed (1 = normal).
+static func _strike_rate(art: String) -> float:
+	var ms := 0
+	for a in ["hit", "attack"]:
+		ms += frame_ms(art, a) * frames(art, a).size()
+	return maxf(1.0, ms / 1000.0 / (Display.combat_round_time(ROUND_TIME) - ROUND_AIR))
+
+
 func _animate(st: Dictionary, delta: float) -> void:
 	var anim := String(st["anim"])
 	var fr: Array = frames(String(st["art"]), anim)
@@ -835,6 +847,8 @@ func _animate(st: Dictionary, delta: float) -> void:
 		return
 	st["t"] = float(st["t"]) + delta
 	var step := float(frame_ms(String(st["art"]), anim)) / 1000.0
+	if anim == "attack" or anim == "hit":
+		step /= _strike_rate(String(st["art"]))
 	if anim.begins_with("walk") and not (st["walk"] as Dictionary).is_empty():
 		step /= WALK_FEET
 	var f := int(float(st["t"]) / step)

@@ -107,26 +107,38 @@ func _run() -> void:
 	# flinch. One that misses gives way to the flinch.
 	cb.monsters[0]["hp"] = 1000
 	m._process(dt)
-	for c in [[50, true], [25, true], [17, true], [50, false]]:
+	var Dp = load("res://scripts/display.gd")
+	var speed: float = Dp.combat_speed
+	for c in [[50, true], [33, true], [25, true], [17, true], [50, false]]:
+		Dp.combat_speed = 50.0 / c[0]
 		var seen := {}
+		var strikes := 0
+		var begun := 0
+		var was := ""
 		var whole := 0
 		var last := -1
 		for i in 500:
 			if i % int(c[0]) == 0:
+				strikes += 1
 				cb.monster_acted.emit(0)
 				if c[1]:
 					cb.monster_landed.emit(0)
 				cb.monsters[0]["hp"] -= 1
 			m._process(dt)
 			seen[st["anim"]] = true
+			if st["anim"] == "attack" and was != "attack":
+				begun += 1
+			was = st["anim"]
 			var at := int(st["frame"]) if st["anim"] == "attack" else -1
 			if last == 7 and at != 7:
 				whole += 1
 			last = at
-		ok(seen.has("hit") and (whole >= 8 if c[1] else whole == 0),
-			"rounds of %.2f s, %s: flinches, %d whole attacks in 10 s" % [c[0] * dt, "hits" if c[1] else "misses", whole])
+		# The last strike may still be under way when the time is up.
+		ok(seen.has("hit") and (mini(whole, begun) >= strikes - 1 if c[1] else whole == 0),
+			"rounds of %.2f s, %s: flinches, %d whole attacks of %d" % [c[0] * dt, "hits" if c[1] else "misses", whole, strikes])
 		for i in 60:
 			m._process(dt)
+	Dp.combat_speed = speed
 	cb.monster_acted.emit(0)
 	for i in 5:
 		m._process(dt)
