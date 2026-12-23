@@ -2071,6 +2071,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 	var dealt := 0
 	var hits_on_char := 0
 	var any_hit := false
+	var spell_hit_comp := false   # a spell hurt a companion (only for the figures)
 	var char_targeted := false
 	var cast := ""
 	var crit := false
@@ -2097,7 +2098,10 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 				for ci in mini(mini(reach + 1, 4), comps.size()):
 					var comp: Dictionary = comps[ci]
 					if int(comp["hp"]) > 0:
-						comp["hp"] = int(comp["hp"]) - Game.monster_spell_hits(comp, sid, mm, true)
+						var comp_dmg := Game.monster_spell_hits(comp, sid, mm, true)
+						comp["hp"] = int(comp["hp"]) - comp_dmg
+						if comp_dmg > 0:
+							spell_hit_comp = true
 				break
 		# Against the character or one of their living companions.
 		var alive_c := []
@@ -2150,7 +2154,7 @@ func _group_attack(c: Dictionary, idx: Array) -> void:
 				tcomp["hp"] = int(tcomp["hp"]) - blow
 				if not hit_comps.has(tcomp):
 					hit_comps.append(tcomp)
-	if dealt > 0 or any_hit:
+	if dealt > 0 or any_hit or spell_hit_comp:
 		monster_landed.emit(int(m.get("grp", 0)))
 	# Fallen companions: the largest is carried along (to the Morgue), the rest are lost.
 	for comp in comps:
